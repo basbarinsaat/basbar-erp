@@ -5,6 +5,7 @@ import { createClient } from "../lib/supabase/client";
 import OrganizationStructure from "./OrganizationStructure";
 import UserManagement from "./UserManagement";
 import PermissionManagement from "./PermissionManagement";
+import AuditHistory from "./AuditHistory";
 import {
   Building2,
   Network,
@@ -307,7 +308,13 @@ const visibleTabs = tabs.filter((tab) => {
         />
       ) : activeTab === "Yetki Yönetimi" &&
         (isOwner || isAdmin) ? (
-        <PermissionManagement
+                <PermissionManagement
+          key={companyId}
+          companyId={companyId}
+        />
+      ) : activeTab === "İşlem Geçmişi" &&
+        isOwner ? (
+        <AuditHistory
           key={companyId}
           companyId={companyId}
         />
