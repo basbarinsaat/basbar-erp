@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import OrganizationStructure from "./OrganizationStructure";
+import UserManagement from "./UserManagement";
 import {
   Building2,
   Network,
@@ -294,6 +295,12 @@ const visibleTabs = tabs.filter((tab) => {
       ) : activeTab === "Organizasyon Yapısı" &&
         (isOwner || isAdmin || isGM) ? (
         <OrganizationStructure
+          key={companyId}
+          companyId={companyId}
+        />
+      ) : activeTab === "Kullanıcı Yönetimi" &&
+        (isOwner || isAdmin) ? (
+        <UserManagement
           key={companyId}
           companyId={companyId}
         />
