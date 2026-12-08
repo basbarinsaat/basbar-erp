@@ -1,8 +1,9 @@
-
 "use client";
 
 import { useState, useEffect } from "react";
 import { createClient } from "../lib/supabase/client";
+import CompanyManagement from "../components/CompanyManagement";
+
 import {
   LayoutDashboard, Building2, Users, Receipt,
   Landmark, Wallet, House, HardHat,
@@ -229,7 +230,13 @@ export default function Home() {
   menu.code === null ||
   (!departmentLoading &&
     !departmentError &&
-    departments.some(d => d.code === menu.code))
+    (
+      departments.some(d => d.code === menu.code) ||
+      (
+        menu.name === "Şirket Yönetimi" &&
+        departments.some(d => d.code === "FIN")
+      )
+    ))
 ).map(({ name, icon: Icon }) => (
           <button
             key={name}
@@ -297,7 +304,16 @@ export default function Home() {
           </div>
         </header>
 
-        {active === "Yönetim Paneli" ? (
+        {active === "Şirket Yönetimi" && companyId ? (
+  <CompanyManagement
+  key={companyId}
+  companyId={companyId}
+  role={memberships.find(
+    (m) => m.company_id === companyId
+  )?.role ?? ""}
+  departmentCodes={departments.map(d => d.code)}
+/>
+) : active === "Yönetim Paneli" ? (
           <>
             <div className="bg-[#141b25] text-white rounded-xl p-8 mb-6">
               <p className="text-[#c9a66b] text-sm">
