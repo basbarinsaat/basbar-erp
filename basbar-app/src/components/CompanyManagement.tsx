@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import OrganizationStructure from "./OrganizationStructure";
 import {
   Building2,
   Network,
@@ -288,8 +289,14 @@ const visibleTabs = tabs.filter((tab) => {
 
               </div>
             </>
-          ) : null}
+                    ) : null}
         </div>
+      ) : activeTab === "Organizasyon Yapısı" &&
+        (isOwner || isAdmin || isGM) ? (
+        <OrganizationStructure
+          key={companyId}
+          companyId={companyId}
+        />
       ) : (
         <div className="rounded-xl border border-slate-700 bg-[#111E31] p-8">
           <h2 className="text-lg font-semibold text-[#B99755]">
