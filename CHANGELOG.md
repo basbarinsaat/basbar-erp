@@ -19,3 +19,4 @@
 - Finans ve Muhasebe bölümüne tarih aralığına göre dönem mizanı ve CSV dışa aktarma eklendi.
 - Kesinleşmiş mali fişlere gerekçeli ters kayıt ve terslenme durumu eklendi.
 - Finans ve Muhasebe bölümüne şirket bazlı hesap planı ve pasif hesaba yeni fiş kaydını engelleyen denetim eklendi.
+- Mizan görünümüne sınıflandırılmış gelir, gider ve dönem sonucu eklendi. Eksik hesap sınıfları listelenir.

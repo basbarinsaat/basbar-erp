@@ -104,3 +104,8 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 
 - İzole Supabase testinde şirket hesabı tanımı, ad ve aktiflik değişikliği, denetim kaydı, sınıf değişikliğinin ve pasif hesaba yeni fişin reddi doğrulandı. Orijinal tekrar gönderimi ve ters fiş çalıştı. Salt okunur rol ve şirket sınırı korundu. Test işlemi geri alındı.
 - Derleme ve Chromium testi geçti. Hesap açma, sabit sınıf, yeniden adlandırma ve pasife alma doğrulandı. Lint mevcut giriş yönlendirmesi uyarısıyla geçti.
+
+## Dönem gelir ve gider raporu
+
+- İzole Supabase testinde 120,75 gelir ve 40,25 giderden 80,50 dönem sonucu doğrulandı. Ters fiş, tarih sınırı, para birimi, şirket erişimi ve eksik sınıf nedeniyle sonuç gösterilmemesi kontrolleri geçti. Sentetik kayıtlar geri alındı.
+- Derleme ve Chromium testi geçti. Sınıflandırılmış tutar, eksik hesap kodu uyarısı, boş dönem sonucu ve para birimi geçişi doğrulandı. Lint mevcut giriş yönlendirmesi uyarısıyla geçti.

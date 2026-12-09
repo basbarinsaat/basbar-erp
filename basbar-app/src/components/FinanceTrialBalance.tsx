@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import FinanceIncomeReport from "./FinanceIncomeReport";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
 
@@ -242,6 +243,13 @@ export default function FinanceTrialBalance({
         companyId={companyId}
         currency={currency}
         period={period}
+      />
+      <FinanceIncomeReport
+        key={"income-" + currency + period.start + period.end}
+        companyId={companyId}
+        currency={currency}
+        start={period.start}
+        end={period.end}
       />
     </section>
   );
