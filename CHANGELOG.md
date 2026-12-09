@@ -11,3 +11,4 @@
 - Uygulama veritabanı şeması migration olarak sürüm yönetimine alındı. Ayrı Supabase projesinde kurulum ve kira raporu şirket izolasyonu doğrulandı.
 - On iki tabloda rol bazlı görünürlük testi eklendi. RLS olay fonksiyonunun uygulama rollerine açık çalıştırma izni izole projede kaldırıldı.
 - Kira nakit akışı için 30/60/90/365 günlük net, KDV ve brüt tahminler eklendi. Kesinleşmiş alacaklar ve hesaplanamayan dönemler ayrı izlenir.
+- Gayrimenkul ve Kira bölümüne Yatırım Verimliliği sekmesi ve para birimi bazlı taşınmaz göstergeleri eklendi.

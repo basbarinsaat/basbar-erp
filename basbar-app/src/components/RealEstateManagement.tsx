@@ -19,6 +19,7 @@ import RentAccrualManagement from "./RentAccrualManagement";
 import RentCollectionManagement from "./RentCollectionManagement";
 import RentIncreaseManagement from "./RentIncreaseManagement";
 import RentReportManagement from "./RentReportManagement";
+import PropertyInvestmentReport from "./PropertyInvestmentReport";
 
 const tabs = [
   { name: "Taşınmaz Envanteri", icon: Building2 },
@@ -28,6 +29,7 @@ const tabs = [
   { name: "Kira Tahsilatları", icon: Wallet },
   { name: "Kira Artışları", icon: TrendingUp },
   { name: "Kira Raporları", icon: ChartNoAxesCombined },
+  { name: "Yatırım Verimliliği", icon: TrendingUp },
 ];
 
 export default function RealEstateManagement({
@@ -92,6 +94,8 @@ export default function RealEstateManagement({
         />
       ) : activeTab === "Kira Raporları" ? (
         <RentReportManagement key={companyId} companyId={companyId} />
+      ) : activeTab === "Yatırım Verimliliği" ? (
+        <PropertyInvestmentReport key={companyId} companyId={companyId} />
       ) : (
         <div className="bg-[#111E31] rounded-xl p-10 text-center">
           <h2 className="text-xl font-bold text-[#B99755]">
