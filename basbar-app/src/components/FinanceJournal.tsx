@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import FinanceAccountPlan from "./FinanceAccountPlan";
 import FinanceTrialBalance from "./FinanceTrialBalance";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
@@ -365,21 +366,25 @@ function JournalEntries({
 
 export default function FinanceJournal({ companyId }: { companyId: string }) {
   const [currency, setCurrency] = useState("TRY");
-  const [view, setView] = useState<"journals" | "balance">("journals");
+  const [view, setView] = useState<"journals" | "balance" | "accounts">(
+    "journals",
+  );
   return (
     <section className="space-y-5 rounded-xl bg-white p-6 text-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">Finans ve Muhasebe</h2>
-        <select
-          aria-label="Para birimi"
-          value={currency}
-          onChange={(event) => setCurrency(event.target.value)}
-          className="rounded-lg border p-2"
-        >
-          {["TRY", "USD", "EUR"].map((code) => (
-            <option key={code}>{code}</option>
-          ))}
-        </select>
+        {view !== "accounts" && (
+          <select
+            aria-label="Para birimi"
+            value={currency}
+            onChange={(event) => setCurrency(event.target.value)}
+            className="rounded-lg border p-2"
+          >
+            {["TRY", "USD", "EUR"].map((code) => (
+              <option key={code}>{code}</option>
+            ))}
+          </select>
+        )}
       </div>
       <nav aria-label="Finans görünümleri" className="flex gap-2">
         <button
@@ -398,6 +403,14 @@ export default function FinanceJournal({ companyId }: { companyId: string }) {
         >
           Mizan
         </button>
+        <button
+          type="button"
+          aria-pressed={view === "accounts"}
+          onClick={() => setView("accounts")}
+          className="rounded-lg border p-2 aria-pressed:bg-slate-100"
+        >
+          Hesap planı
+        </button>
       </nav>
       {view === "journals" ? (
         <JournalEntries
@@ -405,6 +418,8 @@ export default function FinanceJournal({ companyId }: { companyId: string }) {
           companyId={companyId}
           currency={currency}
         />
+      ) : view === "accounts" ? (
+        <FinanceAccountPlan companyId={companyId} />
       ) : (
         <FinanceTrialBalance companyId={companyId} currency={currency} />
       )}
