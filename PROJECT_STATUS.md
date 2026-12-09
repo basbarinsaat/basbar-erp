@@ -25,3 +25,5 @@ Finans ve Muhasebe bölümünde iki hesaplı mali fiş akışı çalışıyor. G
 Sistemde kesinleşen mali fişlerden şirket, para birimi ve tarih aralığı bazında mizan oluşturulabilir ve CSV olarak indirilebilir. Muhasebe kaynağı aktarımı, hesap planına göre sınıflandırma ve resmi mali tablolar açık.
 
 Finans ekranında kesinleşmiş ve hesap planında sınıflandırılmış fişlerden gelir ve gider raporu oluşturuluyor. Sınıflandırılmamış hareketi olan dönemlerde sonuç boş kalır.
+
+Banka ve Kasa ekranı hesap planındaki banka ve kasa tanımlarına göre bakiye ve son hareketleri gösterir. Kaynak, sistem içinde kesinleşmiş mali fişlerdir. Banka ekstresi aktarımı ve mutabakat ayrı geliştirme kapsamındadır.

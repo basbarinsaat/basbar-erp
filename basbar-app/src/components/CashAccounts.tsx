@@ -1,0 +1,166 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
+import { createClient } from "../lib/supabase/client";
+
+type CashAccount = {
+  code: string;
+  name: string;
+  kind: "bank" | "cash";
+  is_active: boolean;
+  balance: string;
+};
+
+type CashMovement = {
+  id: string;
+  code: string;
+  date: string;
+  source_reference: string;
+  description: string;
+  amount: string;
+};
+
+type Report = { accounts: CashAccount[]; movements: CashMovement[] };
+
+const dateFormat = new Intl.DateTimeFormat("tr-TR", {
+  dateStyle: "short",
+  timeZone: "Europe/Istanbul",
+});
+
+function CashAccountReport({
+  companyId,
+  currency,
+}: {
+  companyId: string;
+  currency: string;
+}) {
+  const [report, setReport] = useState<Report | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const result = await createClient().rpc("get_finance_cash_accounts", {
+          p_company_id: companyId,
+          p_currency: currency,
+        });
+        if (!active) return;
+        if (result.error || !result.data) {
+          setError(
+            result.error?.code === "42501"
+              ? "Bu şirketin banka ve kasa hesaplarını görüntüleme yetkiniz yok."
+              : "Banka ve kasa bilgileri yüklenemedi.",
+          );
+          return;
+        }
+        setReport(result.data as Report);
+      } catch {
+        if (active) setError("Banka ve kasa bilgileri yüklenemedi.");
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [companyId, currency]);
+
+  if (error) return <p role="alert">{error}</p>;
+  if (!report) return <p>Banka ve kasa bilgileri yükleniyor…</p>;
+  if (!report.accounts.length) {
+    return (
+      <p>Bu şirketin hesap planında banka veya kasa hesabı tanımlanmamış.</p>
+    );
+  }
+
+  const format = (amount: string) => formatDecimalCurrency(amount, currency);
+  return (
+    <>
+      <dl className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+        {report.accounts.map((account) => (
+          <div key={account.code} className="rounded-lg border p-3">
+            <dt className="font-semibold">
+              {account.code} · {account.name}
+            </dt>
+            <dd className="text-sm text-slate-600">
+              {account.kind === "bank" ? "Banka" : "Kasa"}
+              {account.is_active ? "" : " · Pasif"}
+            </dd>
+            <dd className="mt-1 text-lg font-semibold">
+              {format(account.balance)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <div className="space-y-2 overflow-x-auto">
+        <h3 className="font-semibold">Son 50 hesap hareketi</h3>
+        {report.movements.length ? (
+          <table className="w-full min-w-[36rem] text-left text-sm">
+            <thead>
+              <tr>
+                {["Tarih", "Hesap", "Kaynak belge", "Açıklama", "Hareket"].map(
+                  (label) => (
+                    <th key={label} scope="col" className="p-2">
+                      {label}
+                    </th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {report.movements.map((row) => (
+                <tr
+                  key={row.id + ":" + row.code}
+                  className="border-t [&>td]:p-2"
+                >
+                  <td>
+                    {dateFormat.format(new Date(row.date + "T00:00:00Z"))}
+                  </td>
+                  <td>{row.code}</td>
+                  <td>{row.source_reference}</td>
+                  <td>{row.description}</td>
+                  <td>{format(row.amount)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p>Bu para biriminde kesinleşmiş hesap hareketi bulunmuyor.</p>
+        )}
+      </div>
+    </>
+  );
+}
+
+export default function CashAccounts({ companyId }: { companyId: string }) {
+  const [currency, setCurrency] = useState("TRY");
+  return (
+    <section className="space-y-5 rounded-xl bg-white p-6 text-slate-900">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold">Banka ve Kasa</h2>
+        <select
+          aria-label="Para birimi"
+          value={currency}
+          onChange={(event) => setCurrency(event.target.value)}
+          className="rounded-lg border p-2"
+        >
+          {["TRY", "USD", "EUR"].map((code) => (
+            <option key={code}>{code}</option>
+          ))}
+        </select>
+      </div>
+      <p className="text-sm text-slate-600">
+        Bakiyeler kesinleşmiş mali fişlerden hesaplanır. Banka veya kasa olarak
+        kullanılacak varlık hesapları hesap planında belirlenir.
+      </p>
+      <CashAccountReport
+        key={companyId + ":" + currency}
+        companyId={companyId}
+        currency={currency}
+      />
+    </section>
+  );
+}

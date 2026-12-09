@@ -6,6 +6,7 @@ import CompanyManagement from "../components/CompanyManagement";
 import RealEstateManagement from "../components/RealEstateManagement";
 import ManagementReporting from "../components/ManagementReporting";
 import FinanceJournal from "../components/FinanceJournal";
+import CashAccounts from "../components/CashAccounts";
 import {
   LayoutDashboard, Building2, Users, Receipt,
   Landmark, Wallet, House, HardHat,
@@ -235,8 +236,9 @@ export default function Home() {
     !departmentError &&
     (
       departments.some(d => d.code === menu.code) ||
-      (menu.name === "Finans ve Muhasebe" &&
+      ((menu.name === "Finans ve Muhasebe" || menu.name === "Banka ve Kasa") &&
         (membership?.role === "owner" || membership?.role === "admin")) ||
+      (menu.name === "Banka ve Kasa" && departments.some(d => d.code === "FIN")) ||
       (
         menu.name === "Şirket Yönetimi" &&
         departments.some(d => d.code === "FIN")
@@ -335,6 +337,8 @@ export default function Home() {
   />
 ) : active === "Finans ve Muhasebe" && companyId ? (
   <FinanceJournal key={companyId} companyId={companyId} />
+) : active === "Banka ve Kasa" && companyId ? (
+  <CashAccounts key={companyId} companyId={companyId} />
 ) : active === "Analiz ve Raporlar" && companyId ? (
   <ManagementReporting
     key={companyId}

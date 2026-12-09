@@ -109,3 +109,8 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 
 - İzole Supabase testinde 120,75 gelir ve 40,25 giderden 80,50 dönem sonucu doğrulandı. Ters fiş, tarih sınırı, para birimi, şirket erişimi ve eksik sınıf nedeniyle sonuç gösterilmemesi kontrolleri geçti. Sentetik kayıtlar geri alındı.
 - Derleme ve Chromium testi geçti. Sınıflandırılmış tutar, eksik hesap kodu uyarısı, boş dönem sonucu ve para birimi geçişi doğrulandı. Lint mevcut giriş yönlendirmesi uyarısıyla geçti.
+
+## Banka ve Kasa
+
+- İzole Supabase testinde banka ve kasa sınıflandırması, denetim kaydı, varlık hesabı koşulu, TRY/USD/EUR ayrımı, iç transferin iki hesap hareketi ve ters fiş etkileri doğrulandı. Banka ve Kasa departmanı kendi verisini okuyabildi, genel fiş raporuna ve sınıflandırma işlemine erişemedi. Diğer şirket erişimi reddedildi ve test kayıtları geri alındı.
+- Üretim derlemesi ve Chromium doğrulaması geçti. TRY/USD bakiyeleri, hızlı EUR geçişinde geç gelen yanıtın eski veriyi geri getirmemesi, hesap planından banka türü kaydetme ve şirket değişiminde önceki verinin kaldırılması doğrulandı. Lint mevcut giriş yönlendirmesi uyarısıyla geçti.
