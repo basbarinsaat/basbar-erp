@@ -1,0 +1,55 @@
+"use client";
+import { useEffect, useState } from "react";
+import { createClient } from "../lib/supabase/client";
+
+type Financial = { currency: string; monthly_contract_rent: number; month_net_accrual: number; month_vat: number; month_gross_accrual: number; month_collections: number; total_receivable: number; overdue_receivable: number; unallocated_collections: number; vacant_rent_potential: number | null; vacant_without_rent_estimate: number; approved_monthly_increase: number };
+type Summary = { report_date: string; properties: Record<string, number>; contracts: Record<string, number>; active_tenants: number; financials: Financial[] };
+type Aging = { currency: string; not_due: number; overdue_1_30: number; overdue_31_60: number; overdue_61_90: number; overdue_over_90: number; total_receivable: number };
+type Receivable = { accrual_id: string; tenant_name: string; property_name: string; due_date: string; currency: string; gross_amount: number; paid_amount: number; remaining_amount: number; overdue_days: number };
+type Risk = { tenant_id: string; tenant_name: string; currency: string; total_receivable: number; overdue_receivable: number; max_overdue_days: number; collection_rate: number | null };
+const money = (v: number | null, currency: string) => v === null ? "Belirlenmedi" : new Intl.NumberFormat("tr-TR",{style:"currency",currency}).format(v);
+const panel = "bg-[#0B1424] rounded-xl p-4";
+export default function RentReportManagement({companyId}:{companyId:string}) {
+ const [db] = useState(()=>createClient());
+ const [summary,setSummary]=useState<Summary|null>(null);
+ const [aging,setAging]=useState<Aging[]>([]);
+ const [receivables,setReceivables]=useState<Receivable[]>([]);
+ const [risks,setRisks]=useState<Risk[]>([]);
+ const [currency,setCurrency]=useState("TRY");
+ const [error,setError]=useState("");
+ const [loading,setLoading]=useState(true);
+ const [revision,setRevision]=useState(0);
+ useEffect(()=>{
+  let active=true;
+  async function load(){
+   setLoading(true);setError("");setSummary(null);setAging([]);setReceivables([]);setRisks([]);
+   try {
+    const args={p_company_id:companyId};
+    const results=await Promise.all(["get_rent_report_summary","get_rent_receivable_aging","get_rent_open_receivables","get_rent_tenant_risk_report"].map(name=>db.rpc(name,args)));
+    if(!active)return;
+    const failed=results.find(r=>r.error);
+    if(failed?.error)throw new Error(failed.error.message);
+    if(!results[0].data)throw new Error("Rapor verisi bulunamadı.");
+    setSummary(results[0].data as Summary);setAging(results[1].data as Aging[] || []);setReceivables(results[2].data as Receivable[] || []);setRisks(results[3].data as Risk[] || []);
+   }catch(e){if(active)setError(e instanceof Error?e.message:"Rapor yüklenemedi.");}
+   finally{if(active)setLoading(false);}
+  }
+  void load();return()=>{active=false;};
+ },[db,companyId,revision]);
+ const f=summary?.financials.find(x=>x.currency===currency);
+ const a=aging.find(x=>x.currency===currency);
+ const metrics:[string,number|null][] = f ? [["Aylık sözleşme bedeli",f.monthly_contract_rent],["Bu ay net tahakkuk",f.month_net_accrual],["Bu ay KDV",f.month_vat],["Bu ay brüt tahakkuk",f.month_gross_accrual],["Bu ay tahsilat",f.month_collections],["Açık alacak",f.total_receivable],["Gecikmiş alacak",f.overdue_receivable],["Mahsup edilmemiş tahsilat",f.unallocated_collections],["Boş taşınmaz kira potansiyeli",f.vacant_rent_potential],["Onaylı aylık artış farkı",f.approved_monthly_increase]]:[];
+ const buckets:[string,number][] = a?[["Vadesi gelmemiş",a.not_due],["1–30 gün",a.overdue_1_30],["31–60 gün",a.overdue_31_60],["61–90 gün",a.overdue_61_90],["90 gün üzeri",a.overdue_over_90]]:[];
+ return <section className="bg-[#111E31] rounded-xl p-6 text-white space-y-5">
+ <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-bold text-[#B99755]">Kira Raporları</h2><div className="flex gap-3"><select aria-label="Para birimi" className={panel} value={currency} onChange={e=>setCurrency(e.target.value)}>{["TRY","USD","EUR"].map(c=><option key={c}>{c}</option>)}</select><button disabled={loading} onClick={()=>setRevision(r=>r+1)}>Yenile</button></div></div>
+ {loading?<p>Rapor yükleniyor…</p>:error?<p role="alert" className="text-red-300">{error}</p>:summary&&<>
+ <p className="text-sm text-gray-400">Rapor tarihi: {summary.report_date} · Sözleşme bedelleri farklı KDV koşulları içerebilir.</p>
+ <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{[["Taşınmaz",summary.properties.total],["Kirada",summary.properties.rented],["Boş",summary.properties.vacant],["Aktif sözleşme",summary.contracts.active]].map(([label,value])=><div key={label} className={panel}><p className="text-gray-400">{label}</p><strong className="text-xl">{value}</strong></div>)}</div>
+ <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">{metrics.map(([label,value])=><div key={label} className={panel}><p className="text-sm text-gray-400">{label}</p><strong className="text-xl">{money(value,currency)}</strong></div>)}</div>
+ <p className="text-xs text-gray-400">Kira beklentisi girilmemiş boş taşınmaz: {f?.vacant_without_rent_estimate ?? 0}. Tahsilat ve tahakkuk farklı tarih esaslarına göre hesaplanır.</p>
+ <div className={panel}><h3 className="font-bold mb-4">Alacak yaşlandırması</h3>{buckets.length?buckets.map(([label,value])=><div key={label} className="mb-3"><div className="flex justify-between text-sm"><span>{label}</span><span>{money(value,currency)}</span></div><div className="h-2 bg-gray-700 rounded"><div className="h-2 bg-[#B99755] rounded" style={{width:Math.min(100,Math.max(0,a?.total_receivable?value/a.total_receivable*100:0))+"%"}}/></div></div>):<p>Açık alacak bulunmuyor.</p>}</div>
+ <div className="overflow-x-auto"><h3 className="font-bold mb-3">Açık kira alacakları</h3><table className="w-full text-sm text-left"><thead><tr>{["Kiracı","Taşınmaz","Vade","Tahakkuk","Ödenen","Kalan","Gecikme"].map(h=><th key={h} className="p-2">{h}</th>)}</tr></thead><tbody>{receivables.filter(r=>r.currency===currency).map(r=><tr key={r.accrual_id} className="border-t border-gray-700"><td className="p-2">{r.tenant_name}</td><td>{r.property_name}</td><td>{r.due_date}</td><td>{money(r.gross_amount,currency)}</td><td>{money(r.paid_amount,currency)}</td><td>{money(r.remaining_amount,currency)}</td><td>{r.overdue_days} gün</td></tr>)}</tbody></table>{!receivables.some(r=>r.currency===currency)&&<p>Açık alacak bulunmuyor.</p>}</div>
+ <div className="overflow-x-auto"><h3 className="font-bold mb-3">Kiracı tahsilat analizi</h3><table className="w-full text-sm text-left"><thead><tr>{["Kiracı","Açık alacak","Gecikmiş","En uzun gecikme","Tahsilat oranı"].map(h=><th key={h} className="p-2">{h}</th>)}</tr></thead><tbody>{risks.filter(r=>r.currency===currency).map(r=><tr key={r.tenant_id} className="border-t border-gray-700"><td className="p-2">{r.tenant_name}</td><td>{money(r.total_receivable,currency)}</td><td>{money(r.overdue_receivable,currency)}</td><td>{r.max_overdue_days} gün</td><td>{r.collection_rate===null?"—":"%"+r.collection_rate}</td></tr>)}</tbody></table>{!risks.some(r=>r.currency===currency)&&<p>Tahakkuk kaydı bulunmuyor.</p>}</div>
+ </>}
+ </section>;
+}
