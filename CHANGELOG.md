@@ -8,3 +8,4 @@
 - Proje, veritabanı, güvenlik ve test takip belgeleri oluşturuldu.
 - Kira raporuna şirket ve para birimi bazında yaklaşan onaylı artış takvimi eklendi. Takvim ilk 50 artışı yürürlük sırasıyla gösterir.
 - Kira raporuna 30/60/90/365 günlük kesinleşmiş açık alacak vadeleri ve ayrı gecikmiş bakiye eklendi.
+- Uygulama veritabanı şeması migration olarak sürüm yönetimine alındı. Ayrı Supabase projesinde kurulum ve kira raporu şirket izolasyonu doğrulandı.

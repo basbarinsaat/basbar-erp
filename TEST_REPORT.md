@@ -40,3 +40,9 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 - Hesap kontrolleri rapor günü, dört vade sınırı, gecikmiş bakiye, farklı para birimi, kuruş toplamı ve eksik/geçersiz girdilerin bildirimi için geçti.
 - Sentetik Chromium oturumunda TRY gecikmiş bakiye ve 30 günlük vade tutarı görüntülendi. USD seçildiğinde TRY tutarları gösterilmedi.
 - Next.js derleme ve tip kontrolü geçti. Lint, mevcut giriş yönlendirmesi uyarısıyla geçti.
+
+## İzole Supabase şema kurulumu ve şirket erişimi
+
+- Şema migration'ı boş `basbar-erp-test` projesine uygulandı. 12 tablo, 12 etkin RLS, 2 görünüm, 65 fonksiyon, 20 tablo tetikleyicisi, 63 indeks ve 19 politika doğrulandı.
+- `supabase/tests/rental_company_isolation.sql` iki sentetik şirket sahibiyle çalıştı. Her kullanıcı şirket listesinde yalnız kendi şirketini gördü. Dört kira raporu fonksiyonunun tamamı kendi şirketi için sonuç döndürdü ve diğer şirket için yetki hatası verdi.
+- İşlem geri alındı. Kontrol sonrasında test şirketi sayısı sıfırdı. SQL, oturum rolünü veritabanında uyguladı. Supabase Auth giriş akışı ve yönetilen yedekten geri yükleme ayrıca doğrulanmayı bekliyor.

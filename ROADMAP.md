@@ -1,6 +1,6 @@
 # BAŞBAR ERP yol haritası
 
-1. Sistem denetimi ve güvenlik. İzole Supabase ortamında şema tabanını geri yükle, fonksiyon yetkilerini işlev bazında incele ve şirket izolasyonunu doğrula.
+1. Sistem denetimi ve güvenlik. İzole Supabase ortamında şema geri yükleme ve kira raporu izolasyonu doğrulandı. Kalan fonksiyon yetkilerini ve tablo politikalarını işlev bazında incele.
 2. Kira yönetimi. Rapor ekranını yetkili tarayıcı oturumuyla doğrula. 30/60/90/365 günlük projeksiyonu ve taşınmaz yatırım göstergelerini tamamla.
 3. Yönetici raporları. Şirket bazlı görünümü ve yetkili konsolidasyonu geliştir. Şirketler arası işlemleri eşleştirip mükerrer hesaplamayı önle.
 4. Finans ve muhasebe. Cari hesap, banka ve kasa, fatura, ödeme, çek ve senet, bütçe, mali tablo aktarımı ve vergi analizini ortak muhasebe modeliyle geliştir.
