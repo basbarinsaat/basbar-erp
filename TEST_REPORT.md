@@ -75,3 +75,8 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 ## Yönetici kira göstergeleri
 
 - Derleme ve sentetik Chromium testi geçti. Analiz ve Raporlar menüsünden tahakkuk ve kiracı riski görünümü açıldı. USD'ye geçişte TRY tutarı kaldırıldı. Başka şirket için servis erişimi reddettiğinde önceki şirketin kiracısı görüntülenmedi.
+
+## Aylık ve yıllık kira karşılaştırması
+
+- İzole Supabase testinde tamamlanmış 12 ay, geçen yılın aynı ayı, dönem toplamları, taslak kayıtların dışarıda kalması, para birimi ayrımı ve şirket yetkisi doğrulandı. Sentetik kayıtlar geri alındı.
+- Derleme ve lint geçti. Lint mevcut giriş yönlendirmesi uyarısını bildirdi. Chromium, ay satırını, karşılaştırılan dört tutarı, 12 ay toplamını ve TRY/USD geçişini doğruladı.

@@ -13,3 +13,4 @@
 - Kira nakit akışı için 30/60/90/365 günlük net, KDV ve brüt tahminler eklendi. Kesinleşmiş alacaklar ve hesaplanamayan dönemler ayrı izlenir.
 - Gayrimenkul ve Kira bölümüne Yatırım Verimliliği sekmesi ve para birimi bazlı taşınmaz göstergeleri eklendi.
 - Analiz ve Raporlar menüsüne şirket bazlı kira göstergeleri, yaklaşan sözleşme bitişi ve gecikmiş kiracı listesi eklendi.
+- Yönetici raporuna tamamlanmış kira dönemleri için aylık ve yıllık tahakkuk ve tahsilat karşılaştırması eklendi.
