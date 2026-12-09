@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { createClient } from "../lib/supabase/client";
 import CompanyManagement from "../components/CompanyManagement";
+import PropertyManagement from "../components/PropertyManagement";
 
 import {
   LayoutDashboard, Building2, Users, Receipt,
@@ -226,7 +227,8 @@ export default function Home() {
           GENEL MÜDÜRLÜK
         </div>
 
-        {menus.filter(menu =>
+        
+{menus.filter(menu =>
   menu.code === null ||
   (!departmentLoading &&
     !departmentError &&
@@ -235,9 +237,14 @@ export default function Home() {
       (
         menu.name === "Şirket Yönetimi" &&
         departments.some(d => d.code === "FIN")
+      ) ||
+      (
+        menu.name === "Gayrimenkul ve Kira" &&
+        departments.some(d => d.code === "FIN")
       )
     ))
 ).map(({ name, icon: Icon }) => (
+
           <button
             key={name}
             onClick={() => setActive(name)}
@@ -313,6 +320,11 @@ export default function Home() {
   )?.role ?? ""}
   departmentCodes={departments.map(d => d.code)}
 />
+) : active === "Gayrimenkul ve Kira" && companyId ? (
+  <PropertyManagement
+    key={companyId}
+    companyId={companyId}
+  />
 ) : active === "Yönetim Paneli" ? (
           <>
             <div className="bg-[#141b25] text-white rounded-xl p-8 mb-6">
