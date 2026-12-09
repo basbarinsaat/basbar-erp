@@ -11,11 +11,17 @@ const accountKinds = {
   expense: "Gider",
 } as const;
 
+const cashKinds = {
+  bank: "Banka",
+  cash: "Kasa",
+} as const;
+
 type Account = {
   code: string;
   name: string;
   kind: keyof typeof accountKinds;
   is_active: boolean;
+  cash_kind: keyof typeof cashKinds | null;
 };
 
 export default function FinanceAccountPlan({
@@ -29,6 +35,8 @@ export default function FinanceAccountPlan({
   const [loadingError, setLoadingError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [editing, setEditing] = useState<Account | null>(null);
+  const [cashEditing, setCashEditing] = useState<Account | null>(null);
+  const [cashFeedback, setCashFeedback] = useState("");
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(0);
 
@@ -57,7 +65,7 @@ export default function FinanceAccountPlan({
 
         const result = await db
           .from("finance_accounts")
-          .select("code,name,kind,is_active")
+          .select("code,name,kind,is_active,cash_kind")
           .eq("company_id", companyId)
           .order("code");
         if (!active) return;
@@ -104,6 +112,45 @@ export default function FinanceAccountPlan({
       setRevision((current) => current + 1);
     } catch {
       setFeedback("Hesap kaydedilemedi. Tekrar deneyin.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function saveCashKind(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canEdit || saving || !cashEditing) return;
+
+    const value = new FormData(event.currentTarget).get("cash_kind");
+    const cashKind = value === "bank" || value === "cash" ? value : null;
+    if (cashKind === cashEditing.cash_kind) {
+      setCashEditing(null);
+      return;
+    }
+
+    setSaving(true);
+    setCashFeedback("");
+    try {
+      const result = await db.rpc("set_finance_cash_account", {
+        p_company_id: companyId,
+        p_code: cashEditing.code,
+        p_cash_kind: cashKind,
+      });
+      if (result.error) {
+        const messages: Record<string, string> = {
+          "42501": "Banka ve kasa türünü değiştirme yetkiniz yok.",
+          "22023": "Banka veya kasa için bir varlık hesabı seçin.",
+        };
+        setCashFeedback(
+          messages[result.error.code] ?? "Banka ve kasa türü kaydedilemedi.",
+        );
+        return;
+      }
+      setCashFeedback("Banka ve kasa türü kaydedildi.");
+      setCashEditing(null);
+      setRevision((current) => current + 1);
+    } catch {
+      setCashFeedback("Banka ve kasa türü kaydedilemedi. Tekrar deneyin.");
     } finally {
       setSaving(false);
     }
@@ -193,6 +240,54 @@ export default function FinanceAccountPlan({
           {feedback && <p role="status">{feedback}</p>}
         </form>
       )}
+      {canEdit && cashEditing && (
+        <form
+          key={"cash-" + cashEditing.code}
+          onSubmit={saveCashKind}
+          className="space-y-3 rounded-lg border p-4"
+        >
+          <h4 className="font-semibold">
+            Banka ve kasa türü · {cashEditing.code} {cashEditing.name}
+          </h4>
+          <fieldset
+            disabled={saving}
+            className="flex flex-wrap items-end gap-3"
+          >
+            <label className="grid gap-1">
+              Banka ve kasa türü
+              <select
+                name="cash_kind"
+                defaultValue={cashEditing.cash_kind ?? ""}
+                className="rounded-lg border p-2"
+              >
+                <option value="">Sınıflandırılmamış</option>
+                {Object.entries(cashKinds).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              type="submit"
+              className="rounded-lg bg-slate-900 p-2 text-white"
+            >
+              Türü kaydet
+            </button>
+            <button
+              type="button"
+              className="rounded-lg border p-2"
+              onClick={() => {
+                setCashEditing(null);
+                setCashFeedback("");
+              }}
+            >
+              Vazgeç
+            </button>
+          </fieldset>
+        </form>
+      )}
+      {cashFeedback && <p role="status">{cashFeedback}</p>}
       {accounts.length ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
@@ -202,6 +297,7 @@ export default function FinanceAccountPlan({
                   "Kod",
                   "Hesap",
                   "Sınıf",
+                  "Banka ve kasa türü",
                   "Durum",
                   ...(canEdit ? ["İşlem"] : []),
                 ].map((label) => (
@@ -219,11 +315,15 @@ export default function FinanceAccountPlan({
                   </th>
                   <td>{account.name}</td>
                   <td>{accountKinds[account.kind]}</td>
+                  <td>
+                    {account.cash_kind ? cashKinds[account.cash_kind] : "—"}
+                  </td>
                   <td>{account.is_active ? "Aktif" : "Pasif"}</td>
                   {canEdit && (
                     <td>
                       <button
                         type="button"
+                        disabled={saving}
                         aria-label={account.code + " hesabını düzenle"}
                         className="rounded-lg border px-2 py-1"
                         onClick={() => {
@@ -233,6 +333,22 @@ export default function FinanceAccountPlan({
                       >
                         Düzenle
                       </button>
+                      {account.kind === "asset" && (
+                        <button
+                          type="button"
+                          disabled={saving}
+                          aria-label={
+                            account.code + " banka ve kasa türünü düzenle"
+                          }
+                          className="ml-2 rounded-lg border px-2 py-1"
+                          onClick={() => {
+                            setCashFeedback("");
+                            setCashEditing(account);
+                          }}
+                        >
+                          Banka ve kasa türü
+                        </button>
+                      )}
                     </td>
                   )}
                 </tr>
