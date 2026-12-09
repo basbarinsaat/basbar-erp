@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import RentalReportingHistory from "./RentalReportingHistory";
 import { createClient } from "../lib/supabase/client";
 
 type Financial = {
@@ -157,6 +158,11 @@ export default function ManagementReporting({
               <p>Bu para biriminde gecikmiş kira borcu görünmüyor.</p>
             )}
           </div>
+          <RentalReportingHistory
+            key={currency}
+            companyId={companyId}
+            currency={currency}
+          />
         </>
       )}
     </section>

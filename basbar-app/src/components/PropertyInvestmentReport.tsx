@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { formatRentReceivable } from "../lib/rent-receivable-horizons";
+import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
 
 type Investment = {
@@ -21,14 +21,6 @@ type Investment = {
 };
 
 const unavailable = "—";
-
-function money(value: string | null, currency: string) {
-  const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(value ?? "");
-  if (!match) return unavailable;
-  const cents =
-    BigInt(match[2]) * BigInt(100) + BigInt((match[3] ?? "").padEnd(2, "0"));
-  return match[1] + formatRentReceivable(cents, currency);
-}
 
 function percent(value: string | null) {
   return value === null ? unavailable : "%" + value.replace(".", ",");
@@ -116,9 +108,9 @@ function InvestmentTable({
               <th scope="row" className="p-2">
                 {row.code} · {row.name}
               </th>
-              <td>{money(row.acquisition_cost, currency)}</td>
-              <td>{money(row.book_value, currency)}</td>
-              <td>{money(row.market_value, currency)}</td>
+              <td>{formatDecimalCurrency(row.acquisition_cost, currency)}</td>
+              <td>{formatDecimalCurrency(row.book_value, currency)}</td>
+              <td>{formatDecimalCurrency(row.market_value, currency)}</td>
               <td>
                 {row.valuation_date
                   ? dateFormatter.format(
@@ -126,15 +118,17 @@ function InvestmentTable({
                     )
                   : unavailable}
               </td>
-              <td>{money(row.annual_rent, currency)}</td>
+              <td>{formatDecimalCurrency(row.annual_rent, currency)}</td>
               <td>{percent(row.gross_yield)}</td>
               <td>
                 {row.gross_payback_years === null
                   ? unavailable
                   : row.gross_payback_years.replace(".", ",") + " yıl"}
               </td>
-              <td>{money(row.appreciation, currency)}</td>
-              <td>{money(row.monthly_vacancy_cost, currency)}</td>
+              <td>{formatDecimalCurrency(row.appreciation, currency)}</td>
+              <td>
+                {formatDecimalCurrency(row.monthly_vacancy_cost, currency)}
+              </td>
               <td>{percent(row.portfolio_share)}</td>
             </tr>
           ))}

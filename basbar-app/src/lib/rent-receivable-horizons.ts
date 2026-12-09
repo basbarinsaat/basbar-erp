@@ -65,3 +65,11 @@ export function formatRentReceivable(amount: bigint, currency: string) {
     .map((part) => (part.type === "fraction" ? fraction : part.value))
     .join("");
 }
+
+export function formatDecimalCurrency(value: string | null, currency: string) {
+  const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(value ?? "");
+  if (!match) return "—";
+  const cents =
+    BigInt(match[2]) * BigInt(100) + BigInt((match[3] ?? "").padEnd(2, "0"));
+  return match[1] + formatRentReceivable(cents, currency);
+}
