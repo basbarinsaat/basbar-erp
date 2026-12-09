@@ -3,7 +3,6 @@
 import { useState, useEffect } from "react";
 import { createClient } from "../lib/supabase/client";
 import CompanyManagement from "../components/CompanyManagement";
-import PropertyManagement from "../components/PropertyManagement";
 import RealEstateManagement from "../components/RealEstateManagement";
 import {
   LayoutDashboard, Building2, Users, Receipt,
