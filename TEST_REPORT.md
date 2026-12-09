@@ -119,3 +119,8 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 
 - İzole Supabase testinde alıcı ve satıcı bakiyeleri, hareketlerin borç ve alacak yönü, ters fiş, şirket ve para birimi ayrımı doğrulandı. Cari Hesaplar rolünün salt okunur erişimi, değişikliklerin denetim kaydı, tekrar gönderimin tekilliği ve banka/kasa ile cari tanım çakışmasının önlenmesi doğrulandı. Sentetik kayıtlar geri alındı.
 - Derleme ve Chromium testi geçti. Türkçe tutar gösterimi, cari kayıt açma, yeniden adlandırma, pasife alma, hızlı para birimi geçişi ve yetkisiz şirkete geçişte önceki raporun kaldırılması doğrulandı. Lint mevcut giriş yönlendirmesi uyarısıyla geçti.
+
+## Fatura ve Tahsilat
+
+- İzole Supabase testinde fatura tanımlama, kısmi mahsup, tutar sınırları, cari/şirket/para birimi ayrımı, tekrar gönderim ve denetim kaydı doğrulandı. Faturanın ters kaydı ödeme kapasitesini serbest bıraktı. Ödemenin ters kaydı kapanan faturayı yeniden açtı. FAT rolü raporu salt okunur görüntüledi. Sentetik kayıtlar geri alındı.
+- Derleme ve Chromium testi geçti. Fişten fatura kaydetme, 200,25 tutarında kısmi mahsup, 1.034,31 kalan bakiye, başka cari hesabın ödeme seçeneğinin gizlenmesi ve hızlı para birimi/şirket değişimi doğrulandı. Lint mevcut giriş yönlendirmesi uyarısıyla geçti.
