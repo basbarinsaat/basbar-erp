@@ -59,3 +59,9 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 - `supabase/tests/rental_table_access.sql` izole Supabase'te 48 tablo görünürlüğü kontrolünü ve 9 mali tutar kontrolünü geçti. İki şirket sahibi, şirket A finans personeli ve üyeliği olmayan hesapla 12 tablo kontrol edildi. Finans personeli denetim kayıtlarını göremedi. Test işlemi geri alındı ve geçici şirket kalmadı.
 - İzole Supabase'te uygulama rollerinden `rls_auto_enable()` çalıştırma izni kaldırıldı. `anon` ve `authenticated` için EXECUTE kapalı ve anonim denetçi bulgusu yok. Kalan 48 authenticated bulgusu ayrı inceleme gerektiriyor.
 - İzole Supabase'teki ilk otomatik RLS kontrolü başarısız oldu. Bu projede canlıda bulunan yönetilen `ensure_rls` olay tetikleyicisi mevcut değil. Aynı fonksiyon ve tetikleyiciyle kurulan yerel PostgreSQL denemesinde izin değişikliği sonrası yeni tabloya otomatik RLS uygulanması geçti. İzole projede uygulama tabloları migration ile açıkça RLS etkin oluşturulur.
+
+## Kira nakit akışı projeksiyonu
+
+- İzole Supabase üzerinde dört ödeme sıklığı, üç KDV uygulaması, onaylı artış, taslak artış, kesinleşmiş tahakkukun tekrar sayılmaması ve bilinmeyen KDV test edildi. 365 günlük sentetik tahmin 2.610 net, 378 KDV ve 2.988 brüt döndü.
+- USD raporuna TRY satırlarının taşınmadığı ve yetkisiz şirkette erişimin reddedildiği doğrulandı. Test kayıtları işlem sonunda geri alındı.
+- Derleme ve mevcut giriş yönlendirmesi uyarısıyla lint geçti. Chromium testinde tahmini brüt tutar, ayrı kesinleşmiş alacak bölümü ve TRY/USD geçişinde önceki tutarın ekrandan kalkması doğrulandı.
