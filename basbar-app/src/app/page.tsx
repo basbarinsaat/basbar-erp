@@ -5,6 +5,7 @@ import { createClient } from "../lib/supabase/client";
 import CompanyManagement from "../components/CompanyManagement";
 import RealEstateManagement from "../components/RealEstateManagement";
 import ManagementReporting from "../components/ManagementReporting";
+import FinanceJournal from "../components/FinanceJournal";
 import {
   LayoutDashboard, Building2, Users, Receipt,
   Landmark, Wallet, House, HardHat,
@@ -234,6 +235,8 @@ export default function Home() {
     !departmentError &&
     (
       departments.some(d => d.code === menu.code) ||
+      (menu.name === "Finans ve Muhasebe" &&
+        (membership?.role === "owner" || membership?.role === "admin")) ||
       (
         menu.name === "Şirket Yönetimi" &&
         departments.some(d => d.code === "FIN")
@@ -330,6 +333,8 @@ export default function Home() {
     key={companyId}
     companyId={companyId}
   />
+) : active === "Finans ve Muhasebe" && companyId ? (
+  <FinanceJournal key={companyId} companyId={companyId} />
 ) : active === "Analiz ve Raporlar" && companyId ? (
   <ManagementReporting
     key={companyId}
