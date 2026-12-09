@@ -71,3 +71,7 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 - İzole Supabase'te KDV dahil aylık 120 tutarının 1.200 yıllık KDV hariç karşılığı doğrulandı. Brüt getiri, geri dönüş, değer artışı, portföy payı ve boş kalma maliyeti beklenen değerleri verdi.
 - Eksik tutarlar boş kaldı, USD ve TRY ayrı hesaplandı ve yetkisiz şirket erişimi reddedildi. Sentetik kayıtlar işlem sonunda geri alındı.
 - Derleme ve mevcut giriş yönlendirmesi uyarısıyla lint geçti. Chromium testinde yatırım sekmesi, yıllık kira, brüt getiri, brüt geri dönüş ve para birimi değişiminde önceki satırın kaldırılması doğrulandı.
+
+## Yönetici kira göstergeleri
+
+- Derleme ve sentetik Chromium testi geçti. Analiz ve Raporlar menüsünden tahakkuk ve kiracı riski görünümü açıldı. USD'ye geçişte TRY tutarı kaldırıldı. Başka şirket için servis erişimi reddettiğinde önceki şirketin kiracısı görüntülenmedi.

@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "../lib/supabase/client";
 import CompanyManagement from "../components/CompanyManagement";
 import RealEstateManagement from "../components/RealEstateManagement";
+import ManagementReporting from "../components/ManagementReporting";
 import {
   LayoutDashboard, Building2, Users, Receipt,
   Landmark, Wallet, House, HardHat,
@@ -240,6 +241,11 @@ export default function Home() {
       (
         menu.name === "Gayrimenkul ve Kira" &&
         departments.some(d => d.code === "FIN")
+      ) ||
+      (
+        menu.name === "Analiz ve Raporlar" &&
+        (membership?.role === "owner" || membership?.role === "admin" ||
+          departments.some(d => ["FIN", "GM"].includes(d.code)))
       )
     ))
 ).map(({ name, icon: Icon }) => (
@@ -324,6 +330,8 @@ export default function Home() {
     key={companyId}
     companyId={companyId}
   />
+) : active === "Analiz ve Raporlar" && companyId ? (
+  <ManagementReporting key={companyId} companyId={companyId} companyName={company?.name ?? ""} />
 ) : active === "Yönetim Paneli" ? (
           <>
             <div className="bg-[#141b25] text-white rounded-xl p-8 mb-6">

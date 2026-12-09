@@ -13,3 +13,5 @@ Yerel PostgreSQL üzerinde canlı katalogdaki kira okuma kurallarıyla yedi sent
 Rapor ekranı mahsup sonrası kesinleşmiş brüt alacakları 30/60/90/365 günlük birikimli vade aralıklarında ve gecikmiş bakiye olarak gösterir. Tahakkuk edilmemiş sözleşme gelirleri ve KDV kırılımı için ayrı projeksiyon geliştirildi ve izole ortamda doğrulandı.
 
 Gayrimenkul bölümünde taşınmaz yatırım verimliliği sekmesi geliştirildi. Yıllıklandırılmış kira ve brüt göstergeler doğrulandı. İşletme gideri verisi gelecekte net getiri göstergesine bağlanacak. Sıradaki iş yönetici raporlarının şirket bazlı gelir, alacak ve risk görünümü.
+
+Analiz ve Raporlar menüsünde ilk yönetici görünümü şirket bazında mevcut kira göstergelerini ve gecikmiş kiracıları gösterir. Muhasebe giderleri, borçlar, dönem karşılaştırması ve mükerrer işlemlerin giderildiği konsolidasyon açık.
