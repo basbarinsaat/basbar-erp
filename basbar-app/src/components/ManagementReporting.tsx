@@ -26,12 +26,110 @@ type Risk = {
   max_overdue_days: number;
 };
 
+const financialMetrics = [
+  ["Bu ay brüt kira tahakkuku", "month_gross_accrual"],
+  ["Bu ay kira tahsilatı", "month_collections"],
+  ["Açık kira alacağı", "total_receivable"],
+  ["Gecikmiş kira alacağı", "overdue_receivable"],
+] as const;
+
+type CompanyOption = { id: string; name: string };
+
+function CompanyComparison({
+  companyName,
+  financial,
+  candidate,
+  currency,
+}: {
+  companyName: string;
+  financial: Financial | undefined;
+  candidate: CompanyOption;
+  currency: string;
+}) {
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const result = await createClient().rpc("get_rent_report_summary", {
+          p_company_id: candidate.id,
+        });
+        if (!active) return;
+        if (result.error || !result.data) {
+          setError(
+            result.error?.code === "42501"
+              ? "Karşılaştırılan şirketin kira raporunu görüntüleme yetkiniz yok."
+              : "Karşılaştırılan şirketin raporu yüklenemedi.",
+          );
+          return;
+        }
+        setSummary(result.data);
+      } catch {
+        if (active) setError("Karşılaştırılan şirketin raporu yüklenemedi.");
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [candidate.id]);
+
+  const comparison = summary?.financials.find(
+    (row) => row.currency === currency,
+  );
+  const money = new Intl.NumberFormat("tr-TR", { style: "currency", currency });
+
+  if (error) return <p role="alert">{error}</p>;
+  if (!summary) return <p>Karşılaştırma yükleniyor…</p>;
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-96 text-left text-sm">
+        <thead>
+          <tr>
+            <th scope="col" className="p-2">
+              Gösterge
+            </th>
+            <th scope="col" className="p-2">
+              {companyName}
+            </th>
+            <th scope="col" className="p-2">
+              {candidate.name}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {financialMetrics.map(([label, key]) => (
+            <tr className="border-t" key={key}>
+              <th scope="row" className="p-2 font-normal">
+                {label}
+              </th>
+              <td className="p-2">
+                {financial ? money.format(financial[key]) : "—"}
+              </td>
+              <td className="p-2">
+                {comparison ? money.format(comparison[key]) : "—"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function ManagementReporting({
   companyId,
   companyName,
+  comparisonCompanies,
 }: {
   companyId: string;
   companyName: string;
+  comparisonCompanies: CompanyOption[];
 }) {
   const [report, setReport] = useState<{
     summary: Summary;
@@ -39,6 +137,10 @@ export default function ManagementReporting({
   } | null>(null);
   const [error, setError] = useState("");
   const [currency, setCurrency] = useState("TRY");
+  const [comparisonId, setComparisonId] = useState("");
+  const candidate = comparisonCompanies.find(
+    (company) => company.id === comparisonId,
+  );
 
   useEffect(() => {
     let active = true;
@@ -79,12 +181,7 @@ export default function ManagementReporting({
   );
   const money = new Intl.NumberFormat("tr-TR", { style: "currency", currency });
   const metrics = financial
-    ? ([
-        ["Bu ay brüt kira tahakkuku", financial.month_gross_accrual],
-        ["Bu ay kira tahsilatı", financial.month_collections],
-        ["Açık kira alacağı", financial.total_receivable],
-        ["Gecikmiş kira alacağı", financial.overdue_receivable],
-      ] as const)
+    ? financialMetrics.map(([label, key]) => [label, financial[key]] as const)
     : [];
 
   return (
@@ -158,6 +255,35 @@ export default function ManagementReporting({
               <p>Bu para biriminde gecikmiş kira borcu görünmüyor.</p>
             )}
           </div>
+          {comparisonCompanies.length > 0 && (
+            <section className="space-y-3">
+              <h3 className="font-semibold">Şirket karşılaştırması</h3>
+              <label className="flex flex-wrap items-center gap-2">
+                Karşılaştırılan şirket
+                <select
+                  className="rounded-lg border p-2"
+                  value={comparisonId}
+                  onChange={(event) => setComparisonId(event.target.value)}
+                >
+                  <option value="">Şirket seçin</option>
+                  {comparisonCompanies.map((company) => (
+                    <option key={company.id} value={company.id}>
+                      {company.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {candidate && (
+                <CompanyComparison
+                  key={candidate.id}
+                  companyName={companyName}
+                  financial={financial}
+                  candidate={candidate}
+                  currency={currency}
+                />
+              )}
+            </section>
+          )}
           <RentalReportingHistory
             key={currency}
             companyId={companyId}

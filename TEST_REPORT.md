@@ -80,3 +80,7 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 
 - İzole Supabase testinde tamamlanmış 12 ay, geçen yılın aynı ayı, dönem toplamları, taslak kayıtların dışarıda kalması, para birimi ayrımı ve şirket yetkisi doğrulandı. Sentetik kayıtlar geri alındı.
 - Derleme ve lint geçti. Lint mevcut giriş yönlendirmesi uyarısını bildirdi. Chromium, ay satırını, karşılaştırılan dört tutarı, 12 ay toplamını ve TRY/USD geçişini doğruladı.
+
+## Şirket karşılaştırması
+
+- Derleme, mevcut giriş yönlendirmesi uyarısıyla lint ve Chromium testleri geçti. Karşılaştırılan iki şirketin farklı tutarları ayrı sütunlarda gösterildi. USD'ye geçişte TRY tutarları kalktı. Rapor yetkisi bulunmayan şirketin seçilmesi önceki karşılaştırmayı kaldırdı ve erişim uyarısı gösterdi.
