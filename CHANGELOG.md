@@ -1,0 +1,8 @@
+# Değişiklik günlüğü
+
+## 2026-12-09
+
+- Kira raporlarına aktif kiracı sayısı, yaklaşan sözleşme bitiş adetleri ve kiracı risk düzeyi eklendi.
+- Tarih ve tahsilat yüzdesi gösterimi Türkçeleştirildi. RPC hataları kullanıcıya Türkçe açıklanır.
+- Temiz çalışma alanında Next.js rota tiplerini de üreten TypeScript kontrol komutu eklendi.
+- Proje, veritabanı, güvenlik ve test takip belgeleri oluşturuldu.

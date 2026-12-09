@@ -1,0 +1,7 @@
+# Proje durumu
+
+9 Aralık 2026. İnceleme tabanı `abidin/rent-reporting`, commit `450f48a`. Ana dalın inceleme anındaki commit'i `4510fdb`.
+
+Kira raporları mevcut Supabase fonksiyonlarıyla çalışır. Bu değişiklikte aktif kiracı sayısı, 30/60/90 günlük sözleşme bitiş adetleri ve kiracı risk düzeyi gösterilir. Tarihler ve tahsilat oranı Türkçe biçimlenir.
+
+Canlı Supabase üzerinde salt okunur katalog ve örnek veri kontrolleri yürütüldü. İzole geliştirme dalı listesi boş döndü. Yedek geri yükleme, şema tabanının yeniden kurulması ve yetkili tarayıcı testi bekliyor. Yaklaşan kira artışlarının tarihli listesi, nakit akışı tahmini, yatırım getirisi ve sonraki departmanlar geliştirme kapsamında açık.
