@@ -23,3 +23,5 @@ Yönetici kira göstergeleri iki şirket için ortak para biriminde ayrı sütun
 Finans ve Muhasebe bölümünde iki hesaplı mali fiş akışı çalışıyor. Gerekçeli ters kayıt çalışıyor. Şirket hesap planı ve pasif hesap koruması çalışıyor. Banka ve kasa, cari hareketler ve şirketler arası fiş eşleştirme sonraki geliştirmelerde tamamlanacak.
 
 Sistemde kesinleşen mali fişlerden şirket, para birimi ve tarih aralığı bazında mizan oluşturulabilir ve CSV olarak indirilebilir. Muhasebe kaynağı aktarımı, hesap planına göre sınıflandırma ve resmi mali tablolar açık.
+
+Finans ekranında kesinleşmiş ve hesap planında sınıflandırılmış fişlerden gelir ve gider raporu oluşturuluyor. Sınıflandırılmamış hareketi olan dönemlerde sonuç boş kalır.
