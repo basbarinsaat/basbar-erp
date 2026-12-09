@@ -19,3 +19,5 @@ Analiz ve Raporlar menüsünde ilk yönetici görünümü şirket bazında mevcu
 Yönetici kira raporu son 12 tamamlanmış ayı, geçen yılın aynı aylarını ve iki dönemin toplamlarını gösterir. Şirketler arası işlem eşleştirme ve konsolidasyon ayrı iş olarak açık.
 
 Yönetici kira göstergeleri iki şirket için ortak para biriminde ayrı sütunlarda karşılaştırılabilir. İkinci şirketin rapor yetkisi mevcut şirket kapsamlı RPC tarafından ayrıca değerlendirilir. Konsolide tutarlar için şirketler arası kaynak işlemlerin eşleştirilmesi bekliyor.
+
+Finans ve Muhasebe bölümünde iki hesaplı mali fiş akışı çalışıyor. Hesap planı, ters kayıt, banka ve kasa, cari hareketler ve şirketler arası fiş eşleştirme sonraki geliştirmelerde tamamlanacak.

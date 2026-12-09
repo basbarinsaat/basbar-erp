@@ -84,3 +84,8 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 ## Şirket karşılaştırması
 
 - Derleme, mevcut giriş yönlendirmesi uyarısıyla lint ve Chromium testleri geçti. Karşılaştırılan iki şirketin farklı tutarları ayrı sütunlarda gösterildi. USD'ye geçişte TRY tutarları kalktı. Rapor yetkisi bulunmayan şirketin seçilmesi önceki karşılaştırmayı kaldırdı ve erişim uyarısı gösterdi.
+
+## Mali fiş
+
+- İzole Supabase'te kesin kuruş hassasiyeti, tekrar gönderimde tek fiş ve tek denetim kaydı, çakışan belge numarası, aynı hesap reddi, kesinleşmiş fişe doğrudan güncelleme yasağı, şirket kapsamı, finans izleyicisinin yazma yasağı ve para birimi ayrımı doğrulandı. İlk test tekrar gönderiminde SQL değişken adı çakışması buldu. Düzeltme migration'ından sonra tüm test geçti ve sentetik kayıtlar geri alındı.
+- Derleme ve Chromium testi geçti. Türkçe virgüllü tutar girişi, fişin listelenmesi ve USD görünümünde TRY kaydının kaldırılması doğrulandı. Lint mevcut giriş yönlendirmesi uyarısıyla geçti.

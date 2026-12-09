@@ -15,3 +15,4 @@
 - Analiz ve Raporlar menüsüne şirket bazlı kira göstergeleri, yaklaşan sözleşme bitişi ve gecikmiş kiracı listesi eklendi.
 - Yönetici raporuna tamamlanmış kira dönemleri için aylık ve yıllık tahakkuk ve tahsilat karşılaştırması eklendi.
 - Yönetici kira raporuna seçili para biriminde şirketleri yan yana karşılaştırma eklendi.
+- Finans ve Muhasebe bölümüne şirket kapsamlı, dengeli mali fiş kaydetme ve listeleme eklendi.
