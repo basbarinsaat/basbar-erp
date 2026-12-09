@@ -1,0 +1,14 @@
+# Veritabanı mimarisi
+
+Supabase PostgreSQL 17 kullanır. 9 Aralık 2026 katalog incelemesinde public şemasında RLS etkin 12 tablo, 19 politika ve 63 indeks bulundu.
+
+- Şirket ve organizasyon: `companies`, `departments`, `company_memberships`, `department_memberships`.
+- Gayrimenkul: `properties`, `tenants`, `lease_contracts`, `rent_increases`.
+- Kira hareketleri: `rent_accruals`, `rent_collections`, `rent_collection_allocations`.
+- Denetim: `audit_logs`.
+
+Rapor ekranı `get_rent_report_summary`, `get_rent_receivable_aging`, `get_rent_open_receivables` ve `get_rent_tenant_risk_report` fonksiyonlarına şirket kimliği gönderir. Bakiye fonksiyonları ve görünümleri muhasebeleşmiş tahakkuk ve mahsup durumunu sağlar. Özet ölçüleri para birimine göre ayrılır. Özet rapor tarihi Europe/Istanbul üzerinden belirlenir.
+
+`supabase/migrations/20261209145312_basbar_public_schema_baseline.sql`, canlı katalogdan çıkarılan uygulama şemasını sürüm yönetimine alır. Migration boş `basbar-erp-test` projesine uygulandı ve 12 tablo, 2 görünüm, 65 fonksiyon, 20 tablo tetikleyicisi, 63 indeks ve 19 RLS politikası doğrulandı. Tablo, sütun ve fonksiyon izinleri de migration içindedir.
+
+Migration yeni Supabase projesinin sağladığı `auth` şemasına ve yönetilen altyapıya dayanır. Uygulama satırları, Auth kullanıcıları, platform ayarları ve yönetilen olay tetikleyicileri kapsama dahil değildir. Bu işlem canlı yedekten geri yükleme veya canlı migration geçmişini eşitleme işlemi olarak kullanılmamalıdır. Canlı şema ve migration geçmişi bu çalışmada değiştirilmedi.

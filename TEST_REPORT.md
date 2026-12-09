@@ -1,0 +1,61 @@
+# Test raporu
+
+9 Aralık 2026, Node.js 24.22.3.
+
+| Kontrol | Sonuç |
+| --- | --- |
+| npm ci | Başarılı. ESLint eklentilerinden eş bağımlılık uyarıları geldi. |
+| npm run typecheck | Başarılı. İlk çıplak tsc çalıştırmasında LayoutProps eksikti. Yeni komut önce Next.js rota tiplerini üretir. |
+| npm run lint | Başarılı. Giriş ekranındaki tam sayfa yönlendirmesi bir uyarı veriyor. |
+| npm run build | Yerel örnek Supabase yapılandırmasıyla başarılı. İlk ortam değişkensiz deneme ön oluşturmada durdu. |
+| Üretim sunucusu HTTP kontrolü | Giriş sayfası 200. Oturumsuz ana sayfa 307 ile giriş sayfasına yönlendi. |
+| Salt okunur Supabase örnek veri kontrolü | BAŞBAR'da 1 taşınmaz, 1 kiracı, 1 aktif sözleşme, 100.000 TL aylık kira, 100.000 TL net tahakkuk, 20.000 TL KDV, 120.000 TL brüt, 80.000 TL tahsilat ve mahsup, 40.000 TL açık bakiye ve %66,67 mahsup oranı doğrulandı. 1 Ocak 2027 tarihli onaylı 135.000 TL yeni kira ve 35.000 TL fark doğrulandı. BAŞBAR YILMAZ'da karşılık gelen kayıtlar bulunmadı. |
+
+Yetkili tarayıcı oturumu, rol bazlı şirket izolasyonu ve yedekten geri yükleme doğrulanmayı bekliyor. Veritabanı kontrolleri canlı veride değişiklik yapmadan gerçekleştirildi.
+
+## Onaylı artış takvimi
+
+- Üretim derlemesi, tip kontrolü ve lint tekrar başarılı. Mevcut giriş yönlendirmesi uyarısı görüldü.
+- Yerel Chromium testi sentetik Supabase uç noktalarıyla geçti. Giriş, rapor sekmesi, onay durumu ve tarih filtresi, TRY/USD geçişi ve farklı şirkete geçişte yetki mesajı doğrulandı. Önceki şirketin satırı görünmedi. Takvim yetkisi reddedildiğinde tablo sorgusu gönderilmedi.
+- Bu tarayıcı testi canlı Supabase RLS ilkelerinin yürütülmesini kapsamaz. Bağlantı yalnızca mevcut projeyi listeledi ve canlı migration geçmişi boş döndü.
+
+## Yerel PostgreSQL yetki testi
+
+Canlı katalogdan salt okunur biçimde alınan sekiz kira okuma fonksiyonu ve `rent_increases` SELECT politikası, PGlite üzerinde asgari şema ve sentetik üyeliklerle çalıştırıldı. Test ortamı kullanıcı kimliğini yerel `auth.uid()` uyarlamasıyla sağladı.
+
+| Senaryo | Kira raporu izni | Görünen artış kayıtları |
+| --- | --- | --- |
+| A şirketi sahibi | Yalnız A | Yalnız A |
+| B şirketi yöneticisi | Yalnız B | Yalnız B |
+| A finans departmanı üyesi | Yalnız A | Yalnız A |
+| A raporlama departmanı üyesi | Yok | Yalnız A |
+| Pasif üyelik | Yok | Yok |
+| Üyeliği olmayan kullanıcı | Yok | Yok |
+| Oturumsuz rol | Bu senaryoda fonksiyon çağrısı yapılmadı | Yok |
+
+Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni ayrı koşullara bağlı. Test bir tam şema geri yüklemesini, canlı Supabase Auth oturumunu veya tüm RLS politikalarını kapsamadı.
+
+## Kesinleşmiş kira alacaklarının vadeleri
+
+- Hesap kontrolleri rapor günü, dört vade sınırı, gecikmiş bakiye, farklı para birimi, kuruş toplamı ve eksik/geçersiz girdilerin bildirimi için geçti.
+- Sentetik Chromium oturumunda TRY gecikmiş bakiye ve 30 günlük vade tutarı görüntülendi. USD seçildiğinde TRY tutarları gösterilmedi.
+- Next.js derleme ve tip kontrolü geçti. Lint, mevcut giriş yönlendirmesi uyarısıyla geçti.
+
+## İzole Supabase şema kurulumu ve şirket erişimi
+
+- Şema migration'ı boş `basbar-erp-test` projesine uygulandı. 12 tablo, 12 etkin RLS, 2 görünüm, 65 fonksiyon, 20 tablo tetikleyicisi, 63 indeks ve 19 politika doğrulandı.
+- `supabase/tests/rental_company_isolation.sql` iki sentetik şirket sahibiyle çalıştı. Her kullanıcı şirket listesinde yalnız kendi şirketini gördü. Dört kira raporu fonksiyonunun tamamı kendi şirketi için sonuç döndürdü ve diğer şirket için yetki hatası verdi.
+- İşlem geri alındı. Kontrol sonrasında test şirketi sayısı sıfırdı. SQL, oturum rolünü veritabanında uyguladı. Supabase Auth giriş akışı ve yönetilen yedekten geri yükleme ayrıca doğrulanmayı bekliyor.
+
+## İzole Supabase Auth tarayıcı testi
+
+- Üretim derlemesi `basbar-erp-test` ortamına bağlandı. İki geçici sentetik hesap Chromium'da e-posta ve parola ile oturum açtı. Supabase giriş ve kullanıcı uç noktaları 200 döndü.
+- Her hesap yalnızca bağlı olduğu şirketi gördü. Kira raporu birinci şirket için 1, ikinci şirket için 0 taşınmaz gösterdi. Çıkış 204 döndü ve sonraki ana sayfa isteği 307 ile girişe yönlendi.
+- İlk deneme Cloud tarayıcısının sertifika güveni nedeniyle durdu. Test tarayıcısı ve Node süreci Cloud ağ ortamına uygun ayarlarla yeniden çalıştırıldı. Uygulamanın TLS ayarları değişmedi.
+- Test sonrasında bu çalışma için oluşturulan şirket ve kullanıcı kayıtlarının sayısı sıfır olarak doğrulandı.
+
+## Tablo erişimi ve RLS tetikleyici izni
+
+- `supabase/tests/rental_table_access.sql` izole Supabase'te 48 tablo görünürlüğü kontrolünü ve 9 mali tutar kontrolünü geçti. İki şirket sahibi, şirket A finans personeli ve üyeliği olmayan hesapla 12 tablo kontrol edildi. Finans personeli denetim kayıtlarını göremedi. Test işlemi geri alındı ve geçici şirket kalmadı.
+- İzole Supabase'te uygulama rollerinden `rls_auto_enable()` çalıştırma izni kaldırıldı. `anon` ve `authenticated` için EXECUTE kapalı ve anonim denetçi bulgusu yok. Kalan 48 authenticated bulgusu ayrı inceleme gerektiriyor.
+- İzole Supabase'teki ilk otomatik RLS kontrolü başarısız oldu. Bu projede canlıda bulunan yönetilen `ensure_rls` olay tetikleyicisi mevcut değil. Aynı fonksiyon ve tetikleyiciyle kurulan yerel PostgreSQL denemesinde izin değişikliği sonrası yeni tabloya otomatik RLS uygulanması geçti. İzole projede uygulama tabloları migration ile açıkça RLS etkin oluşturulur.

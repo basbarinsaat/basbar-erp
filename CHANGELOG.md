@@ -1,0 +1,12 @@
+# Değişiklik günlüğü
+
+## 2026-12-09
+
+- Kira raporlarına aktif kiracı sayısı, yaklaşan sözleşme bitiş adetleri ve kiracı risk düzeyi eklendi.
+- Tarih ve tahsilat yüzdesi gösterimi Türkçeleştirildi. RPC hataları kullanıcıya Türkçe açıklanır.
+- Temiz çalışma alanında Next.js rota tiplerini de üreten TypeScript kontrol komutu eklendi.
+- Proje, veritabanı, güvenlik ve test takip belgeleri oluşturuldu.
+- Kira raporuna şirket ve para birimi bazında yaklaşan onaylı artış takvimi eklendi. Takvim ilk 50 artışı yürürlük sırasıyla gösterir.
+- Kira raporuna 30/60/90/365 günlük kesinleşmiş açık alacak vadeleri ve ayrı gecikmiş bakiye eklendi.
+- Uygulama veritabanı şeması migration olarak sürüm yönetimine alındı. Ayrı Supabase projesinde kurulum ve kira raporu şirket izolasyonu doğrulandı.
+- On iki tabloda rol bazlı görünürlük testi eklendi. RLS olay fonksiyonunun uygulama rollerine açık çalıştırma izni izole projede kaldırıldı.
