@@ -46,3 +46,10 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 - Şema migration'ı boş `basbar-erp-test` projesine uygulandı. 12 tablo, 12 etkin RLS, 2 görünüm, 65 fonksiyon, 20 tablo tetikleyicisi, 63 indeks ve 19 politika doğrulandı.
 - `supabase/tests/rental_company_isolation.sql` iki sentetik şirket sahibiyle çalıştı. Her kullanıcı şirket listesinde yalnız kendi şirketini gördü. Dört kira raporu fonksiyonunun tamamı kendi şirketi için sonuç döndürdü ve diğer şirket için yetki hatası verdi.
 - İşlem geri alındı. Kontrol sonrasında test şirketi sayısı sıfırdı. SQL, oturum rolünü veritabanında uyguladı. Supabase Auth giriş akışı ve yönetilen yedekten geri yükleme ayrıca doğrulanmayı bekliyor.
+
+## İzole Supabase Auth tarayıcı testi
+
+- Üretim derlemesi `basbar-erp-test` ortamına bağlandı. İki geçici sentetik hesap Chromium'da e-posta ve parola ile oturum açtı. Supabase giriş ve kullanıcı uç noktaları 200 döndü.
+- Her hesap yalnızca bağlı olduğu şirketi gördü. Kira raporu birinci şirket için 1, ikinci şirket için 0 taşınmaz gösterdi. Çıkış 204 döndü ve sonraki ana sayfa isteği 307 ile girişe yönlendi.
+- İlk deneme Cloud tarayıcısının sertifika güveni nedeniyle durdu. Test tarayıcısı ve Node süreci Cloud ağ ortamına uygun ayarlarla yeniden çalıştırıldı. Uygulamanın TLS ayarları değişmedi.
+- Test sonrasında bu çalışma için oluşturulan şirket ve kullanıcı kayıtlarının sayısı sıfır olarak doğrulandı.
