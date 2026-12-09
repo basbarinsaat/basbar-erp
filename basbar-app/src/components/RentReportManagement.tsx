@@ -81,6 +81,119 @@ const formatDate = (date: string) =>
   dateFormatter.format(new Date(date + "T00:00:00Z"));
 
 const panel = "bg-[#0B1424] rounded-xl p-4";
+const increasePageSize = 50;
+
+type ApprovedIncrease = {
+  id: string;
+  increase_code: string;
+  effective_date: string;
+  previous_rent: number;
+  new_rent: number;
+};
+
+type IncreaseSchedule =
+  | { status: "loading" | "denied" | "error" }
+  | { status: "ready"; rows: ApprovedIncrease[] };
+
+function ApprovedIncreaseSchedule({
+  db,
+  companyId,
+  date,
+  currency,
+}: {
+  db: ReturnType<typeof createClient>;
+  companyId: string;
+  date: string;
+  currency: string;
+}) {
+  const [schedule, setSchedule] = useState<IncreaseSchedule>({
+    status: "loading",
+  });
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const permission = await db.rpc("can_read_rent_increases", {
+          p_company_id: companyId,
+        });
+        if (!active) return;
+        if (permission.error) throw permission.error;
+        if (permission.data !== true) {
+          setSchedule({ status: "denied" });
+          return;
+        }
+
+        const result = await db
+          .from("rent_increases")
+          .select("id, increase_code, effective_date, previous_rent, new_rent")
+          .eq("company_id", companyId)
+          .eq("currency", currency)
+          .eq("status", "approved")
+          .gte("effective_date", date)
+          .order("effective_date")
+          .order("id")
+          .limit(increasePageSize + 1);
+
+        if (result.error) throw result.error;
+        if (active) setSchedule({ status: "ready", rows: result.data ?? [] });
+      } catch {
+        if (active) setSchedule({ status: "error" });
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+    };
+  }, [db, companyId, date, currency]);
+
+  return (
+    <section className={panel}>
+      <h3 className="font-bold mb-3">Yaklaşan onaylı kira artışları</h3>
+      {schedule.status === "loading" && <p>Artış takvimi yükleniyor…</p>}
+      {schedule.status === "denied" && (
+        <p>Bu şirketin artış takvimini görüntüleme yetkiniz yok.</p>
+      )}
+      {schedule.status === "error" && (
+        <p role="alert">Artış takvimi yüklenemedi. Tekrar deneyiniz.</p>
+      )}
+      {schedule.status === "ready" &&
+        (schedule.rows.length ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm text-left">
+              <thead>
+                <tr>
+                  <th scope="col" className="p-2">
+                    Artış kodu
+                  </th>
+                  <th scope="col">Yürürlük tarihi</th>
+                  <th scope="col">Önceki kira</th>
+                  <th scope="col">Yeni kira</th>
+                </tr>
+              </thead>
+              <tbody>
+                {schedule.rows.slice(0, increasePageSize).map((row) => (
+                  <tr key={row.id} className="border-t border-gray-700">
+                    <td className="p-2">{row.increase_code}</td>
+                    <td>{formatDate(row.effective_date)}</td>
+                    <td>{money(row.previous_rent, currency)}</td>
+                    <td>{money(row.new_rent, currency)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {schedule.rows.length > increasePageSize && (
+              <p className="mt-2">İlk {increasePageSize} artış gösteriliyor.</p>
+            )}
+          </div>
+        ) : (
+          <p>Bu para biriminde yaklaşan onaylı artış bulunmuyor.</p>
+        ))}
+    </section>
+  );
+}
 export default function RentReportManagement({
   companyId,
 }: {
@@ -241,6 +354,13 @@ export default function RentReportManagement({
                 </div>
               </dl>
             </div>
+            <ApprovedIncreaseSchedule
+              key={currency}
+              db={db}
+              companyId={companyId}
+              date={summary.report_date}
+              currency={currency}
+            />
             <div className={panel}>
               <h3 className="font-bold mb-4">Alacak yaşlandırması</h3>
               {buckets.length ? (
