@@ -34,3 +34,9 @@ Canlı katalogdan salt okunur biçimde alınan sekiz kira okuma fonksiyonu ve `r
 | Oturumsuz rol | Bu senaryoda fonksiyon çağrısı yapılmadı | Yok |
 
 Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni ayrı koşullara bağlı. Test bir tam şema geri yüklemesini, canlı Supabase Auth oturumunu veya tüm RLS politikalarını kapsamadı.
+
+## Kesinleşmiş kira alacaklarının vadeleri
+
+- Hesap kontrolleri rapor günü, dört vade sınırı, gecikmiş bakiye, farklı para birimi, kuruş toplamı ve eksik/geçersiz girdilerin bildirimi için geçti.
+- Sentetik Chromium oturumunda TRY gecikmiş bakiye ve 30 günlük vade tutarı görüntülendi. USD seçildiğinde TRY tutarları gösterilmedi.
+- Next.js derleme ve tip kontrolü geçti. Lint, mevcut giriş yönlendirmesi uyarısıyla geçti.

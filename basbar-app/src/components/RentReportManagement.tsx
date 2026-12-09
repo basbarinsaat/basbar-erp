@@ -1,5 +1,9 @@
 "use client";
 import { useEffect, useState } from "react";
+import {
+  formatRentReceivable,
+  summarizeRentReceivables,
+} from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
 
 type Financial = {
@@ -254,6 +258,9 @@ export default function RentReportManagement({
   }, [db, companyId, revision]);
   const f = summary?.financials.find((x) => x.currency === currency);
   const a = aging.find((x) => x.currency === currency);
+  const maturities = summary
+    ? summarizeRentReceivables(receivables, summary.report_date, currency)
+    : null;
   const metrics: [string, number | null][] = f
     ? [
         ["Aylık sözleşme bedeli", f.monthly_contract_rent],
@@ -354,6 +361,37 @@ export default function RentReportManagement({
                 </div>
               </dl>
             </div>
+            {maturities && (
+              <section className={panel}>
+                <h3 className="font-bold mb-2">
+                  Kesinleşmiş kira alacaklarının vadeleri
+                </h3>
+                <p className="mb-3 text-sm text-gray-400">
+                  Mahsup sonrası kalan brüt tutarlar. Vade aralıkları
+                  birikimlidir ve gecikmiş alacaklar ayrı gösterilir.
+                </p>
+                <dl className="grid grid-cols-2 gap-3 md:grid-cols-5">
+                  <div>
+                    <dt>Gecikmiş</dt>
+                    <dd>
+                      {formatRentReceivable(maturities.overdue, currency)}
+                    </dd>
+                  </div>
+                  {maturities.upcoming.map(({ days, amount }) => (
+                    <div key={days}>
+                      <dt>{days} gün içinde</dt>
+                      <dd>{formatRentReceivable(amount, currency)}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {maturities.excluded > 0 && (
+                  <p role="status" className="mt-3 text-amber-200">
+                    {maturities.excluded} kaydın vadesi veya tutarı
+                    doğrulanamadı. Gösterilen tutarlar eksik olabilir.
+                  </p>
+                )}
+              </section>
+            )}
             <ApprovedIncreaseSchedule
               key={currency}
               db={db}
