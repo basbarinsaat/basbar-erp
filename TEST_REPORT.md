@@ -65,3 +65,9 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 - İzole Supabase üzerinde dört ödeme sıklığı, üç KDV uygulaması, onaylı artış, taslak artış, kesinleşmiş tahakkukun tekrar sayılmaması ve bilinmeyen KDV test edildi. 365 günlük sentetik tahmin 2.610 net, 378 KDV ve 2.988 brüt döndü.
 - USD raporuna TRY satırlarının taşınmadığı ve yetkisiz şirkette erişimin reddedildiği doğrulandı. Test kayıtları işlem sonunda geri alındı.
 - Derleme ve mevcut giriş yönlendirmesi uyarısıyla lint geçti. Chromium testinde tahmini brüt tutar, ayrı kesinleşmiş alacak bölümü ve TRY/USD geçişinde önceki tutarın ekrandan kalkması doğrulandı.
+
+## Taşınmaz yatırım verimliliği
+
+- İzole Supabase'te KDV dahil aylık 120 tutarının 1.200 yıllık KDV hariç karşılığı doğrulandı. Brüt getiri, geri dönüş, değer artışı, portföy payı ve boş kalma maliyeti beklenen değerleri verdi.
+- Eksik tutarlar boş kaldı, USD ve TRY ayrı hesaplandı ve yetkisiz şirket erişimi reddedildi. Sentetik kayıtlar işlem sonunda geri alındı.
+- Derleme ve mevcut giriş yönlendirmesi uyarısıyla lint geçti. Chromium testinde yatırım sekmesi, yıllık kira, brüt getiri, brüt geri dönüş ve para birimi değişiminde önceki satırın kaldırılması doğrulandı.
