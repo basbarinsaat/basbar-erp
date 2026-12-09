@@ -53,3 +53,9 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 - Her hesap yalnızca bağlı olduğu şirketi gördü. Kira raporu birinci şirket için 1, ikinci şirket için 0 taşınmaz gösterdi. Çıkış 204 döndü ve sonraki ana sayfa isteği 307 ile girişe yönlendi.
 - İlk deneme Cloud tarayıcısının sertifika güveni nedeniyle durdu. Test tarayıcısı ve Node süreci Cloud ağ ortamına uygun ayarlarla yeniden çalıştırıldı. Uygulamanın TLS ayarları değişmedi.
 - Test sonrasında bu çalışma için oluşturulan şirket ve kullanıcı kayıtlarının sayısı sıfır olarak doğrulandı.
+
+## Tablo erişimi ve RLS tetikleyici izni
+
+- `supabase/tests/rental_table_access.sql` izole Supabase'te 48 tablo görünürlüğü kontrolünü ve 9 mali tutar kontrolünü geçti. İki şirket sahibi, şirket A finans personeli ve üyeliği olmayan hesapla 12 tablo kontrol edildi. Finans personeli denetim kayıtlarını göremedi. Test işlemi geri alındı ve geçici şirket kalmadı.
+- İzole Supabase'te uygulama rollerinden `rls_auto_enable()` çalıştırma izni kaldırıldı. `anon` ve `authenticated` için EXECUTE kapalı ve anonim denetçi bulgusu yok. Kalan 48 authenticated bulgusu ayrı inceleme gerektiriyor.
+- İzole Supabase'teki ilk otomatik RLS kontrolü başarısız oldu. Bu projede canlıda bulunan yönetilen `ensure_rls` olay tetikleyicisi mevcut değil. Aynı fonksiyon ve tetikleyiciyle kurulan yerel PostgreSQL denemesinde izin değişikliği sonrası yeni tabloya otomatik RLS uygulanması geçti. İzole projede uygulama tabloları migration ile açıkça RLS etkin oluşturulur.

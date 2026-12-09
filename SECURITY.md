@@ -10,3 +10,5 @@ GitHub deposu herkese açıktır. Kaynak kodu ve Git geçmişi görülebilir. Ca
 
 - [Anonim SECURITY DEFINER uyarısı](https://supabase.com/docs/guides/database/database-linter?lint=0028_anon_security_definer_function_executable)
 - [Authenticated SECURITY DEFINER uyarısı](https://supabase.com/docs/guides/database/database-linter?lint=0029_authenticated_security_definer_function_executable)
+
+İzole ortamda `rls_auto_enable()` fonksiyonu için uygulama rolleri ve PUBLIC çalıştırma izni kaldırıldı. Anonim denetçi bulgusu test ortamında kayboldu. Yerel PostgreSQL'de `ensure_rls` tetikleyicisi aynı izin değişikliğinden sonra yeni tabloda RLS'yi etkinleştirdi. Canlıya geçmeden önce mevcut canlı migration geçmişi ve yönetilen tetikleyici durumu ayrıca doğrulanmalıdır.
