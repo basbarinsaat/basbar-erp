@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import RentCashFlowProjection from "./RentCashFlowProjection";
 import {
   formatRentReceivable,
   summarizeRentReceivables,
@@ -392,6 +393,12 @@ export default function RentReportManagement({
                 )}
               </section>
             )}
+            <RentCashFlowProjection
+              key={`projection-${currency}`}
+              db={db}
+              companyId={companyId}
+              currency={currency}
+            />
             <ApprovedIncreaseSchedule
               key={currency}
               db={db}
