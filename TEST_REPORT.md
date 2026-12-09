@@ -89,3 +89,8 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 
 - İzole Supabase'te kesin kuruş hassasiyeti, tekrar gönderimde tek fiş ve tek denetim kaydı, çakışan belge numarası, aynı hesap reddi, kesinleşmiş fişe doğrudan güncelleme yasağı, şirket kapsamı, finans izleyicisinin yazma yasağı ve para birimi ayrımı doğrulandı. İlk test tekrar gönderiminde SQL değişken adı çakışması buldu. Düzeltme migration'ından sonra tüm test geçti ve sentetik kayıtlar geri alındı.
 - Derleme ve Chromium testi geçti. Türkçe virgüllü tutar girişi, fişin listelenmesi ve USD görünümünde TRY kaydının kaldırılması doğrulandı. Lint mevcut giriş yönlendirmesi uyarısıyla geçti.
+
+## Dönem mizanı
+
+- İzole Supabase testinde açılış ve dönem hareketi, 100,01 − 40,02 = 59,99 kapanış bakiyesi, borç ve alacak eşitliği, salt okunur finans rolü, para birimi ve şirket izolasyonu doğrulandı. Geçersiz tarih aralığı reddedildi. Test kayıtları geri alındı.
+- Derleme ve Chromium testi geçti. Mizan tablosu, negatif alacak bakiyesi, Türkçe ondalıklı CSV içeriği ve para birimi değişimi doğrulandı. Lint mevcut giriş yönlendirmesi uyarısıyla geçti.

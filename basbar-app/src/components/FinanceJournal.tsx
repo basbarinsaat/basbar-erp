@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import FinanceTrialBalance from "./FinanceTrialBalance";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
 
@@ -261,6 +262,7 @@ function JournalEntries({
 
 export default function FinanceJournal({ companyId }: { companyId: string }) {
   const [currency, setCurrency] = useState("TRY");
+  const [view, setView] = useState<"journals" | "balance">("journals");
   return (
     <section className="space-y-5 rounded-xl bg-white p-6 text-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -276,11 +278,33 @@ export default function FinanceJournal({ companyId }: { companyId: string }) {
           ))}
         </select>
       </div>
-      <JournalEntries
-        key={currency}
-        companyId={companyId}
-        currency={currency}
-      />
+      <nav aria-label="Finans görünümleri" className="flex gap-2">
+        <button
+          type="button"
+          aria-pressed={view === "journals"}
+          onClick={() => setView("journals")}
+          className="rounded-lg border p-2 aria-pressed:bg-slate-100"
+        >
+          Mali fişler
+        </button>
+        <button
+          type="button"
+          aria-pressed={view === "balance"}
+          onClick={() => setView("balance")}
+          className="rounded-lg border p-2 aria-pressed:bg-slate-100"
+        >
+          Mizan
+        </button>
+      </nav>
+      {view === "journals" ? (
+        <JournalEntries
+          key={currency}
+          companyId={companyId}
+          currency={currency}
+        />
+      ) : (
+        <FinanceTrialBalance companyId={companyId} currency={currency} />
+      )}
     </section>
   );
 }
