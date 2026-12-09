@@ -331,7 +331,15 @@ export default function Home() {
     companyId={companyId}
   />
 ) : active === "Analiz ve Raporlar" && companyId ? (
-  <ManagementReporting key={companyId} companyId={companyId} companyName={company?.name ?? ""} />
+  <ManagementReporting
+    key={companyId}
+    companyId={companyId}
+    companyName={company?.name ?? ""}
+    comparisonCompanies={companies.filter(candidate =>
+      candidate.id !== companyId &&
+      memberships.some(item => item.company_id === candidate.id)
+    )}
+  />
 ) : active === "Yönetim Paneli" ? (
           <>
             <div className="bg-[#141b25] text-white rounded-xl p-8 mb-6">

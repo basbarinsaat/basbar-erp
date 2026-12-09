@@ -17,3 +17,5 @@ Gayrimenkul bölümünde taşınmaz yatırım verimliliği sekmesi geliştirildi
 Analiz ve Raporlar menüsünde ilk yönetici görünümü şirket bazında mevcut kira göstergelerini ve gecikmiş kiracıları gösterir. Muhasebe giderleri, borçlar, dönem karşılaştırması ve mükerrer işlemlerin giderildiği konsolidasyon açık.
 
 Yönetici kira raporu son 12 tamamlanmış ayı, geçen yılın aynı aylarını ve iki dönemin toplamlarını gösterir. Şirketler arası işlem eşleştirme ve konsolidasyon ayrı iş olarak açık.
+
+Yönetici kira göstergeleri iki şirket için ortak para biriminde ayrı sütunlarda karşılaştırılabilir. İkinci şirketin rapor yetkisi mevcut şirket kapsamlı RPC tarafından ayrıca değerlendirilir. Konsolide tutarlar için şirketler arası kaynak işlemlerin eşleştirilmesi bekliyor.
