@@ -18,3 +18,19 @@ Yetkili tarayıcı oturumu, rol bazlı şirket izolasyonu ve yedekten geri yükl
 - Üretim derlemesi, tip kontrolü ve lint tekrar başarılı. Mevcut giriş yönlendirmesi uyarısı görüldü.
 - Yerel Chromium testi sentetik Supabase uç noktalarıyla geçti. Giriş, rapor sekmesi, onay durumu ve tarih filtresi, TRY/USD geçişi ve farklı şirkete geçişte yetki mesajı doğrulandı. Önceki şirketin satırı görünmedi. Takvim yetkisi reddedildiğinde tablo sorgusu gönderilmedi.
 - Bu tarayıcı testi canlı Supabase RLS ilkelerinin yürütülmesini kapsamaz. Bağlantı yalnızca mevcut projeyi listeledi ve canlı migration geçmişi boş döndü.
+
+## Yerel PostgreSQL yetki testi
+
+Canlı katalogdan salt okunur biçimde alınan sekiz kira okuma fonksiyonu ve `rent_increases` SELECT politikası, PGlite üzerinde asgari şema ve sentetik üyeliklerle çalıştırıldı. Test ortamı kullanıcı kimliğini yerel `auth.uid()` uyarlamasıyla sağladı.
+
+| Senaryo | Kira raporu izni | Görünen artış kayıtları |
+| --- | --- | --- |
+| A şirketi sahibi | Yalnız A | Yalnız A |
+| B şirketi yöneticisi | Yalnız B | Yalnız B |
+| A finans departmanı üyesi | Yalnız A | Yalnız A |
+| A raporlama departmanı üyesi | Yok | Yalnız A |
+| Pasif üyelik | Yok | Yok |
+| Üyeliği olmayan kullanıcı | Yok | Yok |
+| Oturumsuz rol | Bu senaryoda fonksiyon çağrısı yapılmadı | Yok |
+
+Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni ayrı koşullara bağlı. Test bir tam şema geri yüklemesini, canlı Supabase Auth oturumunu veya tüm RLS politikalarını kapsamadı.

@@ -7,3 +7,5 @@ Kira raporları mevcut Supabase fonksiyonlarıyla çalışır. Bu değişiklikte
 Canlı Supabase üzerinde salt okunur katalog ve örnek veri kontrolleri yürütüldü. İzole geliştirme dalı listesi boş döndü. Yedek geri yükleme, şema tabanının yeniden kurulması ve yetkili tarayıcı testi bekliyor. Yaklaşan onaylı kira artışları şirket ve para birimi bazında listeleniyor. Nakit akışı tahmini, yatırım getirisi ve sonraki departmanlar geliştirme kapsamında açık.
 
 Supabase bağlantısı bir proje ve boş migration geçmişi döndürdü. Tarayıcıda sentetik oturumla şirket ve para birimi geçişleri doğrulandı.
+
+Yerel PostgreSQL üzerinde canlı katalogdaki kira okuma kurallarıyla yedi sentetik rol senaryosu geçti. Canlı Supabase Auth, tam şema geri yüklemesi ve bütün tabloların RLS kapsamı için doğrulama bekliyor.
