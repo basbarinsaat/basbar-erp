@@ -17,3 +17,4 @@
 - Yönetici kira raporuna seçili para biriminde şirketleri yan yana karşılaştırma eklendi.
 - Finans ve Muhasebe bölümüne şirket kapsamlı, dengeli mali fiş kaydetme ve listeleme eklendi.
 - Finans ve Muhasebe bölümüne tarih aralığına göre dönem mizanı ve CSV dışa aktarma eklendi.
+- Kesinleşmiş mali fişlere gerekçeli ters kayıt ve terslenme durumu eklendi.

@@ -13,6 +13,8 @@ type Entry = {
   amount: string;
   description: string;
   source_reference: string;
+  reverses_entry_id?: string | null;
+  is_reversed?: boolean;
 };
 
 type Journal = { entries: Entry[]; canPost: boolean };
@@ -39,6 +41,8 @@ function JournalEntries({
   const [feedback, setFeedback] = useState("");
   const [saving, setSaving] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [reversal, setReversal] = useState<Entry | null>(null);
+  const [reversalError, setReversalError] = useState("");
   const requestId = useRef<string | null>(null);
 
   useEffect(() => {
@@ -134,6 +138,45 @@ function JournalEntries({
     }
   }
 
+  async function reverse(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (saving || !reversal || journal?.canPost !== true) return;
+    const reason = String(
+      new FormData(event.currentTarget).get("reason") ?? "",
+    ).trim();
+    if (!reason) {
+      setReversalError("Ters kayıt gerekçesini girin.");
+      return;
+    }
+
+    setSaving(true);
+    setReversalError("");
+    try {
+      const result = await db.rpc("reverse_finance_journal_entry", {
+        p_company_id: companyId,
+        p_entry_id: reversal.id,
+        p_reason: reason,
+      });
+      if (result.error || !result.data) {
+        setReversalError(
+          result.error?.code === "42501"
+            ? "Ters kayıt oluşturma yetkiniz yok."
+            : "Ters kayıt oluşturulamadı.",
+        );
+        return;
+      }
+      setReversal(null);
+      setFeedback("Ters kayıt oluşturuldu.");
+      setRevision((value) => value + 1);
+    } catch {
+      setReversalError(
+        "Ters kayıt oluşturulamadı. Aynı isteği yeniden deneyebilirsiniz.",
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
   if (loadingError) return <p role="alert">{loadingError}</p>;
   if (!journal) return <p>Mali fişler yükleniyor…</p>;
 
@@ -215,6 +258,43 @@ function JournalEntries({
           {feedback && <p role="status">{feedback}</p>}
         </form>
       )}
+      {reversal && (
+        <form onSubmit={reverse} className="space-y-3 rounded-lg border p-4">
+          <h3 className="font-semibold">
+            Ters kayıt · {reversal.source_reference}
+          </h3>
+          <p>
+            Bugünün tarihiyle ters fiş oluşturulur. Orijinal fiş kayıtlı kalır.
+          </p>
+          <fieldset disabled={saving} className="space-y-3">
+            <label className="grid gap-1">
+              Ters kayıt gerekçesi
+              <input
+                name="reason"
+                required
+                maxLength={500}
+                className={fieldStyle}
+              />
+            </label>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                className="rounded-lg bg-slate-900 p-2 text-white"
+              >
+                Ters fişi kesinleştir
+              </button>
+              <button
+                type="button"
+                className="rounded-lg border p-2"
+                onClick={() => setReversal(null)}
+              >
+                Vazgeç
+              </button>
+            </div>
+          </fieldset>
+          {reversalError && <p role="alert">{reversalError}</p>}
+        </form>
+      )}
       <div className="space-y-2 overflow-x-auto">
         <h3 className="font-semibold">Son 50 mali fiş</h3>
         {journal.entries.length === 0 ? (
@@ -230,6 +310,7 @@ function JournalEntries({
                   "Alacak hesabı",
                   "Tutar",
                   "Açıklama",
+                  "Durum",
                 ].map((label) => (
                   <th key={label} scope="col" className="p-2">
                     {label}
@@ -250,6 +331,28 @@ function JournalEntries({
                   <td>{entry.credit_account}</td>
                   <td>{formatDecimalCurrency(entry.amount, currency)}</td>
                   <td className="whitespace-normal">{entry.description}</td>
+                  <td>
+                    {entry.reverses_entry_id ? (
+                      "Ters fiş"
+                    ) : entry.is_reversed ? (
+                      "Terslendi"
+                    ) : journal.canPost ? (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        className="rounded-lg border px-2 py-1"
+                        aria-label={entry.source_reference + " için ters kayıt"}
+                        onClick={() => {
+                          setReversalError("");
+                          setReversal(entry);
+                        }}
+                      >
+                        Ters kayıt
+                      </button>
+                    ) : (
+                      "Kesinleşti"
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
