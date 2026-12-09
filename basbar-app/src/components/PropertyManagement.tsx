@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import PropertyFinancials from "./PropertyFinancials";
+import PropertyStatus from "./PropertyStatus";
 import {
   Building2,
   House,
@@ -129,6 +130,10 @@ export default function PropertyManagement({
   const [properties, setProperties] = useState<Property[]>([]);
   const [canManage, setCanManage] = useState(false);
   const [canManageFinancials, setCanManageFinancials] = useState(false);
+  const [canManageStatus, setCanManageStatus] = useState(false);
+const [isOwner, setIsOwner] = useState(false);
+const [selectedStatusProperty, setSelectedStatusProperty] =
+  useState<Property | null>(null);
 const [selectedFinancialProperty, setSelectedFinancialProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -154,26 +159,45 @@ const [selectedFinancialProperty, setSelectedFinancialProperty] = useState<Prope
       setProperties([]);
       setCanManage(false);
       setCanManageFinancials(false);
+      setCanManageStatus(false);
+setIsOwner(false);
+setSelectedStatusProperty(null);
 setSelectedFinancialProperty(null);
 
       try {
         
-const [propertyResult, permissionResult, financialPermissionResult] =
-  await Promise.all([
-    supabase
-      .from("properties")
-      .select("*")
-      .eq("company_id", companyId)
-      .order("property_code"),
+const [
+  propertyResult,
+  permissionResult,
+  financialPermissionResult,
+  statusResult,
+  ownerResult
+] = await Promise.all([
+  supabase
+    .from("properties")
+    .select("*")
+    .eq("company_id", companyId)
+    .order("property_code"),
 
-    supabase.rpc("can_manage_properties", {
-      p_company_id: companyId,
-    }),
+  supabase.rpc("can_manage_properties", {
+    p_company_id: companyId,
+  }),
 
-    supabase.rpc("can_manage_property_financials", {
-      p_company_id: companyId,
-    }),
-  ]);
+  supabase.rpc("can_manage_property_financials", {
+    p_company_id: companyId,
+  }),
+
+  supabase.rpc("can_manage_property_status", {
+    p_company_id: companyId,
+  }),
+
+  supabase
+    .from("company_memberships")
+    .select("role")
+    .eq("company_id", companyId)
+    .eq("is_active", true)
+    .maybeSingle(),
+]);
 
 if (cancelled) return;
 
@@ -189,6 +213,13 @@ if (
 setProperties(propertyResult.data ?? []);
 setCanManage(permissionResult.data === true);
 setCanManageFinancials(financialPermissionResult.data === true);
+setCanManageStatus(
+  !statusResult.error && statusResult.data === true
+);
+
+setIsOwner(
+  !ownerResult.error && ownerResult.data?.role === "owner"
+);
 
 
       } catch {
@@ -572,6 +603,24 @@ setCanManageFinancials(financialPermissionResult.data === true);
             </p>
           )}
 
+{selectedStatusProperty && (
+  <PropertyStatus
+    key={selectedStatusProperty.id}
+    companyId={companyId}
+    property={selectedStatusProperty}
+    canManage={
+      canManageStatus &&
+      selectedStatusProperty.is_active
+    }
+    isOwner={isOwner}
+    onClose={() => setSelectedStatusProperty(null)}
+    onSaved={() => {
+      setSelectedStatusProperty(null);
+      setMessage("Taşınmaz durumu başarıyla güncellendi.");
+      setReload((previous) => previous + 1);
+    }}
+  />
+)}
 {selectedFinancialProperty && (
   <PropertyFinancials
     key={selectedFinancialProperty.id}
@@ -867,22 +916,18 @@ setCanManageFinancials(financialPermissionResult.data === true);
                     </td>
 
                     <td className="p-4">
-
-                      <span
-                        className={
-                          !p.is_active
-                            ? "text-slate-500"
-                            : p.status === "rented"
-                              ? "text-green-400"
-                              : p.status === "vacant"
-                                ? "text-yellow-400"
-                                : "text-slate-400"
-                        }
-                      >
-                        {!p.is_active
-                          ? "Pasif"
-                          : statusNames[p.status] ?? p.status}
-                      </span>
+<button
+  type="button"
+  disabled={
+    !canManageStatus ||
+    !p.is_active ||
+    (p.status === "sold" && !isOwner)
+  }
+  onClick={() => setSelectedStatusProperty(p)}
+  className="text-[#B99755] hover:underline disabled:text-gray-400 disabled:no-underline disabled:cursor-default"
+>
+  {!p.is_active ? "Pasif" : statusNames[p.status]}
+</button>
 
                     </td>
 
