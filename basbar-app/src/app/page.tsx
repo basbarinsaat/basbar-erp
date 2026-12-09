@@ -8,6 +8,7 @@ import ManagementReporting from "../components/ManagementReporting";
 import FinanceJournal from "../components/FinanceJournal";
 import CashAccounts from "../components/CashAccounts";
 import CariHesaplar from "../components/CariHesaplar";
+import InvoiceCollections from "../components/InvoiceCollections";
 import {
   LayoutDashboard, Building2, Users, Receipt,
   Landmark, Wallet, House, HardHat,
@@ -237,9 +238,9 @@ export default function Home() {
     !departmentError &&
     (
       departments.some(d => d.code === menu.code) ||
-      (["Finans ve Muhasebe", "Banka ve Kasa", "Cari Hesaplar"].includes(menu.name) &&
+      (["Finans ve Muhasebe", "Banka ve Kasa", "Cari Hesaplar", "Fatura ve Tahsilat"].includes(menu.name) &&
         (membership?.role === "owner" || membership?.role === "admin")) ||
-      (["Banka ve Kasa", "Cari Hesaplar"].includes(menu.name) &&
+      (["Banka ve Kasa", "Cari Hesaplar", "Fatura ve Tahsilat"].includes(menu.name) &&
         departments.some(d => d.code === "FIN")) ||
       (
         menu.name === "Şirket Yönetimi" &&
@@ -343,6 +344,8 @@ export default function Home() {
   <CashAccounts key={companyId} companyId={companyId} />
 ) : active === "Cari Hesaplar" && companyId ? (
   <CariHesaplar key={companyId} companyId={companyId} />
+) : active === "Fatura ve Tahsilat" && companyId ? (
+  <InvoiceCollections key={companyId} companyId={companyId} />
 ) : active === "Analiz ve Raporlar" && companyId ? (
   <ManagementReporting
     key={companyId}

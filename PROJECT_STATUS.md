@@ -29,3 +29,5 @@ Finans ekranında kesinleşmiş ve hesap planında sınıflandırılmış fişle
 Banka ve Kasa ekranı hesap planındaki banka ve kasa tanımlarına göre bakiye ve son hareketleri gösterir. Kaynak, sistem içinde kesinleşmiş mali fişlerdir. Banka ekstresi aktarımı ve mutabakat ayrı geliştirme kapsamındadır.
 
 Cari Hesaplar ekranı alıcı ve satıcı kartlarını muhasebe hesaplarına bağlar ve kesinleşmiş fişlerden mevcut bakiyeyi hesaplar. Fatura bazlı açık kalem, vade, mahsup ve mutabakat ayrı geliştirme kapsamındadır.
+
+Fatura ve Tahsilat ekranı harici faturayı kesinleşmiş cari fişe bağlar, açık bakiye ve vade durumunu gösterir ve aynı carinin banka veya kasa ödeme fişini kısmen mahsup eder. E-fatura düzenleme, dış sistem entegrasyonu ve banka ekstresi mutabakatı açık.
