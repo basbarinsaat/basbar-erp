@@ -14,6 +14,7 @@ import {
 
 import PropertyManagement from "./PropertyManagement";
 import TenantManagement from "./TenantManagement";
+import LeaseManagement from "./LeaseManagement";
 
 const tabs = [
   { name: "Taşınmaz Envanteri", icon: Building2 },
@@ -62,6 +63,11 @@ export default function RealEstateManagement({
         />
       ) : activeTab === "Kiracılar" ? (
         <TenantManagement
+          key={companyId}
+          companyId={companyId}
+        />
+      ) : activeTab === "Kira Sözleşmeleri" ? (
+        <LeaseManagement
           key={companyId}
           companyId={companyId}
         />
