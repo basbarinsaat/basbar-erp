@@ -94,3 +94,8 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 
 - İzole Supabase testinde açılış ve dönem hareketi, 100,01 − 40,02 = 59,99 kapanış bakiyesi, borç ve alacak eşitliği, salt okunur finans rolü, para birimi ve şirket izolasyonu doğrulandı. Geçersiz tarih aralığı reddedildi. Test kayıtları geri alındı.
 - Derleme ve Chromium testi geçti. Mizan tablosu, negatif alacak bakiyesi, Türkçe ondalıklı CSV içeriği ve para birimi değişimi doğrulandı. Lint mevcut giriş yönlendirmesi uyarısıyla geçti.
+
+## Mali fiş ters kaydı
+
+- İzole Supabase testinde orijinalin korunması, borç ve alacak hesaplarının terslenmesi, tekrar isteğinde tek fiş ve tek denetim kaydı, mizanda sıfır kapanış, boş gerekçe ve yetkisiz şirket veya rol reddi doğrulandı. Test işlemi geri alındı.
+- Derleme ve Chromium testi geçti. Gerekçe formu, orijinalin terslendi durumu ve yeni ters fiş doğrulandı. Lint mevcut giriş yönlendirmesi uyarısıyla geçti.
