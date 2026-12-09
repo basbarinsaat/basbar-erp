@@ -18,6 +18,7 @@ import LeaseManagement from "./LeaseManagement";
 import RentAccrualManagement from "./RentAccrualManagement";
 import RentCollectionManagement from "./RentCollectionManagement";
 import RentIncreaseManagement from "./RentIncreaseManagement";
+import RentReportManagement from "./RentReportManagement";
 
 const tabs = [
   { name: "Taşınmaz Envanteri", icon: Building2 },
@@ -89,6 +90,8 @@ export default function RealEstateManagement({
           key={companyId}
           companyId={companyId}
         />
+      ) : activeTab === "Kira Raporları" ? (
+        <RentReportManagement key={companyId} companyId={companyId} />
       ) : (
         <div className="bg-[#111E31] rounded-xl p-10 text-center">
           <h2 className="text-xl font-bold text-[#B99755]">
