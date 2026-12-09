@@ -24,3 +24,5 @@ Migration yeni Supabase projesinin sağladığı `auth` şemasına ve yönetilen
 `get_finance_trial_balance(uuid, text, date, date)` aynı şirketteki ve para birimindeki kesinleşmiş fişlerden hesap bazlı mizan üretir. Başlangıçtan önceki fişler açılışa, başlangıç ve bitiş tarihleri dahil aralıktaki fişler dönem hareketine girer. Negatif bakiye alacak yönünü gösterir. Tutarlar numeric ile hesaplanır ve ondalık metin olarak döndürülür.
 
 `reverse_finance_journal_entry(uuid, uuid, text)` orijinal fişi kilitler ve aynı şirket ile para biriminde bugünün tarihiyle bir ters fiş oluşturur. Tutar korunur, borç ve alacak kodları yer değiştirir. Şirket kapsamlı yabancı anahtar ve benzersiz indeks, orijinal ile ters fişin bağını ve tekilliğini korur. Gerekçe ve orijinal belge denetim kaydına yazılır.
+
+`finance_accounts` şirket ve hesap kodu bazında ad, sınıf ve aktiflik tutar. İlk tanımdan sonra sınıf sabittir. Ad ve aktiflik değişiklikleri denetim günlüğüne yazılır. Pasif tanımlı hesaplar yeni mali fişlerde kullanılamaz. Önceki fişlerin yeniden gönderimi ve ters kayıt desteklenir. Hesap planına henüz taşınmamış kodlar mevcut iş akışında kullanılabilir.
