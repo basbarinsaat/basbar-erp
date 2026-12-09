@@ -21,3 +21,4 @@
 - Finans ve Muhasebe bölümüne şirket bazlı hesap planı ve pasif hesaba yeni fiş kaydını engelleyen denetim eklendi.
 - Mizan görünümüne sınıflandırılmış gelir, gider ve dönem sonucu eklendi. Eksik hesap sınıfları listelenir.
 - Banka ve Kasa menüsüne kesinleşmiş fişlerden hesap bakiyeleri ve son hareketler eklendi. Banka ve kasa türleri şirketin hesap planında tanımlanır.
+- Cari Hesaplar menüsüne alıcı ve satıcı kartları, kesinleşmiş fişlerden bakiye ve hareket görünümü eklendi.

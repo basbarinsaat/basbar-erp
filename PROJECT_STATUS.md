@@ -27,3 +27,5 @@ Sistemde kesinleşen mali fişlerden şirket, para birimi ve tarih aralığı ba
 Finans ekranında kesinleşmiş ve hesap planında sınıflandırılmış fişlerden gelir ve gider raporu oluşturuluyor. Sınıflandırılmamış hareketi olan dönemlerde sonuç boş kalır.
 
 Banka ve Kasa ekranı hesap planındaki banka ve kasa tanımlarına göre bakiye ve son hareketleri gösterir. Kaynak, sistem içinde kesinleşmiş mali fişlerdir. Banka ekstresi aktarımı ve mutabakat ayrı geliştirme kapsamındadır.
+
+Cari Hesaplar ekranı alıcı ve satıcı kartlarını muhasebe hesaplarına bağlar ve kesinleşmiş fişlerden mevcut bakiyeyi hesaplar. Fatura bazlı açık kalem, vade, mahsup ve mutabakat ayrı geliştirme kapsamındadır.
