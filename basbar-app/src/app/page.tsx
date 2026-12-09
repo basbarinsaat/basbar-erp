@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { createClient } from "../lib/supabase/client";
 import CompanyManagement from "../components/CompanyManagement";
 import PropertyManagement from "../components/PropertyManagement";
-
+import RealEstateManagement from "../components/RealEstateManagement";
 import {
   LayoutDashboard, Building2, Users, Receipt,
   Landmark, Wallet, House, HardHat,
@@ -321,7 +321,7 @@ export default function Home() {
   departmentCodes={departments.map(d => d.code)}
 />
 ) : active === "Gayrimenkul ve Kira" && companyId ? (
-  <PropertyManagement
+  <RealEstateManagement
     key={companyId}
     companyId={companyId}
   />
