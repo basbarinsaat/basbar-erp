@@ -4,6 +4,7 @@ on:
     branches:
       - abidin/historical-fx-foundation
       - abidin/project-cost-reporting
+      - abidin/project-ledger-ui
   pull_request:
     branches:
       - abidin/rent-reporting
