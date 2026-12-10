@@ -94,9 +94,6 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
 
   useEffect(() => {
     let live = true;
-    setDocuments([]);
-    setPayments([]);
-    setError("");
     if (!projectId) return;
     async function load() {
       setLoading(true);
@@ -271,7 +268,12 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
           <div className="flex flex-wrap items-end gap-3">
             <label className="grid gap-1 text-sm">Proje
               <select className={input} value={projectId}
-                onChange={(event) => setProjectId(event.target.value)}>
+                onChange={(event) => {
+                  setDocuments([]);
+                  setPayments([]);
+                  setError("");
+                  setProjectId(event.target.value);
+                }}>
                 <option value="">Proje seçin</option>
                 {projects.filter((p) => p.is_active).map((p) => (
                   <option value={p.id} key={p.id}>{p.code} · {p.name}</option>
@@ -280,7 +282,12 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
             </label>
             <label className="grid gap-1 text-sm">Para birimi
               <select className={input} value={currency}
-                onChange={(event) => setCurrency(event.target.value as Currency)}>
+                onChange={(event) => {
+                  setDocuments([]);
+                  setPayments([]);
+                  setError("");
+                  setCurrency(event.target.value as Currency);
+                }}>
                 {(["TRY", "USD", "EUR"] as Currency[]).map((code) => (
                   <option key={code} value={code}>{code}</option>
                 ))}
