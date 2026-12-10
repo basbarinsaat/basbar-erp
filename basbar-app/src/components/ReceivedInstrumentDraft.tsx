@@ -117,6 +117,10 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
   }
 
   function addExample() {
+    if (items.length && !window.confirm(
+      "Mevcut " + items.length + " taslak belge temsili verilerle değiştirilecek. " +
+      "Gerekirse önce JSON yedeği indirin. Devam edilsin mi?",
+    )) return;
     ++backupReadId.current;
     setPendingBackup(null);
     const date = today();
@@ -259,12 +263,17 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
           className="rounded-lg border px-3 py-2 text-sm">
           Temsili alacak portföyü göster
         </button>
-        <button type="button" onClick={() => {
+        <button type="button" disabled={!items.length}
+          onClick={() => {
+          if (!window.confirm(
+            "Mevcut " + items.length + " taslak belge tarayıcı belleğinden silinecek. " +
+            "JSON yedeği almadıysanız geri getirilemez. Devam edilsin mi?",
+          )) return;
           ++backupReadId.current;
           setPendingBackup(null);
           setItems([]); setNotice("Alınan çek ve senet taslağı temizlendi.");
           setError("");
-        }} className="rounded-lg border px-3 py-2 text-sm">
+        }} className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">
           Taslağı temizle
         </button>
         <button type="button" onClick={downloadCsv}
@@ -458,8 +467,15 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
                 <td className="p-2">
                   <button type="button" className="rounded border px-2 py-1"
                     onClick={() => {
+                      if (!window.confirm(
+                        entry.reference + " (" + kinds[entry.kind] +
+                        ") taslaktan kaldırılacak. İşlem geri alınamaz. Devam edilsin mi?",
+                      )) return;
+                      ++backupReadId.current;
+                      setPendingBackup(null);
                       setItems((previous) =>
                         previous.filter((item) => item.id !== entry.id));
+                      setNotice("Belge yalnızca geçici taslaktan kaldırıldı.");
                     }}>Taslak kaydını kaldır</button>
                 </td>
               </tr>
