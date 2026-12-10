@@ -1,5 +1,6 @@
 import {
   isValidIsoDate,
+  historicalXmlUrl,
   parseTryCents,
   toForeignCents,
   type TcmbRates,
@@ -144,6 +145,10 @@ export function summarizeHistoricalProjectFx(
   rates: Record<string, TcmbRates>,
   side: "buying" | "selling",
 ): HistoricalProjectFxTotals {
+  if (side !== "buying" && side !== "selling") {
+    throw new Error("Geçersiz TCMB kur yönü.");
+  }
+  const seenEventIds = new Set<string>();
   const summary: HistoricalProjectFxTotals = {
     costTryCents: BigInt(0),
     costUsdCents: BigInt(0),
@@ -156,6 +161,14 @@ export function summarizeHistoricalProjectFx(
   };
 
   for (const event of events) {
+    if (!event.id?.trim() || !event.reference?.trim() ||
+        (event.type !== "cost" && event.type !== "cash") ||
+        typeof event.amountCents !== "bigint" ||
+        event.amountCents <= 0n) {
+      throw new Error("Tarihsel proje işlemi eksik veya geçersiz.");
+    }
+    if (seenEventIds.has(event.id)) throw new Error("Mükerrer tarihsel proje işlemi.");
+    seenEventIds.add(event.id);
     validateDate(event.date);
     const publication = rates[event.date];
     if (!publication ||
@@ -163,9 +176,11 @@ export function summarizeHistoricalProjectFx(
       publication.requestedDate !== event.date ||
       !isValidIsoDate(publication.rateDate) ||
       publication.rateDate > event.date ||
+      (Date.parse(event.date + "T00:00:00Z") -
+        Date.parse(publication.rateDate + "T00:00:00Z")) / 86_400_000 > 10 ||
       !publication.currencies?.USD ||
       !publication.currencies?.EUR ||
-      !/^https:\/\/www\.tcmb\.gov\.tr\/kurlar\/\d{6}\/\d{8}\.xml$/.test(publication.url)) {
+      publication.url !== historicalXmlUrl(publication.rateDate)) {
       throw new Error(event.date + " için doğrulanmış TCMB bülteni bulunamadı.");
     }
 
