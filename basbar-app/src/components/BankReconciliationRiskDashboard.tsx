@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import {
   summarizeReconciliationRisk,
+  bankAuditIstanbulDate,
   type BankRiskCheque,
   type BankRiskRow,
   type BankRiskMatch,
@@ -166,8 +167,8 @@ export default function BankReconciliationRiskDashboard({
             chequePaymentId: x.cheque_payment_id,
             bankStatementRowId: x.bank_statement_row_id,
             status: x.status as BankRiskMatch["status"],
-            proposedDate: x.proposed_at.slice(0, 10),
-            reviewedDate: x.reviewed_at?.slice(0, 10) ?? null,
+            proposedDate: bankAuditIstanbulDate(x.proposed_at),
+            reviewedDate: x.reviewed_at ? bankAuditIstanbulDate(x.reviewed_at) : null,
           })),
         };
         // Fail closed on bad/inconsistent data: don't render misleading totals.
@@ -230,7 +231,7 @@ export default function BankReconciliationRiskDashboard({
             value={asOf} max={today()}
             onChange={(e) => { if (e.target.value) setAsOf(e.target.value); }} />
         </label>
-        <button type="button" onClick={loadDemo}
+        <button type="button" onClick={loadDemo} disabled={source === "loading"}
           className="rounded-lg border px-3 py-2 text-sm">
           Temsili risk senaryosunu göster
         </button>
