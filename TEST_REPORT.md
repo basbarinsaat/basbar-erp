@@ -205,3 +205,18 @@ metin banka referansıyla çek kapatamadığı ve kapatma başarısız olduğund
 açık çek/nakit toplamının değişmediği doğrulandı. Başlangıç proje
 migration'ındaki grant artık kaldırılmıştır; bank-import migration'ı
 koruyucu revokeyi ayrıca korur.
+
+## 10 Aralık 2026 — Alınan çek/senet ve rapor CSV geliştirmeleri
+
+**GitHub Actions doğrulaması:** `6e0608c80dcc8705633eac49cc3908a23abde6e0` için `Historical FX verification` koşuları `48642416671` ve `48642429315` başarıyla tamamlandı. `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` aşamalarının tümü `success` döndü. Sonraki yalnız dokümantasyon commit'leri ayrıca doğrulanmalıdır.
+
+**İşlevler ve testler:**
+- `BankStatementPreview` ve `BankStatementImportPanel` şirket veya para birimi değişince kendi durumlarını sıfırlar; eski firma dosyası, hesap ve inceleme onayı yeni firmaya taşınmaz. Art arda seçilen dosyalarda eski asenkron okuma/hash sonucu yenisinin yerine geçmez.
+- `parseStatementCsv` yalnız başlık içeren/boş banka hareketi dosyalarını reddeder. `bank-reconciliation.test.mjs` geçerli en küçük çıkışı ve boş başlık senaryosunu doğrular.
+- `ProjectCostWorkbench` açık proje çeklerini yalnız yerel taslaktan, vade dilimlerine göre CSV olarak indirebilir. `project-cheque-schedule.test.mjs` 7/30/60/90 gün sınırları, gelecekte kapanış, orijinal TRY tutarı, formül enjeksiyonu ve toplam mutabakatını sınar.
+- `BankReconciliationRiskDashboard` yalnız açık verilen çekleri, para birimi ve inceleme durumu ayrımını koruyarak CSV üretir. `bank-reconciliation-risk.test.mjs` bankaca doğrulanmadı ibaresini, nominal tutarı, CSV enjeksiyonunu ve sahte teyit reddini korur.
+- `ChequePortfolio` ve `BankReconciliationRiskDashboard` client state şirket kimliği değişince yeniden oluşturulur.
+- `received-instruments.ts`, `ReceivedInstrumentDraft.tsx` ve `received-instruments.test.mjs` alınan çek/senetlerin şirket + tür + para birimi + vade ayrımını sağlar. Kayıtlar kalıcı değildir. Nominal belge tutarları verilen proje çekleri, fiili tahsilat, maliyet ya da muhasebe fişiyle netleştirilmez.
+- Kalıcı RLS-korumalı alınan çek/senet defteri yalnız `RECEIVED_INSTRUMENTS_DESIGN.md` belgesinde şartname olarak tasarlanmıştır; yeni veritabanı migration'ı uygulanmamıştır.
+
+**Açık doğrulamalar:** Codespaces üzerinde gerçek kullanıcı oturumuyla 3000 portu, gerçek banka kaynağı, yüklenen CSV ile gecikmeli dosya okuma UI testi, kalıcı DB alınan çek/senet RLS testleri bu çalışmanın kapsamında değildir. Canlı Supabase finansal kayıtları değiştirilmedi.
