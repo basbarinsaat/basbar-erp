@@ -21,6 +21,7 @@ export default function FinanceCashFirstRun({
   const [db] = useState(() => createClient());
   const [steps, setSteps] = useState<CashOnboardingStep[]>([]);
   const [canWrite, setCanWrite] = useState(false);
+  const [atomicReady, setAtomicReady] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -31,17 +32,21 @@ export default function FinanceCashFirstRun({
     let active = true;
     async function inspect() {
       try {
-        const [permission, records] = await Promise.all([
+        const [permission, records, preview] = await Promise.all([
           db.rpc("can_access_finance_journal", {
             p_company_id: companyId, p_post: true,
           }),
           db.from("finance_accounts")
             .select("code,kind,is_active,cash_kind")
             .eq("company_id", companyId),
+          db.rpc("initialize_finance_cash_control_accounts", {
+            p_company_id: companyId, p_apply: false,
+          }),
         ]);
         if (!active) return;
         const writable = !permission.error && permission.data === true;
         setCanWrite(writable);
+        setAtomicReady(false);
         if (records.error) {
           setError("Finans hesap planına erişim doğrulanamadı.");
           setSteps([]);
@@ -51,6 +56,24 @@ export default function FinanceCashFirstRun({
           (records.data ?? []) as CashOnboardingExisting[],
         );
         setSteps(planned);
+        if (writable && planned.length) {
+          if (preview.error) {
+            setError(
+              preview.error.code === "PGRST202" || preview.error.code === "42883"
+                ? "Atomik kontrol hesabı kurulumu bu ortamın veritabanında henüz etkin değil. Güvenli geçiş tamamlanmadan hesap açılmayacak."
+                : preview.error.code === "42501"
+                  ? "Bu şirkette kontrol hesabı oluşturma yetkiniz yok."
+                  : "Kontrol hesabı ön denetimi başarısız; güvenli kurulum durduruldu.",
+            );
+          } else if (Number(preview.data) !== planned.length) {
+            setError("Hesap planı ile sunucu ön denetimi uyuşmuyor. İşlem durduruldu.");
+          } else {
+            setError("");
+            setAtomicReady(true);
+          }
+        } else {
+          setError("");
+        }
       } catch (reason) {
         if (active) {
           setError(reason instanceof Error
@@ -66,60 +89,32 @@ export default function FinanceCashFirstRun({
   }, [companyId, db, revision]);
 
   async function initialize() {
-    if (busy || !canWrite || steps.length === 0) return;
+    if (busy || !canWrite || !atomicReady || steps.length === 0) return;
     setBusy(true);
     setError("");
     setMessage("");
     try {
-      // Do not silently overwrite another accountant's pre-existing codes
-      // if a concurrent session has changed the chart of accounts.
-      const permission = await db.rpc("can_access_finance_journal", {
-        p_company_id: companyId, p_post: true,
+      // A single authorized server-side RPC performs both changes atomically.
+      // No client-side sequence of account writes can leave half a setup.
+      const result = await db.rpc("initialize_finance_cash_control_accounts", {
+        p_company_id: companyId,
+        p_apply: true,
       });
-      if (permission.error || permission.data !== true) {
-        throw new Error("Bu şirketin hesap planını güncelleme yetkiniz yok.");
+      if (result.error || typeof result.data !== "number") {
+        throw new Error(
+          result.error?.code === "42501"
+            ? "Bu şirket için hesap kurma yetkiniz yok."
+            : "Atomik finans hesabı kurulumu doğrulanamadı; kayıtlar değişmemiş olabilir.",
+        );
       }
-      const accounts = await db.from("finance_accounts")
-        .select("code,kind,is_active,cash_kind")
-        .eq("company_id", companyId);
-      if (accounts.error) {
-        throw new Error("Hesap planı güncelleme öncesinde doğrulanamadı.");
-      }
-      const currentSteps = planStandardCashAccounts(
-        (accounts.data ?? []) as CashOnboardingExisting[],
+      setMessage(
+        result.data > 0
+          ? result.data +
+            " kontrol hesabı hazırlandı. IBAN, gerçek banka bakiyesi veya finansal fiş oluşturulmadı."
+          : "100 Kasa ve 102 Bankalar kontrol hesapları zaten hazır; yeni kayıt oluşturulmadı.",
       );
-
-      for (const step of currentSteps) {
-        if (step.create) {
-          const created = await db.rpc("save_finance_account", {
-            p_company_id: companyId,
-            p_code: step.code,
-            p_name: step.name,
-            p_kind: "asset",
-            p_is_active: true,
-          });
-          if (created.error) {
-            throw new Error(step.code + " kontrol hesabı açılamadı.");
-          }
-        }
-        const classified = await db.rpc("set_finance_cash_account", {
-          p_company_id: companyId,
-          p_code: step.code,
-          p_cash_kind: step.cashKind,
-        });
-        if (classified.error) {
-          throw new Error(step.code + " hesabının banka/kasa sınıfı atanamadı.");
-        }
-      }
-
-      setMessage(currentSteps.length
-        ? "100 Kasa ve 102 Bankalar kontrol hesapları hazır. Para, IBAN veya banka bakiyesi kaydedilmedi."
-        : "Başlangıç kontrol hesapları zaten tanımlı; yeni kayıt oluşturulmadı.");
     } catch (reason) {
-      setError(
-        (reason instanceof Error ? reason.message : "Hesap planı hazırlanamadı.") +
-        " Kısmen tamamlanan işlemler denetim kayıtlarında görünür; aynı işlemi tekrar deneyebilirsiniz.",
-      );
+      setError(reason instanceof Error ? reason.message : "Hesap planı kurulumu başarısız.");
     } finally {
       setBusy(false);
       setRevision((value) => value + 1);
@@ -137,7 +132,9 @@ export default function FinanceCashFirstRun({
         Bu şirketin Tekdüzen Hesap Planındaki 100 Kasa / 102 Bankalar
         <strong> kontrol hesaplarını</strong> hazırlayabilirsiniz.
         Bu hesaplar banka hesabı veya IBAN açmaz; gerçek banka tutarı,
-        fiilî kasa mevcudu ya da muhasebe fişi kaydetmez.
+        fiilî kasa mevcudu ya da muhasebe fişi kaydetmez. İki kontrol hesabı
+        tek bir veritabanı işleminde hazırlanır: hata olursa işlem bütünüyle
+        geri alınır.
       </p>
       {!!steps.length && canWrite && (
         <>
@@ -148,7 +145,7 @@ export default function FinanceCashFirstRun({
             ).join(", ")}.
           </p>
           <button type="button" onClick={() => { void initialize(); }}
-            disabled={busy} className={actionStyle}>
+            disabled={busy || !atomicReady} className={actionStyle}>
             {busy ? "Kontrol hesapları hazırlanıyor…" :
               "100 Kasa / 102 Bankalar hesaplarını hazırla"}
           </button>

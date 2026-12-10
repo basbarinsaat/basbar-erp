@@ -10,6 +10,7 @@ on:
       - abidin/bank-statement-import-ledger
       - abidin/cheque-review-queue
       - abidin/finance-core-live-readiness
+      - abidin/recover-codex-atomic-cash-init
       - abidin/bank-reconciliation-audit
   pull_request:
     branches:

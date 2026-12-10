@@ -63,3 +63,10 @@ Geliştirme dalı `abidin/project-ledger-ui`: mevcut **Proje ve İnşaat** menü
 ## 10 Aralık 2026 — Banka/çek risk raporu
 
 `abidin/bank-reconciliation-audit` geliştirme dalında Banka ve Kasa menüsüne `BankReconciliationRiskDashboard` eklendi. Şirket bazlı çek vade raporu, banka arşivi çıkışlarını ve bekleyen/iki kişi tarafından incelenmiş ama henüz doğrulanmamış mutabakatları para birimi bazında **ayrı** gösteriyor. Geliştirme ortamında kullanıcı gerçek veri gerekmeksizin açıkça etiketlenen temsili kayıtlarla yeni ekranı deneyebilecek. Üretim Supabase şeması ve şirket mali kayıtları değişmedi.
+
+
+## 10 Aralık 2026 akşamı — Codex limit sonrası kurtarma
+
+GitHub'ın en son kaydedilmiş geliştirme dalı PR #31 (`7af0ec6d`); Codex'in akşam oturumunda GitHub'a yeni commit/PR gönderilmemiş. İzole Supabase migration geçmişinde buna rağmen dört yeni migration görülmüş. Bunlardan `initialize_finance_cash_control_accounts(uuid,boolean)` fonksiyonunun kaynak kodu test veritabanı kataloğundan kurtarılarak `supabase/migrations/20261210151735_initialize_finance_cash_control_accounts_atomically.sql` dosyasına alındı. Proje, ekstre ve iki kişi inceleme şemaları zaten GitHub kaynak kodundaydı. Canlı Supabase şemasına bu kurtarma esnasında değişiklik yapılmadı. Ayrıntılı envanter: `CODEX_RECOVERY_2026-12-10.md`.
+
+İlk kurulum arayüzü, 100/102 hesabını artık yalnız tek transaction'lı ve yetki korumalı RPC hazırsa oluşturur. Üretimde bu yeni RPC kurulana kadar uygulama güvenli şekilde işlem yapmayı reddeder. Bu kaynak kodu ve test regresyonları CI sonrası geliştirme dalına eklenmelidir.
