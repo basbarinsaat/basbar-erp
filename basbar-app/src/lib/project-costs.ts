@@ -76,8 +76,16 @@ export function summarizeProjectCosts(
   if (!isValidIsoDate(asOf)) throw new Error("Rapor tarihi geçersiz.");
 
   const warnings: string[] = [];
+  const documentIds = new Set<string>();
   const activeDocuments = documents.filter((doc) => {
-    if (!isValidIsoDate(doc.date)) throw new Error("Maliyet tarihi geçersiz.");
+    if (!doc.id?.trim() || !doc.reference?.trim() ||
+        !["invoice", "approved_work", "cash_expense"].includes(doc.kind) ||
+        !isValidIsoDate(doc.date)) {
+      throw new Error("Maliyet belgesi kimliği, türü veya tarihi geçersiz.");
+    }
+    if (documentIds.has(doc.id)) throw new Error("Maliyet kayıt kimliği tekrarlanıyor.");
+    documentIds.add(doc.id);
+    amountInCents(doc.amount);
     return doc.date <= asOf;
   });
 
@@ -105,25 +113,32 @@ export function summarizeProjectCosts(
   const seenPaymentIds = new Set<string>();
 
   for (const payment of payments) {
+    if (!payment.id?.trim() || !payment.reference?.trim() ||
+        !["bank", "cash", "cheque"].includes(payment.kind) ||
+        !isValidIsoDate(payment.date)) {
+      throw new Error("Ödeme kimliği, türü veya tarihi geçersiz.");
+    }
     if (seenPaymentIds.has(payment.id)) throw new Error("Ödeme kimliği tekrarlanıyor.");
     seenPaymentIds.add(payment.id);
-    if (!isValidIsoDate(payment.date)) throw new Error("Ödeme/çek tarihi geçersiz.");
-    if (payment.date > asOf) continue;
     const cents = amountInCents(payment.amount);
+    if (payment.kind === "cheque") {
+      if (!payment.dueDate || !isValidIsoDate(payment.dueDate) ||
+          payment.dueDate < payment.date) {
+        throw new Error("Çek vade tarihi geçersiz.");
+      }
+    }
+    if (payment.clearedDate &&
+        (!isValidIsoDate(payment.clearedDate) ||
+          payment.clearedDate < payment.date)) {
+      throw new Error("Ödeme/çek kapanış tarihi geçersiz.");
+    }
+    if (payment.date > asOf) continue;
     const doc = payment.documentId
       ? documentMap.get(payment.documentId)
       : undefined;
 
     if (payment.kind === "cheque") {
-      if (!payment.dueDate || !isValidIsoDate(payment.dueDate)) {
-        throw new Error("Çek vade tarihi geçersiz.");
-      }
-      if (payment.clearedDate &&
-          (!isValidIsoDate(payment.clearedDate) ||
-            payment.clearedDate < payment.date)) {
-        throw new Error("Çek banka ödeme tarihi geçersiz.");
-      }
-      if (!payment.clearedDate || payment.clearedDate > asOf) {
+       if (!payment.clearedDate || payment.clearedDate > asOf) {
         unpaidChequeCents += cents;
         if (payment.dueDate < asOf) {
           chequeOverdueCents += cents;
