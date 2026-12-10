@@ -420,5 +420,5 @@ GRANT EXECUTE ON FUNCTION public.post_project_cost_payment(uuid,uuid,uuid,text,d
   TO authenticated;
 REVOKE ALL ON FUNCTION public.clear_project_cost_cheque(uuid,uuid,date,text)
   FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.clear_project_cost_cheque(uuid,uuid,date)
+GRANT EXECUTE ON FUNCTION public.clear_project_cost_cheque(uuid,uuid,date,text)
   TO authenticated;
