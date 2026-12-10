@@ -307,6 +307,9 @@ export function parseStatementCsv(
   if (lines.length > 1001) {
     throw new Error("Tek seferde en fazla 1.000 banka satırı incelenir.");
   }
+  if (lines.length === 1) {
+    throw new Error("Ekstrede en az bir banka hareketi bulunmalı.");
+  }
   const seen = new Set<string>();
   return lines.slice(1).map((line, index) => {
     if (line.length !== required.length) {
