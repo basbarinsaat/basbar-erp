@@ -15,6 +15,9 @@ type Account = {
 type CashReport = { accounts: Account[] };
 
 type ImportedFile = {
+  companyId: string;
+  bankAccountCode: string;
+  currency: string;
   name: string;
   sha256: string;
   rows: StatementRow[];
@@ -83,6 +86,15 @@ export default function BankStatementImportPanel({
   const [info, setInfo] = useState("");
 
   useEffect(() => {
+    // Company/currency switches must revoke approval of any staged CSV.
+    setFile(null);
+    setApproved(false);
+    setSelectedAccount("");
+    setCanImport(false);
+    setAvailable(false);
+    setLoading(true);
+    setError("");
+    setInfo("");
     let active = true;
 
     async function load() {
@@ -157,7 +169,14 @@ export default function BankStatementImportPanel({
         throw new Error("İleri tarihli banka hareketi içe aktarılamaz.");
       }
       const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
-      setFile({ name: selected.name, sha256, rows: parsed });
+      setFile({
+        companyId,
+        bankAccountCode: selectedAccount,
+        currency,
+        name: selected.name,
+        sha256,
+        rows: parsed,
+      });
       setInfo(
         parsed.length + " hareket kontrol edildi. Henüz hiçbir veri sunucuya gönderilmedi.",
       );
@@ -167,7 +186,18 @@ export default function BankStatementImportPanel({
   }
 
   async function save() {
-    if (!canImport || busy || !file || !approved || !selectedAccount) return;
+    if (!canImport || busy || !file || !approved || !selectedAccount ||
+        file.companyId !== companyId ||
+        file.bankAccountCode !== selectedAccount ||
+        file.currency !== currency ||
+        file.rows.some((row) =>
+          row.companyId !== companyId ||
+          row.bankAccountId !== selectedAccount ||
+          row.currency !== currency)) {
+      setError("Dosya seçili şirket, banka hesabı ve para birimiyle uyuşmuyor. Ekstreyi yeniden seçin.");
+      setApproved(false);
+      return;
+    }
     setBusy(true);
     setError("");
     setInfo("");
@@ -324,7 +354,8 @@ export default function BankStatementImportPanel({
                 </span>
               </label>
               <button type="button" className={button}
-                disabled={!approved || busy}
+                disabled={!approved || busy || file.companyId !== companyId ||
+                  file.bankAccountCode !== selectedAccount || file.currency !== currency}
                 onClick={() => { void save(); }}>
                 {busy ? "Kaydediliyor…" : "Hareketleri güvenli arşive aktar"}
               </button>
