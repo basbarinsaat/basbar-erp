@@ -92,7 +92,7 @@ function syntheticScenario(companyId: string, asOf: string): Data {
   return { cheques: chequeRows, bankRows, reviews };
 }
 
-export default function BankReconciliationRiskDashboard({
+function BankReconciliationRiskDashboardInner({
   companyId,
 }: {
   companyId: string;
@@ -375,4 +375,15 @@ export default function BankReconciliationRiskDashboard({
       )}
     </section>
   );
+}
+
+/** Clears the prior company's cached risk rows and demo on tenant switch. */
+export default function BankReconciliationRiskDashboard({
+  companyId,
+}: {
+  companyId: string;
+}) {
+  return <BankReconciliationRiskDashboardInner
+    key={companyId} companyId={companyId}
+  />;
 }
