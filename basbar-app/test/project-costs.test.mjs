@@ -116,3 +116,31 @@ test("Farklı belgelerin kalan borçları birbirinin ödemesini mahsup etmez", (
   assert.equal(summary.outstandingCents, 20_000_000n);
   assert.equal(summary.overpaidCents, 5_000_000n);
 });
+
+test("Gelecek dönem kayıtlarının hataları kesim tarihi gerisinde gizlenemez", () => {
+  const futureDocument = { ...cost(), id: "future", date: "2027-01-01" };
+  const futurePayment = { ...bank, id: "future-pay", date: "2027-01-02" };
+  assert.throws(() => summarizeProjectCosts([futureDocument, futureDocument], [], "2026-12-10"), /tekrarlanıyor/);
+  assert.throws(() => summarizeProjectCosts([{ ...futureDocument, amount: "0" }], [], "2026-12-10"));
+  assert.throws(() => summarizeProjectCosts([], [{ ...futurePayment, kind: "unknown" }], "2026-12-10"));
+  assert.throws(() => summarizeProjectCosts([], [{ ...futurePayment, amount: "-10" }], "2026-12-10"));
+  assert.throws(() => summarizeProjectCosts([], [futurePayment, futurePayment], "2026-12-10"));
+  assert.equal(summarizeProjectCosts([futureDocument], [futurePayment], "2026-12-10").committedCents, 0n);
+});
+
+test("Hatalı çek vadesi ve tarihsiz gerçek ödeme maliyet raporuna giremez", () => {
+  assert.throws(() => summarizeProjectCosts([cost()], [
+    { ...cheque, dueDate: "2026-01-01" },
+  ], "2026-12-10"), /vade/);
+  assert.throws(() => summarizeProjectCosts([cost()], [
+    { ...cheque, clearedDate: "2026-01-01" },
+  ], "2026-12-10"), /kapanış/);
+  assert.throws(() => summarizeProjectCosts([cost()], [
+    { ...bank, kind: "cheque", dueDate: undefined },
+  ], "2026-12-10"));
+  assert.throws(() => summarizeProjectCosts([cost()], [
+    { ...bank, kind: "bank", clearedDate: "2026-02-30" },
+  ], "2026-12-10"));
+  assert.throws(() => summarizeProjectCosts([{ ...cost(), kind: "invalid" }], [], "2026-12-10"));
+  assert.throws(() => summarizeProjectCosts([cost()], [{ ...bank, id: "" }], "2026-12-10"));
+});
