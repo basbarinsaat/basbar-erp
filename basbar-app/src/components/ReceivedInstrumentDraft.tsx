@@ -5,6 +5,7 @@ import { formatCents, isValidIsoDate, parseTryCents } from "../lib/tcmb-fx";
 import {
   summarizeReceivedInstruments,
   exportReceivedInstrumentsCsv,
+  exportReceivedInstrumentFollowupCsv,
   type ReceivedInstrument,
   type ReceivedInstrumentKind,
   type ReceivedInstrumentCurrency,
@@ -166,6 +167,27 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
     }
   }
 
+  function downloadFollowupCsv() {
+    if (!report || (!report.overdueCount && !report.dueNext7Count)) return;
+    try {
+      const csv = exportReceivedInstrumentFollowupCsv(report);
+      const url = URL.createObjectURL(new Blob([csv], {
+        type: "text/csv;charset=utf-8",
+      }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "TASLAK-alinan-cek-senet-vade-takip-" + asOf + ".csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setError("");
+      setNotice("Gecikmiş ve 7 gün içinde vadesi gelen belgelerin manuel takip listesi indirildi. Bildirim veya tahsilat gönderilmedi.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Vade takip CSV'si oluşturulamadı.");
+    }
+  }
+
   function downloadBackup() {
     try {
       const json = exportReceivedDraftBackup(companyId, items, today());
@@ -280,6 +302,11 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
           disabled={!report || !report.rows.length}
           className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">
           Vade portföyünü CSV indir
+        </button>
+        <button type="button" onClick={downloadFollowupCsv}
+          disabled={!report || (!report.overdueCount && !report.dueNext7Count)}
+          className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">
+          Geciken / 7 günlük takip listesini indir
         </button>
       </div>
 
