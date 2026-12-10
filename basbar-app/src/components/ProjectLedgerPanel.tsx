@@ -422,6 +422,7 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
                 </table>
               </div>
               <BankStatementPreview
+                key={projectId + ":" + currency}
                 companyId={companyId}
                 asOf={asOf}
                 payments={payments.map((payment) => ({
