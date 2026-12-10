@@ -52,3 +52,8 @@ npm run build
 \`Banka ve Kasa\` menüsündeki **Kontrollü içe aktarma** paneli, seçili şirketin aktif banka hesaplarına ait CSV dosyasını tarayıcı içinde kontrol eder. Dosyayı yalnızca açıkça kabul eden yetkili kullanıcı Supabase'e satır bazında kaydedebilir. İçe aktarma işlemi **çek kapatmaz, banka bakiyesi/fişi veya proje gideri üretmez**. Tam dosya ve e-imzalı asıl belgeler bu modülde henüz saklanmaz.
 
 Şu an üretim Supabase veritabanına yeni migration uygulanmadı; bu nedenle panel normal olarak **“Güvenli ekstre arşivi henüz bu ortamda etkinleştirilmedi”** mesajını gösterir. Bu bir arıza değil, canlı mali verileri korumak için özellikle seçilmiş güvenli durumdur. Geliştirme dalında dosya: \`supabase/migrations/20261210143000_add_bank_statement_import_ledger.sql\`; manuel olarak canlı SQL editöründe çalıştırmayın. Sentetik testler \`supabase/tests/finance_bank_statement_imports.sql\` içindedir. Gerçek ekstre dosyalarını GitHub'a veya açık kaynak koduna eklemeyin.
+
+
+## Çek inceleme kuyruğu
+
+Geliştirme dalında \`Proje ve İnşaat → Kalıcı Proje Kayıtları\` altında banka arşivi ile çek arasındaki ön eşleştirmeleri izlemek için bağımsız inceleme ekranı eklendi. Bunun canlıda kullanılabilmesi, daha önce kapalı tutulan proje/banka migration'ları ve yeni \`20261210170000_add_cheque_match_review_queue.sql\` geçişinin yetkili, geri dönüş planı olan bir bakım penceresinde kurulmasını gerektirir. **Canlı Supabase'de henüz kurulu değildir; bu nedenle arayüzün “inceleme modülü etkin değil” mesajı normaldir.** Terminalden gelişigüzel SQL çalıştırmayın. İki kullanıcının “incelendi” kararı bile otomatik çek kapatma yapmaz; banka doğrulaması ayrıca şarttır.
