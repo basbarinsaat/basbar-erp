@@ -101,17 +101,21 @@ BEGIN
       USING ERRCODE='22023';
   END IF;
 
-  SELECT r.*,i.source_status
-    INTO bank, bank_source_status
-  FROM public.finance_bank_statement_rows r
-  JOIN public.finance_bank_statement_imports i
-    ON i.id=r.import_id AND i.company_id=r.company_id
-    AND i.bank_account_code=r.bank_account_code
-  WHERE r.id=p_bank_statement_row_id AND r.company_id=p_company_id
-  FOR UPDATE OF r;
+  SELECT * INTO bank
+  FROM public.finance_bank_statement_rows
+  WHERE id=p_bank_statement_row_id AND company_id=p_company_id
+  FOR UPDATE;
 
-  IF NOT FOUND
-    OR bank_source_status<>'unverified'
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Banka hareketi bulunamadı'
+      USING ERRCODE='22023';
+  END IF;
+  SELECT source_status INTO bank_source_status
+  FROM public.finance_bank_statement_imports
+  WHERE id=bank.import_id AND company_id=p_company_id
+    AND bank_account_code=bank.bank_account_code;
+
+  IF bank_source_status<>'unverified'
     OR bank.signed_amount>=0
     OR bank.signed_amount <> -pay.amount
     OR bank.currency<>pay.currency
