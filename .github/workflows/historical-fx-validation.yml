@@ -12,6 +12,7 @@ on:
       - abidin/finance-core-live-readiness
       - abidin/recover-codex-atomic-cash-init
       - abidin/cheque-portfolio-v1
+      - abidin/cheque-clearance-deny-default
       - abidin/bank-reconciliation-audit
   pull_request:
     branches:
