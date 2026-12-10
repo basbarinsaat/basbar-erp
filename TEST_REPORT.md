@@ -220,3 +220,12 @@ koruyucu revokeyi ayrıca korur.
 - Kalıcı RLS-korumalı alınan çek/senet defteri yalnız `RECEIVED_INSTRUMENTS_DESIGN.md` belgesinde şartname olarak tasarlanmıştır; yeni veritabanı migration'ı uygulanmamıştır.
 
 **Açık doğrulamalar:** Codespaces üzerinde gerçek kullanıcı oturumuyla 3000 portu, gerçek banka kaynağı, yüklenen CSV ile gecikmeli dosya okuma UI testi, kalıcı DB alınan çek/senet RLS testleri bu çalışmanın kapsamında değildir. Canlı Supabase finansal kayıtları değiştirilmedi.
+
+## 10 Aralık 2026 — Gün sonu güvenli takip listesi ve taslak kaybı önleme
+
+Son işlevsel commit `e00590df802ef23acffa69684dd713776a0f056e` için GitHub Actions **48644442394** ve **48644454270** `success` sonucuyla tamamlandı. Workflow'da `npm ci`, `npm test`, `npm run typecheck`, `npm run lint` ve `npm run build` kontrolleri bulunur.
+
+- `ReceivedInstrumentDraft` üzerinde temsili veri yükleme, tüm taslağı temizleme ve tek belgeyi kaldırma eylemleri öncesine açık kullanıcı onayı kondu. Bu, yerel kayıtların yanlışlıkla kaybolmasını azaltır; gerçek şirket muhasebesini değiştirmez.
+- `exportReceivedInstrumentFollowupCsv` fonksiyonu vadesi geçmiş ve rapor tarihinden itibaren 0–7 gün içinde vadesi gelen alınan çek/senetler için **manuel arama/takip planlama listesi** üretir. Tam raporu yeniden doğruladıktan sonra seçili belgeleri, nominal para birimlerini ve vade farkını güvenli UTF-8 CSV'de yazar; dosya kaynakları bankaca doğrulanmamıştır.
+- Test senaryoları gecikmiş/vade günü/7 gün/8 gün sınırlarını, Excel formülü içeren belge referanslarını, değiştirilen toplamların reddini ve takip edilecek belge olmamasını kapsar.
+- Liste mail, SMS, bildirim veya tahsilat işlemi **göndermez**. Kaynak veriler yalnız tarayıcı taslağından gelir; üretim Supabase şemasına/finans kayıtlarına yazma yapılmadı.
