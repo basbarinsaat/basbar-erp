@@ -35,10 +35,12 @@ function CashAccountReport({
   companyId,
   currency,
   refresh,
+  onRetry,
 }: {
   companyId: string;
   currency: string;
   refresh: number;
+  onRetry: () => void;
 }) {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
@@ -54,6 +56,7 @@ function CashAccountReport({
         });
         if (!active) return;
         if (result.error || !result.data) {
+          setReport(null);
           setError(
             result.error?.code === "42501"
               ? "Bu şirketin banka ve kasa hesaplarını görüntüleme yetkiniz yok."
@@ -62,6 +65,7 @@ function CashAccountReport({
           return;
         }
         setReport(result.data as Report);
+        setError("");
       } catch {
         if (active) setError("Banka ve kasa bilgileri yüklenemedi.");
       }
@@ -73,7 +77,13 @@ function CashAccountReport({
     };
   }, [companyId, currency, refresh]);
 
-  if (error) return <p role="alert">{error}</p>;
+  if (error) return (
+    <div className="space-y-2" role="alert">
+      <p>{error}</p>
+      <button type="button" onClick={onRetry}
+        className="rounded-lg border px-3 py-2 text-sm">Bağlantıyı yeniden kontrol et</button>
+    </div>
+  );
   if (!report) return <p>Banka ve kasa bilgileri yükleniyor…</p>;
   if (!report.accounts.length) {
     return (
@@ -168,6 +178,7 @@ export default function CashAccounts({ companyId }: { companyId: string }) {
         companyId={companyId}
         currency={currency}
         refresh={accountsRefresh}
+        onRetry={() => setAccountsRefresh((value) => value + 1)}
       />
       <FinanceCashFirstRun
         key={companyId}
