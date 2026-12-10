@@ -78,6 +78,8 @@ export default function BankStatementImportPanel({
   const [canImport, setCanImport] = useState(false);
   const [available, setAvailable] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadedScope, setLoadedScope] = useState("");
+  const requestedScope = companyId + "|" + currency;
   const [file, setFile] = useState<ImportedFile | null>(null);
   const [approved, setApproved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -86,15 +88,6 @@ export default function BankStatementImportPanel({
   const [info, setInfo] = useState("");
 
   useEffect(() => {
-    // Company/currency switches must revoke approval of any staged CSV.
-    setFile(null);
-    setApproved(false);
-    setSelectedAccount("");
-    setCanImport(false);
-    setAvailable(false);
-    setLoading(true);
-    setError("");
-    setInfo("");
     let active = true;
 
     async function load() {
@@ -115,6 +108,14 @@ export default function BankStatementImportPanel({
         ]);
 
         if (!active) return;
+        // Reset staged bank data only after async permission loading.
+        // The loadedScope guard hides previous-company content meanwhile.
+        setFile(null);
+        setApproved(false);
+        setSelectedAccount("");
+        setError("");
+        setInfo("");
+        setLoadedScope(companyId + "|" + currency);
         const usable = cash.error ? [] : ((cash.data as CashReport)?.accounts ?? [])
           .filter((item) => item.kind === "bank" && item.is_active);
         const migrationExists = !previous.error;
@@ -123,7 +124,16 @@ export default function BankStatementImportPanel({
         setAccounts(usable);
         setImports(migrationExists ? (previous.data ?? []) as Batch[] : []);
       } catch {
-        if (active) setError("Banka ekstre modülü yüklenemedi.");
+        if (active) {
+          setFile(null);
+          setApproved(false);
+          setCanImport(false);
+          setAvailable(false);
+          setAccounts([]);
+          setImports([]);
+          setLoadedScope(companyId + "|" + currency);
+          setError("Banka ekstre modülü yüklenemedi.");
+        }
       } finally {
         if (active) setLoading(false);
       }
@@ -186,7 +196,7 @@ export default function BankStatementImportPanel({
   }
 
   async function save() {
-    if (!canImport || busy || !file || !approved || !selectedAccount ||
+    if (loadedScope !== requestedScope || !canImport || busy || !file || !approved || !selectedAccount ||
         file.companyId !== companyId ||
         file.bankAccountCode !== selectedAccount ||
         file.currency !== currency ||
@@ -246,7 +256,9 @@ export default function BankStatementImportPanel({
     }
   }
 
-  if (loading) return <p className="text-sm">Ekstre aktarım yetkileri kontrol ediliyor…</p>;
+  if (loading || loadedScope !== requestedScope) {
+    return <p className="text-sm">Ekstre aktarım yetkileri kontrol ediliyor…</p>;
+  }
   if (!available) {
     return (
       <div className="rounded-lg border p-4 text-sm text-slate-600">
