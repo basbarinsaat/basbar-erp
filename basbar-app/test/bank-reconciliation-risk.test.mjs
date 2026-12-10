@@ -214,3 +214,31 @@ test("Farklı banka hesaplarında aynı satır kimliği rapor toplamını sessiz
   assert.equal(separate.unmatchedBankOutflowCount, 2);
   assert.equal(separate.totals.TRY.unmatchedBankOutflowCents, 30000n);
 });
+
+test("Banka işleminden önce girilmiş öneri geçerli mutabakat sayılmaz", () => {
+  const cs = [cheque("a", "2027-01-01", "1000.00")];
+  const rows = [bank("ba", "-1000.00", "TRY", { transactionDate: "2026-12-10" })];
+  const invalid = summarizeReconciliationRisk(companyId, cs, rows,
+    [match("ma", "a", "ba", { proposedDate: "2026-12-09" })], asOf);
+  assert.equal(invalid.pendingReviewCount, 0);
+  assert.equal(invalid.unmatchedBankOutflowCount, 1);
+  assert.equal(invalid.warnings.length, 1);
+  assert.equal(invalid.totals.TRY.outstandingCents, 100000n);
+
+  const valid = summarizeReconciliationRisk(companyId, cs, rows,
+    [match("ma", "a", "ba", { proposedDate: "2026-12-10" })], asOf);
+  assert.equal(valid.pendingReviewCount, 1);
+  assert.equal(valid.unmatchedBankOutflowCount, 0);
+});
+
+test("Tanımsız inceleme durumu banka satırını rezerve edemez", () => {
+  const cs = [cheque("a", "2027-01-01", "1000.00")];
+  const rows = [bank("ba", "-1000.00")];
+  const invalid = summarizeReconciliationRisk(companyId, cs, rows,
+    [match("ma", "a", "ba", { status: "approved" })], asOf);
+  assert.equal(invalid.pendingReviewCount, 0);
+  assert.equal(invalid.reviewedUnverifiedCount, 0);
+  assert.equal(invalid.unmatchedBankOutflowCount, 1);
+  assert.match(invalid.warnings[0], /durumu tanımsız/);
+  assert.equal(invalid.totals.TRY.outstandingCents, 100000n);
+});
