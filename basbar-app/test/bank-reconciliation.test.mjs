@@ -152,3 +152,13 @@ test("Gelecekte kapanmış çek geçmiş raporda hâlâ inceleme adayıdır", ()
   assert.deepEqual(current.suggestions[0].bankRowIds, []);
   assert.equal(futureCleared.clearedDate, "2026-12-12");
 });
+
+test("Geçersiz çek kapanış, vade, para birimi ve işlem türü eşleştirmeyi durdurur", () => {
+  assert.throws(() => run([{ ...cheque, clearedDate: "2026-02-30" }]));
+  assert.throws(() => run([{ ...cheque, clearedDate: "2026-11-01" }]));
+  assert.throws(() => run([{ ...cheque, dueDate: "2027-02-30" }]));
+  assert.throws(() => run([{ ...cheque, currency: "BTC" }]));
+  assert.throws(() => run([{ ...cheque, kind: "unknown" }]));
+  assert.equal(run([{ ...cheque, clearedDate: "2026-12-11" }])
+    .suggestions[0].status, "reference_match");
+});
