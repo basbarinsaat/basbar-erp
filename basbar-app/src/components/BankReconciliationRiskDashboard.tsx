@@ -110,7 +110,7 @@ export default function BankReconciliationRiskDashboard({
     let active = true;
     async function load() {
       try {
-        const [cheques, bankRows, reviews] = await Promise.all([
+        const [cheques, bankRows, reviews, bankAccess, projectAccess] = await Promise.all([
           db.from("project_cost_payments")
             .select("id,company_id,project_id,reference,issue_date,due_date,cleared_date,currency,amount")
             .eq("company_id", companyId).eq("kind", "cheque")
@@ -123,9 +123,19 @@ export default function BankReconciliationRiskDashboard({
             .select("id,company_id,cheque_payment_id,bank_statement_row_id,status,proposed_at,reviewed_at")
             .eq("company_id", companyId)
             .order("proposed_at", { ascending: false }).limit(1000),
+          db.rpc("can_access_bank_statement", {
+            p_company_id: companyId,
+            p_write: false,
+          }),
+          db.rpc("can_access_project_cost", {
+            p_company_id: companyId,
+            p_write: false,
+          }),
         ]);
         if (!active) return;
-        if (cheques.error || bankRows.error || reviews.error) {
+        if (cheques.error || bankRows.error || reviews.error ||
+          bankAccess.error || bankAccess.data !== true ||
+          projectAccess.error || projectAccess.data !== true) {
           setSource("unavailable");
           setError(
             "Kalıcı banka/çek risk raporu bu ortamda henüz kurulu değil " +
