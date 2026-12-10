@@ -32,7 +32,8 @@ CREATE TABLE public.project_cheque_match_reviews (
      reviewed_at IS NULL AND review_note IS NULL)
     OR
     (status<>'pending' AND reviewed_by IS NOT NULL AND
-     reviewed_at IS NOT NULL AND char_length(review_note) BETWEEN 10 AND 500
+     reviewed_at IS NOT NULL AND
+     coalesce(char_length(review_note),0) BETWEEN 10 AND 500
      AND reviewed_by<>proposed_by)
   )
 );
