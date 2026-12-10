@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
+import ProjectHistoricalFxReport from "./ProjectHistoricalFxReport";
 import { formatCents, isValidIsoDate, parseTryCents } from "../lib/tcmb-fx";
 import {
   summarizeProjectCosts,
@@ -419,6 +420,20 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
                     </tr>)}</tbody>
                 </table>
               </div>
+              {currency === "TRY" && (
+                <ProjectHistoricalFxReport
+                  documents={documents.map((doc) => ({
+                    id: doc.id, date: doc.document_date,
+                    reference: doc.reference, amount: doc.amount,
+                  }))}
+                  payments={payments.map((payment) => ({
+                    id: payment.id, date: payment.issue_date,
+                    reference: payment.reference, amount: payment.amount,
+                    kind: payment.kind, clearedDate: payment.cleared_date,
+                  }))}
+                  asOf={asOf}
+                />
+              )}
             </>
           )}
         </>
