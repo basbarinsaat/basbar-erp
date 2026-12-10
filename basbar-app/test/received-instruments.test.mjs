@@ -169,3 +169,21 @@ test("Diğer şirketin kalabalık portföyü bu şirketin 500 limitini tüketmez
   assert.equal(result.instrumentCount, 1);
   assert.equal(result.totals.TRY.totalCents, 10025n);
 });
+
+test("Alınan çek ve senetlerde 0–7 gün yaklaşan vade ayrı, toplamla çakışmadan izlenir", () => {
+  const report = summarizeReceivedInstruments(companyId, [
+    instrument("late", "2026-12-09"),
+    instrument("today", "2026-12-10"),
+    instrument("day7", "2026-12-17"),
+    instrument("day8", "2026-12-18", { kind: "received_note" }),
+    instrument("future", "2026-12-17", { issueDate: "2026-12-11" }),
+  ], asOf);
+  assert.equal(report.instrumentCount, 4);
+  assert.equal(report.overdueCount, 1);
+  assert.equal(report.dueNext7Count, 2);
+  assert.equal(report.totals.TRY.due7Cents, 20050n);
+  assert.equal(report.totals.TRY.due30Cents, 30075n);
+  assert.equal(report.totals.TRY.totalCents, 40100n);
+  const tampered = { ...report, dueNext7Count: 5 };
+  assert.throws(() => exportReceivedInstrumentsCsv(tampered), /tutarsız/);
+});
