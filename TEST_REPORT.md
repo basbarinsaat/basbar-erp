@@ -187,3 +187,8 @@ Başlangıç sürümü `874a550`, Node.js 24.22.3. İzole yerel çalışma alan�
 `supabase/tests/finance_cash_control_atomic.sql`: izole `vfdrmkxttwtolotxjcso` projesinde `BEGIN / ROLLBACK` ile çalıştırıldı. Fonksiyonun dry-run modunda değişiklik yapmaması, 100 ve 102 hesaplarını bir defada açması, sonraki idempotent tekrarında yeni audit oluşmaması, viewer ve başka şirketin denied olması, çelişen ikinci şirket hesabı halinde `100` kaydının atomik rollback ile oluşmaması, owner bazlı izolasyon ve anonim EXECUTE reddi geçti. Kaynak migration dosyası aynı transaction içinde `CREATE OR REPLACE FUNCTION` olarak yeniden çalıştırılarak testler tekrar doğrulandı. Test projedeki mevcut sentetik kayıtlar korunmuş, kalıcı test kayıtları bu işlemden dolayı eklenmemiştir. Üretim Supabase değiştirilmemiştir.
 
 `FinanceCashFirstRun` istemci yazma işlemleri ayrı iki RPC'den tek sunucu RPC'ye geçirildi. RPC olmayan ortamda birinci kurulum durdurulur ve erişim/kurulum durumu açıkça bildirilir.
+
+
+## 10 Aralık 2026 — Verilen proje çekleri portföy testi
+
+`basbar-app/test/cheque-portfolio.test.mjs` aşağıdakileri denetler: vade günü ve 30/31/60/61/90/91 gün sınırları; gecikmiş çek; geçmiş rapor tarihinde açık olan ama daha sonra kayıtta kapanan çek; gelecek tarihli çeklerin rapora dahil edilmemesi; farklı şirketlerin ve TRY/USD/EUR tutarlarının karıştırılmaması; geçersiz tutar, kayıt kimliği ve tarihlerde hesabın durdurulması; boş kayıt sonucunun gerçek banka bakiyesi iddiasına dönüşmemesi; CSV'de kuruş biçimi, Türkçe karakter, kaçırılmış çift tırnak ve Excel formül enjeksiyonuna karşı güvenli metin işleme. Node testleri yalnızca sentetik veri kullanır. CI test/typecheck/lint/build sonuçları GitHub Actions'ta ayrıca doğrulanacaktır.
