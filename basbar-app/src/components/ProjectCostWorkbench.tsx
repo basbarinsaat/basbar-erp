@@ -52,7 +52,8 @@ export default function ProjectCostWorkbench({ companyId }: { companyId: string 
     const date = String(fields.get("date") ?? "");
     const reference = String(fields.get("reference") ?? "").trim();
     const description = String(fields.get("description") ?? "").trim();
-    if (!parseTryCents(amount) || !isValidIsoDate(date) ||
+    const validAmount = parseTryCents(amount);
+    if (validAmount === null || validAmount <= BigInt(0) || !isValidIsoDate(date) ||
         !reference || !description || date > localToday()) {
       setError("Geçerli tarih, belge numarası, açıklama ve pozitif tutar girin.");
       return;
@@ -87,7 +88,8 @@ export default function ProjectCostWorkbench({ companyId }: { companyId: string 
     const amount = String(fields.get("amount") ?? "").trim();
     const date = String(fields.get("date") ?? "");
     const reference = String(fields.get("reference") ?? "").trim();
-    if (!parseTryCents(amount) || !isValidIsoDate(date) ||
+    const validAmount = parseTryCents(amount);
+    if (validAmount === null || validAmount <= BigInt(0) || !isValidIsoDate(date) ||
         date > localToday() || !reference) {
       setError("Geçerli ödeme tarihi, referansı ve pozitif tutar girin.");
       return;
