@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import RentalReportingHistory from "./RentalReportingHistory";
+import HistoricalFxPanel from "./HistoricalFxPanel";
 import { createClient } from "../lib/supabase/client";
 
 type Financial = {
@@ -289,6 +290,7 @@ export default function ManagementReporting({
             companyId={companyId}
             currency={currency}
           />
+          <HistoricalFxPanel />
         </>
       )}
     </section>
