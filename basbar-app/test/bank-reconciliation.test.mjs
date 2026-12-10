@@ -141,3 +141,14 @@ test("Unknown future and incoming transactions are excluded from candidates", ()
   assert.equal(result.suggestions[0].status, "not_found");
   assert.deepEqual(result.ignoredFutureRowIds, ["TR-BANK-1|bank-tx-1"]);
 });
+
+test("Gelecekte kapanmış çek geçmiş raporda hâlâ inceleme adayıdır", () => {
+  const futureCleared = { ...cheque, clearedDate: "2026-12-12" };
+  const historical = run([futureCleared], [bank], "2026-12-10");
+  assert.equal(historical.suggestions[0].status, "reference_match");
+  assert.deepEqual(historical.suggestions[0].bankRowIds, ["TR-BANK-1|bank-tx-1"]);
+  const current = run([futureCleared], [bank], "2026-12-12");
+  assert.equal(current.suggestions[0].status, "already_cleared");
+  assert.deepEqual(current.suggestions[0].bankRowIds, []);
+  assert.equal(futureCleared.clearedDate, "2026-12-12");
+});
