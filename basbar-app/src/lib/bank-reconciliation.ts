@@ -156,8 +156,10 @@ export function suggestBankReconciliation(
     }
     seenPaymentIds.add(unique);
 
-    if (payment.companyId !== companyId ||
-        payment.kind === "cash" || payment.issueDate > asOf ||
+    // Other-company IDs can legitimately coincide with local IDs.
+    // Do not let their empty candidate set overwrite the local result.
+    if (payment.companyId !== companyId) continue;
+    if (payment.kind === "cash" || payment.issueDate > asOf ||
         (payment.kind === "cheque" && payment.clearedDate &&
           payment.clearedDate <= asOf)) {
       candidateMap.set(payment.id, []);
