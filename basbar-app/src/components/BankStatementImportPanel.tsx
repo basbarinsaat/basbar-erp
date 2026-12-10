@@ -142,7 +142,13 @@ export default function BankStatementImportPanel({
     return () => { active = false; };
   }, [companyId, currency, db]);
 
-  const rows = useMemo(() => file?.rows ?? [], [file]);
+  // Keep previous selections invisible across tenant/account switches,
+  // including when an asynchronous file read finishes after a switch.
+  const currentFile = file &&
+    file.companyId === companyId &&
+    file.currency === currency &&
+    file.bankAccountCode === selectedAccount ? file : null;
+  const rows = useMemo(() => currentFile?.rows ?? [], [currentFile]);
   const outCount = rows.filter((row) =>
     (parseTryCents(row.signedAmount) ?? BigInt(0)) < BigInt(0)).length;
 
@@ -166,6 +172,9 @@ export default function BankStatementImportPanel({
       const bytes = await selected.arrayBuffer();
       const encoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
       const parsed = parseStatementCsv(encoded, companyId);
+      if (!parsed.length) {
+        throw new Error("Ekstre dosyasında aktarılacak banka hareketi bulunamadı.");
+      }
 
       if (parsed.some((row) =>
         row.bankAccountId !== selectedAccount || row.currency !== currency)) {
@@ -324,15 +333,15 @@ export default function BankStatementImportPanel({
             Hesap sütunu, seçtiğiniz muhasebe banka hesap koduyla birebir aynı olmalı.
             Para çıkışları eksi tutarlı olmalıdır.
           </p>
-          {file && (
+          {currentFile && (
             <div className="space-y-3 rounded-lg border p-3">
-              <p className="font-medium">{file.name}</p>
+              <p className="font-medium">{currentFile.name}</p>
               <p className="text-sm text-slate-600">
                 {rows.length} toplam hareket · {outCount} çıkış ·
                 {rows.length - outCount} giriş · {currency}
               </p>
               <p className="text-xs text-slate-600">
-                Dosya SHA-256: {file.sha256.slice(0, 16)}…
+                Dosya SHA-256: {currentFile.sha256.slice(0, 16)}…
               </p>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[34rem] text-left text-sm">
@@ -366,8 +375,7 @@ export default function BankStatementImportPanel({
                 </span>
               </label>
               <button type="button" className={button}
-                disabled={!approved || busy || file.companyId !== companyId ||
-                  file.bankAccountCode !== selectedAccount || file.currency !== currency}
+                disabled={!approved || busy || !currentFile}
                 onClick={() => { void save(); }}>
                 {busy ? "Kaydediliyor…" : "Hareketleri güvenli arşive aktar"}
               </button>
