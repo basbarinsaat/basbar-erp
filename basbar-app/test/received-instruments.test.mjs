@@ -133,3 +133,27 @@ test("Geçmiş raporda düzenlenmemiş çek sonradan CSV içine eklenemez", () =
   report.instrumentCount = 2;
   assert.throws(() => exportReceivedInstrumentsCsv(report));
 });
+
+test("Aynı belge türündeki farklı kimlikli referanslar iki kez alacak sayılmaz", () => {
+  const first = instrument("first", "2027-01-01", { reference: "ÇEK-İ" });
+  const sameReference = instrument("second", "2027-02-01", { reference: "çek-i" });
+  assert.throws(() =>
+    summarizeReceivedInstruments(companyId, [first, sameReference], asOf),
+  /referansı.*tekrarlanıyor/);
+  const differentKind = {
+    ...sameReference, kind: "received_note",
+  };
+  const report = summarizeReceivedInstruments(companyId, [first, differentKind], asOf);
+  assert.equal(report.instrumentCount, 2);
+  assert.equal(report.totals.TRY.totalCents, 20050n);
+});
+
+test("Alınan çek/senet taslağı 500 belgeyi aşarsa finans raporu durdurulur", () => {
+  const rows = Array.from({ length: 501 }, (_, i) => instrument(
+    "entry-" + i, "2027-01-01", { reference: "CHQ-" + i },
+  ));
+  assert.throws(() => summarizeReceivedInstruments(companyId, rows, asOf), /500/);
+  assert.equal(summarizeReceivedInstruments(
+    companyId, rows.slice(0, 500), asOf,
+  ).instrumentCount, 500);
+});
