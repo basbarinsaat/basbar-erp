@@ -138,3 +138,7 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 - Vercel ön izleme deploy `dpl_2FMgnwnCwL8umZSYekWD6KtoRrJ3`: **READY**; HTML giriş sayfası HTTP 200 ile doğrulandı. Ön izleme: https://basbar-ne4el4exh-ba-s-bar.vercel.app/ .
 - Yetkisiz `/api/tcmb-rates` isteği uygulamanın giriş ekranına yönleniyor. Bu, oturum denetimini atlamamak açısından beklenen davranış; **oturum açmış kullanıcıyla canlı TCMB uçtan uca sorgusu henüz doğrulanmadı**. Kaynağın barındırma ortamından erişilebilirliği ve daha sonra günlük kur kayıtlarının veritabanına yazılması ayrıca yapılmalı.
 - Gerçek şirket verileri, canlı şema, `main` ve üretim domaini değiştirilmedi.
+
+## 10 Aralık 2026 — Proje maliyet motoru birim testleri
+
+`basbar-app/test/project-costs.test.mjs`: 1.000.000 TL fatura + 400.000 TL havale + 600.000 TL ödenmemiş çek; çek bankadan ödendiğinde yalnız nakit çıkışının artması; ödenmemiş fatura; belgelendirilmiş kasa gideri; maliyet sayılmayan avans; rapor tarihi; tahakkuku aşan ödeme; vadesi geçmiş çek; mükerrer kimlik ve belge bazlı mahsup doğrulamaları eklendi. Çalıştırma: `npm test`. Genişletilmiş CI workflow'u bu geliştirme dalında ayrıca çalışır. Bu çalışma canlı/veri tabanı üzerinde migration gerektirmez.

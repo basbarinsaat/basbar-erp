@@ -1,0 +1,188 @@
+import { isValidIsoDate, parseTryCents } from "./tcmb-fx.ts";
+
+export type ProjectCostDocument = {
+  id: string;
+  date: string;
+  reference: string;
+  description: string;
+  kind: "invoice" | "approved_work" | "cash_expense";
+  amount: string;
+};
+
+export type ProjectCostPayment = {
+  id: string;
+  documentId: string | null;
+  date: string;
+  kind: "bank" | "cash" | "cheque";
+  amount: string;
+  dueDate?: string;
+  clearedDate?: string | null;
+  reference: string;
+};
+
+type DocumentRow = ProjectCostDocument & {
+  amountCents: bigint;
+  paidCents: bigint;
+  pendingChequeCents: bigint;
+  unpaidCents: bigint;
+  unchequedCents: bigint;
+  overpaidCents: bigint;
+};
+
+export type ProjectCostSummary = {
+  committedCents: bigint;
+  disbursedCents: bigint;
+  documentSettledCents: bigint;
+  advanceCents: bigint;
+  outstandingCents: bigint;
+  unpaidChequeCents: bigint;
+  uncoveredCents: bigint;
+  chequeDueNext90Cents: bigint;
+  chequeOverdueCents: bigint;
+  overpaidCents: bigint;
+  unmatchedCents: bigint;
+  documents: DocumentRow[];
+  warnings: string[];
+};
+
+function amountInCents(value: string): bigint {
+  const amount = parseTryCents(value);
+  if (amount === null || amount <= BigInt(0)) {
+    throw new Error("Geçersiz veya sıfır tutarlı maliyet/ödeme.");
+  }
+  return amount;
+}
+
+function maxZero(value: bigint): bigint {
+  return value < BigInt(0) ? BigInt(0) : value;
+}
+
+function addDays(date: string, days: number): string {
+  return new Date(Date.parse(date + "T00:00:00Z") + days * 86_400_000)
+    .toISOString().slice(0, 10);
+}
+
+/**
+ * Sözleşmesel/tahakkuk eden maliyet, gerçek nakit çıkışı ve verilmiş ama
+ * bankada ödenmemiş çek ayrı göstergelerdir.
+ * Bu fonksiyon yalnız TRY tutarları kabul eder. USD/EUR'ya çevirmek için
+ * her gerçek olayın kendi tarihindeki kur ile AYRI rapor üretilmelidir.
+ */
+export function summarizeProjectCosts(
+  documents: ProjectCostDocument[],
+  payments: ProjectCostPayment[],
+  asOf: string,
+): ProjectCostSummary {
+  if (!isValidIsoDate(asOf)) throw new Error("Rapor tarihi geçersiz.");
+
+  const warnings: string[] = [];
+  const activeDocuments = documents.filter((doc) => {
+    if (!isValidIsoDate(doc.date)) throw new Error("Maliyet tarihi geçersiz.");
+    return doc.date <= asOf;
+  });
+
+  const documentMap = new Map<string, DocumentRow>();
+  for (const doc of activeDocuments) {
+    if (documentMap.has(doc.id)) throw new Error("Maliyet kayıt kimliği tekrarlanıyor.");
+    documentMap.set(doc.id, {
+      ...doc,
+      amountCents: amountInCents(doc.amount),
+      paidCents: BigInt(0),
+      pendingChequeCents: BigInt(0),
+      unpaidCents: BigInt(0),
+      unchequedCents: BigInt(0),
+      overpaidCents: BigInt(0),
+    });
+  }
+
+  let disbursedCents = BigInt(0);
+  let documentSettledCents = BigInt(0);
+  let advanceCents = BigInt(0);
+  let unpaidChequeCents = BigInt(0);
+  let chequeDueNext90Cents = BigInt(0);
+  let chequeOverdueCents = BigInt(0);
+  let unmatchedCents = BigInt(0);
+  const seenPaymentIds = new Set<string>();
+
+  for (const payment of payments) {
+    if (seenPaymentIds.has(payment.id)) throw new Error("Ödeme kimliği tekrarlanıyor.");
+    seenPaymentIds.add(payment.id);
+    if (!isValidIsoDate(payment.date)) throw new Error("Ödeme/çek tarihi geçersiz.");
+    if (payment.date > asOf) continue;
+    const cents = amountInCents(payment.amount);
+    const doc = payment.documentId
+      ? documentMap.get(payment.documentId)
+      : undefined;
+
+    if (payment.kind === "cheque") {
+      if (!payment.dueDate || !isValidIsoDate(payment.dueDate)) {
+        throw new Error("Çek vade tarihi geçersiz.");
+      }
+      if (payment.clearedDate &&
+          (!isValidIsoDate(payment.clearedDate) ||
+            payment.clearedDate < payment.date)) {
+        throw new Error("Çek banka ödeme tarihi geçersiz.");
+      }
+      if (!payment.clearedDate || payment.clearedDate > asOf) {
+        unpaidChequeCents += cents;
+        if (payment.dueDate < asOf) {
+          chequeOverdueCents += cents;
+        } else if (payment.dueDate <= addDays(asOf, 90)) {
+          chequeDueNext90Cents += cents;
+        }
+        if (doc) doc.pendingChequeCents += cents;
+        else warnings.push("Kaynağa eşleşmemiş bekleyen çek: " + payment.reference);
+        continue;
+      }
+    }
+
+    // Banka/kasa ödemesi belge girişinden bağımsız biçimde nakit çıkışıdır;
+    // çek ise SADECE bankaca ödendiğinde nakit çıkışına dönüşür.
+    disbursedCents += cents;
+    if (doc) {
+      doc.paidCents += cents;
+      documentSettledCents += cents;
+    } else if (payment.documentId === null) {
+      advanceCents += cents;
+    } else {
+      unmatchedCents += cents;
+      warnings.push("Eşleşmeyen ödeme belgesi: " + payment.reference);
+    }
+  }
+
+  let committedCents = BigInt(0);
+  let outstandingCents = BigInt(0);
+  let uncoveredCents = BigInt(0);
+  let overpaidCents = BigInt(0);
+  for (const doc of documentMap.values()) {
+    committedCents += doc.amountCents;
+    doc.unpaidCents = maxZero(doc.amountCents - doc.paidCents);
+    doc.unchequedCents = maxZero(doc.unpaidCents - doc.pendingChequeCents);
+    doc.overpaidCents = maxZero(doc.paidCents - doc.amountCents);
+    outstandingCents += doc.unpaidCents;
+    uncoveredCents += doc.unchequedCents;
+    overpaidCents += doc.overpaidCents;
+    if (doc.pendingChequeCents > doc.unpaidCents) {
+      warnings.push("Bekleyen çek maliyet bakiyesini aşıyor: " + doc.reference);
+    }
+    if (doc.overpaidCents > BigInt(0)) {
+      warnings.push("Ödeme maliyet tutarını aşıyor: " + doc.reference);
+    }
+  }
+
+  return {
+    committedCents,
+    disbursedCents,
+    documentSettledCents,
+    advanceCents,
+    outstandingCents,
+    unpaidChequeCents,
+    uncoveredCents,
+    chequeDueNext90Cents,
+    chequeOverdueCents,
+    overpaidCents,
+    unmatchedCents,
+    documents: [...documentMap.values()],
+    warnings,
+  };
+}

@@ -9,6 +9,7 @@ import FinanceJournal from "../components/FinanceJournal";
 import CashAccounts from "../components/CashAccounts";
 import CariHesaplar from "../components/CariHesaplar";
 import InvoiceCollections from "../components/InvoiceCollections";
+import ProjectCostWorkbench from "../components/ProjectCostWorkbench";
 import {
   LayoutDashboard, Building2, Users, Receipt,
   Landmark, Wallet, House, HardHat,
@@ -238,7 +239,7 @@ export default function Home() {
     !departmentError &&
     (
       departments.some(d => d.code === menu.code) ||
-      (["Finans ve Muhasebe", "Banka ve Kasa", "Cari Hesaplar", "Fatura ve Tahsilat"].includes(menu.name) &&
+      (["Finans ve Muhasebe", "Banka ve Kasa", "Cari Hesaplar", "Fatura ve Tahsilat", "Proje ve İnşaat"].includes(menu.name) &&
         (membership?.role === "owner" || membership?.role === "admin")) ||
       (["Banka ve Kasa", "Cari Hesaplar", "Fatura ve Tahsilat"].includes(menu.name) &&
         departments.some(d => d.code === "FIN")) ||
@@ -338,6 +339,8 @@ export default function Home() {
     key={companyId}
     companyId={companyId}
   />
+) : active === "Proje ve İnşaat" && companyId ? (
+  <ProjectCostWorkbench key={companyId} />
 ) : active === "Finans ve Muhasebe" && companyId ? (
   <FinanceJournal key={companyId} companyId={companyId} />
 ) : active === "Banka ve Kasa" && companyId ? (
