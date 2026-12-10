@@ -58,3 +58,20 @@ Canlı finansal verileri değiştirme, kayıtları silme, güvenlik kontrollerin
 - Yeni gerçek banka API bağlantısı veya alınan çek/senet veritabanı migration'ı **eklenmedi**. Kalıcı modelin RLS, inceleme, banka kanıtı ve audit şartları ayrı dokümanda tasarlandı.
 
 **Sıradaki işler:** Yetkili kullanıcıyla gerçek tarayıcı akışını test et; banka aktarımında farklı şirket/hesap, iki CSV'nin hızlı seçimi ve vade takvimi CSV'sini doğrula. Kalıcı alınan çek/senet modelini önce izole Supabase proje şeması ve RLS testleriyle geliştirmeden üretime geçirme. Üretim migration geçmişinin ve yedeğin durumu doğrulanmadan `supabase db push` çalıştırma.
+
+## Üçüncü geliştirme turu — 10 Aralık 2026
+
+Başlangıç noktası `c3611c4f85993fe4a6c2a775b65984a2cd2a19ad`. Çalışmalar aynı `abidin/historical-fx-foundation` geliştirme dalında, **canlı veritabanına dokunmadan** sürdürüldü.
+
+- Alınan çek/senet raporunun CSV dışa aktarımında, ham kaynak alanlarından yeniden hesaplama ile toplamlar, vade dilimleri ve adetlerin sonradan değiştirilmesi engellenir. Kur çevrimi veya sahte tahsilat oluşturulmaz.
+- `received-instruments-backup.ts` ile şirket kimliğine ve sürüme bağlı, maksimum 500 belge/250 KB JSON taslak yedekleme ve geri yükleme doğrulaması eklendi. Bozuk/negatif tutar, çapraz şirket kaydı, mükerrer kimlik/ref, geçersiz vade ve sahte tahsilat alanları güvenli biçimde reddedilir veya dışarıda bırakılır. Yalnız bilinen belge alanları aktarılır.
+- `ReceivedInstrumentDraft` ekranında şirket kapsamlı JSON yedeği indirme, yedek dosyası seçme, yedekteki belge sayısı/tarihini görme, **mevcut taslağı değiştirmeden önce ikinci onay**, iptal işlemi ve dosya okuma yarışını engelleme vardır.
+- Alınan çek/senet listesi: belge türü, para birimi, düzenleyen/referans ve vadesi geçmiş filtreleri. Filtreleme üstteki şirket toplamlarını değiştirmez.
+- Yerel alacak raporunda aynı türde Türkçe harf duyarsız mükerrer belge referansı engellenir; kapasite sınırı yalnız **seçili şirketin** kayıtları için uygulanır.
+- Tahsilat planlaması için alınan çek/senetlerde **bugünden itibaren 7 gün içinde vadesi gelen** belge adedi ve nominal tutar eklendi. 7 günlük tutar zaten 0–30 gün kümesinin alt kümesidir; iki toplam toplanmaz.
+- `received-instruments-backup.test.mjs` ve `received-instruments.test.mjs` testleri şirket izolasyonu, JSON şema doğrulaması, sahte tahsilat reddi, referans tekilliği, 500 kayıt sınırı ve 7 günlük vade hesaplarına yönelik genişletildi.
+- `10.123` biçimi Türkçe bağlamda on bin yüz yirmi üç TL olarak yorumlanabileceğinden, belirsiz "üç ondalık" regresyon girdisi `10.1234` olarak düzeltildi. İlk CI hatası test varsayımındaydı; daha sonra koşular yeniden çalıştırıldı.
+
+**Güvenlik/kapsam:** Gerçek banka ve müşteri verisi gönderilmedi, kayıt silinmedi, Supabase migration / RPC / RLS değiştirilmedi. JSON yedek kullanıcı cihazında hassas firma/kişi isimleri barındırabilir; dosya paylaşımı ve güvenli muhafaza kullanıcı sorumluluğundadır. Kalıcı alınan çek/senet kayıt altyapısı ayrı migration ve izolasyon testi yapılıncaya kadar kapalıdır.
+
+**Doğrulama:** Son kod commit'i `ef9e13c1a19f10adc3dd6ec049ea555c61e4b459`. GitHub Actions koşularının nihai sonucu ayrıca kontrol edilmelidir; Codespaces çalışan URL'si ve oturumlu gerçek tarayıcı akışı henüz doğrulanmadı.
