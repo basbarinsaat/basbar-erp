@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   parseStatementCsv,
   suggestBankReconciliation,
@@ -30,6 +30,7 @@ function BankStatementPreviewInner({
   const [rows, setRows] = useState<StatementRow[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const selectionId = useRef(0);
 
   // Invalid or incomplete financial records must not crash the page or
   // render a plausible-looking zero balance.
@@ -51,6 +52,7 @@ function BankStatementPreviewInner({
 
   async function importCsv(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
+    const currentSelection = ++selectionId.current;
     if (!file) return;
     setError("");
     setMessage("");
@@ -58,12 +60,15 @@ function BankStatementPreviewInner({
       if (file.size > 1_000_000) {
         throw new Error("Dosya 1 MB sınırını aşıyor; küçük bir dönem seçin.");
       }
-      const parsed = parseStatementCsv(await file.text(), companyId);
+      const content = await file.text();
+      if (currentSelection !== selectionId.current) return;
+      const parsed = parseStatementCsv(content, companyId);
       setRows(parsed);
       setMessage(
         parsed.length + " ekstre hareketi yalnızca tarayıcı belleğinde inceleniyor.",
       );
     } catch (e) {
+      if (currentSelection !== selectionId.current) return;
       setRows([]);
       setError(e instanceof Error ? e.message : "Ekstre dosyası okunamadı.");
     } finally {
@@ -72,6 +77,7 @@ function BankStatementPreviewInner({
   }
 
   function loadExample() {
+    ++selectionId.current;
     if (!payments.length) {
       setError("Önce yukarıdaki örnek maliyet ve ödeme senaryosunu yükleyin.");
       return;
@@ -149,6 +155,7 @@ function BankStatementPreviewInner({
           type="button"
           className="rounded-lg border border-slate-400 px-3 py-2 text-sm"
           onClick={() => {
+            ++selectionId.current;
             setRows([]);
             setError("");
             setMessage("Banka ön izlemesi temizlendi.");
