@@ -22,17 +22,20 @@ DECLARE
   cb uuid := 'b2000000-0000-4000-8000-000000000012';
   denied boolean;
   oldaudit bigint;
+  changed_count integer;
 BEGIN
   PERFORM set_config('request.jwt.claim.sub',
     'b1000000-0000-4000-8000-000000000011',true);
 
-  IF public.initialize_finance_cash_control_accounts(ca,false)<>2
+  changed_count := public.initialize_finance_cash_control_accounts(ca,false);
+  IF changed_count <> 2
     OR EXISTS(SELECT 1 FROM public.finance_accounts WHERE company_id=ca)
   THEN
     RAISE EXCEPTION 'Dry-run must return missing count without any writes';
   END IF;
 
-  IF public.initialize_finance_cash_control_accounts(ca,true)<>2
+  changed_count := public.initialize_finance_cash_control_accounts(ca,true);
+  IF changed_count <> 2
     OR (SELECT count(*) FROM public.finance_accounts
         WHERE company_id=ca AND code IN ('100','102'))<>2
   THEN
@@ -52,9 +55,12 @@ BEGIN
   SELECT count(*) INTO oldaudit FROM public.audit_logs
   WHERE company_id=ca AND action='finance_cash_control_initialized';
 
-  IF oldaudit<>2
-    OR public.initialize_finance_cash_control_accounts(ca,true)<>0
-    OR public.initialize_finance_cash_control_accounts(ca,false)<>0
+  changed_count := public.initialize_finance_cash_control_accounts(ca,true);
+  IF changed_count <> 0 THEN
+    RAISE EXCEPTION 'Repeated initialization created new data';
+  END IF;
+  changed_count := public.initialize_finance_cash_control_accounts(ca,false);
+  IF oldaudit<>2 OR changed_count<>0
     OR (SELECT count(*) FROM public.audit_logs
         WHERE company_id=ca AND action='finance_cash_control_initialized')<>oldaudit
   THEN
