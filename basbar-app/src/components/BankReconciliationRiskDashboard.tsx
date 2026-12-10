@@ -1,0 +1,362 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { createClient } from "../lib/supabase/client";
+import {
+  summarizeReconciliationRisk,
+  type BankRiskCheque,
+  type BankRiskRow,
+  type BankRiskMatch,
+  type RiskCurrency,
+} from "../lib/bank-reconciliation-risk";
+import { formatCents } from "../lib/tcmb-fx";
+
+type SourceMode = "loading" | "unavailable" | "live" | "demo";
+
+const today = () => new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Istanbul",
+}).format(new Date());
+
+const dateToDays = (iso: string, offset: number) =>
+  new Date(Date.parse(iso + "T00:00:00Z") + offset * 86_400_000)
+    .toISOString().slice(0, 10);
+
+const currencyList: RiskCurrency[] = ["TRY", "USD", "EUR"];
+
+const statusDescriptions = {
+  overdue: "Vadesi geçmiş",
+  due_30: "30 gün içinde",
+  due_31_60: "31–60 gün",
+  due_61_90: "61–90 gün",
+  later: "90 günden sonra",
+};
+const matchDescriptions = {
+  none: "Banka eşleştirmesi yok",
+  pending: "İkinci inceleme bekleniyor",
+  reviewed_unverified: "İncelendi · bankaca doğrulanmadı",
+};
+
+type Data = {
+  cheques: BankRiskCheque[];
+  bankRows: BankRiskRow[];
+  reviews: BankRiskMatch[];
+};
+
+function syntheticScenario(companyId: string, asOf: string): Data {
+  const date = dateToDays(asOf, -5);
+  const cheque = (
+    id: string, amount: string, dueOffset: number, currency: RiskCurrency = "TRY",
+  ): BankRiskCheque => ({
+    id, companyId, projectId: "ORNEK-PROJE",
+    issueDate: date, dueDate: dateToDays(asOf, dueOffset),
+    clearedDate: null, currency, amount,
+    reference: "ORNEK-CEK-" + id,
+  });
+  const chequeRows = [
+    cheque("001", "600000.00", -2),
+    cheque("002", "400000.00", 17),
+    cheque("003", "300000.00", 48),
+    cheque("004", "10000.00", 85, "USD"),
+  ];
+  const bankRows: BankRiskRow[] = [
+    {
+      id: "ornek-banka-1", companyId, bankAccountCode: "102",
+      transactionDate: asOf, currency: "TRY", signedAmount: "-600000.00",
+      sourceStatus: "unverified",
+    },
+    {
+      id: "ornek-banka-2", companyId, bankAccountCode: "102",
+      transactionDate: asOf, currency: "TRY", signedAmount: "-400000.00",
+      sourceStatus: "unverified",
+    },
+    {
+      id: "ornek-banka-3", companyId, bankAccountCode: "102",
+      transactionDate: asOf, currency: "TRY", signedAmount: "-150.00",
+      sourceStatus: "unverified",
+    },
+  ];
+  const reviews: BankRiskMatch[] = [
+    {
+      id: "ornek-eslesme-1", companyId,
+      chequePaymentId: "001", bankStatementRowId: "ornek-banka-1",
+      status: "pending", proposedDate: asOf, reviewedDate: null,
+    },
+    {
+      id: "ornek-eslesme-2", companyId,
+      chequePaymentId: "002", bankStatementRowId: "ornek-banka-2",
+      status: "reviewed_unverified", proposedDate: date,
+      reviewedDate: asOf,
+    },
+  ];
+  return { cheques: chequeRows, bankRows, reviews };
+}
+
+export default function BankReconciliationRiskDashboard({
+  companyId,
+}: {
+  companyId: string;
+}) {
+  const [db] = useState(() => createClient());
+  const [asOf, setAsOf] = useState(today);
+  const [source, setSource] = useState<SourceMode>("loading");
+  const [records, setRecords] = useState<Data>({
+    cheques: [], bankRows: [], reviews: [],
+  });
+  const [error, setError] = useState("");
+  const [refresh, setRefresh] = useState(0);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      try {
+        const [cheques, bankRows, reviews] = await Promise.all([
+          db.from("project_cost_payments")
+            .select("id,company_id,project_id,reference,issue_date,due_date,cleared_date,currency,amount")
+            .eq("company_id", companyId).eq("kind", "cheque")
+            .order("issue_date", { ascending: false }).limit(1000),
+          db.from("finance_bank_statement_rows")
+            .select("id,company_id,bank_account_code,transaction_date,currency,signed_amount")
+            .eq("company_id", companyId)
+            .order("transaction_date", { ascending: false }).limit(1000),
+          db.from("project_cheque_match_reviews")
+            .select("id,company_id,cheque_payment_id,bank_statement_row_id,status,proposed_at,reviewed_at")
+            .eq("company_id", companyId)
+            .order("proposed_at", { ascending: false }).limit(1000),
+        ]);
+        if (!active) return;
+        if (cheques.error || bankRows.error || reviews.error) {
+          setSource("unavailable");
+          setError(
+            "Kalıcı banka/çek risk raporu bu ortamda henüz kurulu değil " +
+            "veya banka ile proje kayıtlarını birlikte okuma yetkiniz yok.",
+          );
+          return;
+        }
+        if (
+          (cheques.data?.length ?? 0) >= 1000 ||
+          (bankRows.data?.length ?? 0) >= 1000 ||
+          (reviews.data?.length ?? 0) >= 1000
+        ) {
+          setSource("unavailable");
+          setError(
+            "Hareketler 1.000 satır sınırını aşıyor. Eksik sonuçlarla " +
+            "yanıltıcı mali rapor üretmemek için sunucu sayfalaması gerekiyor.",
+          );
+          return;
+        }
+
+        const data: Data = {
+          cheques: (cheques.data ?? []).filter((x) => x.due_date !== null)
+            .map((x) => ({
+              id: x.id, companyId: x.company_id, projectId: x.project_id,
+              reference: x.reference, issueDate: x.issue_date,
+              dueDate: x.due_date, clearedDate: x.cleared_date,
+              currency: x.currency as RiskCurrency, amount: String(x.amount),
+            })),
+          bankRows: (bankRows.data ?? []).map((x) => ({
+            id: x.id, companyId: x.company_id,
+            bankAccountCode: x.bank_account_code,
+            transactionDate: x.transaction_date,
+            currency: x.currency as RiskCurrency,
+            signedAmount: String(x.signed_amount),
+            sourceStatus: "unverified" as const,
+          })),
+          reviews: (reviews.data ?? []).map((x) => ({
+            id: x.id, companyId: x.company_id,
+            chequePaymentId: x.cheque_payment_id,
+            bankStatementRowId: x.bank_statement_row_id,
+            status: x.status as BankRiskMatch["status"],
+            proposedDate: x.proposed_at.slice(0, 10),
+            reviewedDate: x.reviewed_at?.slice(0, 10) ?? null,
+          })),
+        };
+        // Fail closed on bad/inconsistent data: don't render misleading totals.
+        summarizeReconciliationRisk(companyId, data.cheques,
+          data.bankRows, data.reviews, today());
+        setRecords(data);
+        setSource("live");
+        setError("");
+      } catch {
+        if (active) {
+          setSource("unavailable");
+          setError("Mutabakat raporu doğrulanamadı; mali tutarlar gösterilmiyor.");
+        }
+      }
+    }
+    void load();
+    return () => { active = false; };
+  }, [companyId, db, refresh]);
+
+  const calculation = useMemo(() => {
+    try {
+      return {
+        report: summarizeReconciliationRisk(
+          companyId, records.cheques, records.bankRows, records.reviews, asOf,
+        ),
+        error: "",
+      };
+    } catch (e) {
+      return {
+        report: null,
+        error: e instanceof Error ? e.message : "Rapordaki kayıtlar geçersiz.",
+      };
+    }
+  }, [companyId, records, asOf]);
+
+  const report = calculation.report;
+  const isDemo = source === "demo";
+
+  function loadDemo() {
+    setRecords(syntheticScenario(companyId, asOf));
+    setSource("demo");
+    setError("");
+  }
+
+  return (
+    <section className="space-y-4 rounded-xl border bg-white p-5 text-slate-900">
+      <div className="space-y-1">
+        <h3 className="text-lg font-semibold">Banka ve Çek · Mutabakat risk raporu</h3>
+        <p className="text-sm text-slate-600">
+          Vadesi geçen ve yaklaşan çekleri, incelenmiş ama <strong>bankadan
+          doğrulanmamış</strong> eşleşmeleri ve bankadaki eşleşmemiş çıkış
+          kayıtlarını birbirinden ayırır. Bu bir banka bakiyesi veya yasal
+          muhasebe raporu değildir.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="grid gap-1 text-sm">
+          Rapor tarihi
+          <input type="date" className="rounded-lg border px-3 py-2"
+            value={asOf} max={today()}
+            onChange={(e) => { if (e.target.value) setAsOf(e.target.value); }} />
+        </label>
+        <button type="button" onClick={loadDemo}
+          className="rounded-lg border px-3 py-2 text-sm">
+          Temsili risk senaryosunu göster
+        </button>
+        <button type="button" onClick={() => {
+          setSource("loading");
+          setRecords({ cheques: [], bankRows: [], reviews: [] });
+          setRefresh((v) => v + 1);
+        }} className="rounded-lg border px-3 py-2 text-sm">
+          Yetkili kayıtları yeniden kontrol et
+        </button>
+      </div>
+
+      {isDemo && (
+        <p role="status" className="text-sm font-semibold text-amber-900">
+          TEMSİLİ SENARYO — gerçek banka, şirket veya çek kaydı kullanılmıyor.
+          Bu veriler hiçbir yere kaydedilmiyor.
+        </p>
+      )}
+      {source === "loading" && <p className="text-sm text-slate-600">
+        Yetkili banka ve proje verileri kontrol ediliyor…
+      </p>}
+      {source === "unavailable" && <p role="status" className="text-sm text-slate-600">
+        {error} İsterseniz temsili senaryoyla hesaplama yöntemini inceleyebilirsiniz.
+      </p>}
+      {calculation.error && source !== "loading" &&
+        <p role="alert" className="text-sm text-red-700">{calculation.error}</p>}
+
+      {(source === "live" || isDemo) && report && (
+        <>
+          {source === "live" && (
+            <p className="text-sm font-semibold">
+              Yetkili kayıtlar · Şirket kapsamı · {asOf}
+            </p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            {[
+              ["Ödenmemiş çek", report.chequeCount],
+              ["Vadesi geçmiş çek", report.overdueCount],
+              ["İkinci inceleme bekleyen", report.pendingReviewCount],
+              ["İncelenmiş · teyitsiz", report.reviewedUnverifiedCount],
+              ["Banka çıkışı · eşleşmemiş", report.unmatchedBankOutflowCount],
+            ].map(([label, value]) => (
+              <div className="rounded-lg border p-3" key={label}>
+                <p className="text-xs text-slate-600">{label}</p>
+                <p className="mt-1 text-xl font-bold">{value}</p>
+              </div>
+            ))}
+          </div>
+          <h4 className="font-semibold">Para birimine göre bağımsız risk tutarları</h4>
+          <div className="grid gap-3 lg:grid-cols-3">
+            {currencyList.map((currency) => {
+              const t = report.totals[currency];
+              const items = [
+                ["Açık çek yükümlülüğü", t.outstandingCents],
+                ["Vadesi geçmiş", t.overdueCents],
+                ["0–30 gün", t.due30Cents],
+                ["31–60 gün", t.due31to60Cents],
+                ["61–90 gün", t.due61to90Cents],
+                ["90+ gün", t.dueAfter90Cents],
+                ["İkinci inceleme bekliyor", t.awaitingReviewCents],
+                ["İncelendi, bankaca teyitsiz", t.reviewedButUnverifiedCents],
+                ["Eşleşmemiş banka çıkışları", t.unmatchedBankOutflowCents],
+              ] as const;
+              return (
+                <div className="rounded-lg border p-4" key={currency}>
+                  <h5 className="mb-2 font-semibold">{currency}</h5>
+                  <div className="space-y-2">
+                    {items.map(([label, value]) => (
+                      <div className="flex flex-wrap justify-between gap-1 border-b pb-1 text-sm" key={label}>
+                        <span className="text-slate-600">{label}</span>
+                        <strong>{formatCents(value, currency)}</strong>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <p className="text-xs text-slate-600">
+            Banka çıkışları çek yükümlülüğüne veya proje maliyetine EKLENMEZ.
+            Banka arşivindeki hareketler kaynak doğrulamasından geçmediğinden
+            burada görünen bir eşleştirme ödeme kanıtı değildir.
+          </p>
+          <div className="overflow-x-auto">
+            <h4 className="mb-2 font-semibold">Ödenmemiş çeklerin vade durumu</h4>
+            <table className="w-full min-w-[42rem] text-left text-sm">
+              <thead>
+                <tr>
+                  {["Çek referansı", "Vade", "Tutar", "Vade durumu", "Banka eşleştirmesi"].map((title) => (
+                    <th scope="col" className="p-2" key={title}>{title}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {report.chequeRows.map((row) => (
+                  <tr key={row.id} className="border-t">
+                    <th scope="row" className="p-2 font-normal">{row.reference}</th>
+                    <td className="p-2">{row.dueDate}</td>
+                    <td className="p-2">{formatCents(row.amountCents, row.currency)}</td>
+                    <td className="p-2">
+                      {statusDescriptions[row.status]}
+                      {row.overdueDays > 0 ? " · " + row.overdueDays + " gün" : ""}
+                    </td>
+                    <td className="p-2">{matchDescriptions[row.reviewStatus]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!report.chequeRows.length && (
+              <p className="text-sm text-slate-600">Bu rapor tarihinde açık çek yok.</p>
+            )}
+          </div>
+          {report.warnings.length > 0 && (
+            <div role="alert" className="space-y-1 text-sm text-amber-900">
+              <p className="font-semibold">Mutabakat veri kontrol uyarıları</p>
+              {report.warnings.map((w, i) => <p key={i}>{w}</p>)}
+            </div>
+          )}
+          <p className="text-xs text-slate-600">
+            İşlem tarihi kesiminde kaynak satırlar değerlendirilir. Daha
+            sonra düzenlenmiş banka dosyası veya geçmişte yapılmış düzeltmeler
+            için bu rapor hukuki dönem sonu mutabakatının yerine geçmez.
+            Kayıtlar dönem boyunca değişebildiğinden yetkili muhasebe teyidi gerekir.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}
