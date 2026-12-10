@@ -304,7 +304,7 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
 
       {report && (
         <>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-3">
             <div className="rounded-lg border p-3">
               <p className="text-xs text-slate-600">Alınan çek/senet adedi</p>
               <p className="text-xl font-semibold">{report.instrumentCount}</p>
@@ -312,6 +312,10 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
             <div className="rounded-lg border p-3">
               <p className="text-xs text-slate-600">Vadesi geçmiş belge adedi</p>
               <p className="text-xl font-semibold">{report.overdueCount}</p>
+            </div>
+            <div className="rounded-lg border p-3">
+              <p className="text-xs text-slate-600">7 gün içinde vadesi gelen belge</p>
+              <p className="text-xl font-semibold">{report.dueNext7Count}</p>
             </div>
           </div>
           <div className="grid gap-3 lg:grid-cols-3">
@@ -322,6 +326,7 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
                 ["Alınan çek", t.chequeCents],
                 ["Alınan senet", t.noteCents],
                 ["Vadesi geçmiş", t.overdueCents],
+                ["Önümüzdeki 7 gün (0–30 gün içinde)", t.due7Cents],
                 ["0–30 gün", t.due30Cents],
                 ["31–60 gün", t.due31to60Cents],
                 ["61–90 gün", t.due61to90Cents],
