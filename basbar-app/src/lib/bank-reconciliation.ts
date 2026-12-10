@@ -148,7 +148,8 @@ export function suggestBankReconciliation(
 
     if (payment.companyId !== companyId ||
         payment.kind === "cash" || payment.issueDate > asOf ||
-        (payment.kind === "cheque" && payment.clearedDate)) {
+        (payment.kind === "cheque" && payment.clearedDate &&
+          payment.clearedDate <= asOf)) {
       candidateMap.set(payment.id, []);
       continue;
     }
@@ -192,7 +193,8 @@ export function suggestBankReconciliation(
         return { ...base, status: "cash_not_applicable" as const,
           reasons: ["Kasa harcaması banka ekstresiyle otomatik eşleştirilmez."] };
       }
-      if (payment.kind === "cheque" && payment.clearedDate) {
+      if (payment.kind === "cheque" && payment.clearedDate &&
+          payment.clearedDate <= asOf) {
         return { ...base, status: "already_cleared" as const,
           reasons: ["Çek zaten ödenmiş işaretli; tekrar ödeme oluşturulmaz."] };
       }
