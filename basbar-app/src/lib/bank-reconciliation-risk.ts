@@ -329,3 +329,61 @@ export function summarizeReconciliationRisk(
     warnings,
   };
 }
+
+const riskCsvCell = (value: string): string => {
+  const sanitized = /^[\s\u0000-\u001f]*[=+\-@]/u.test(value) ? "'" + value : value;
+  return '"' + sanitized.replaceAll('"', '""') + '"';
+};
+
+/**
+ * Exports ONLY open issued-cheque risk rows already validated for one company.
+ * This is not a bank statement, bank verification, payment or GL entry.
+ * It intentionally excludes cleared records and keeps currency nominal.
+ */
+export function exportReconciliationRiskCsv(
+  report: ReconciliationRiskReport,
+): string {
+  if (!report.companyId?.trim() || !isValidIsoDate(report.asOf) ||
+      report.chequeRows.length !== report.chequeCount) {
+    throw new Error("Risk raporu kapsamı veya satır sayısı geçersiz.");
+  }
+  const sums: Record<RiskCurrency, bigint> = {
+    TRY: BigInt(0), USD: BigInt(0), EUR: BigInt(0),
+  };
+  const ids = new Set<string>();
+  const headers = [
+    "Çek Referansı", "Vade", "Para Birimi", "Tutar",
+    "Vade Durumu", "İnceleme Durumu", "Banka Kaynağı",
+    "Rapor Tarihi", "Ödeme Teyidi",
+  ];
+  const lines = [headers.map(riskCsvCell).join(";")];
+
+  for (const row of report.chequeRows) {
+    if (!row.id?.trim() || !row.reference?.trim() ||
+        ids.has(row.id) || !isValidIsoDate(row.dueDate) ||
+        (row.currency !== "TRY" && row.currency !== "USD" && row.currency !== "EUR") ||
+        typeof row.amountCents !== "bigint" || row.amountCents <= BigInt(0) ||
+        !["overdue", "due_30", "due_31_60", "due_61_90", "later"].includes(row.status) ||
+        !["none", "pending", "reviewed_unverified"].includes(row.reviewStatus) ||
+        !["unverified", "not_linked"].includes(row.bankSourceStatus)) {
+      throw new Error("Risk CSV satırında geçersiz çek veya mutabakat kaydı.");
+    }
+    ids.add(row.id);
+    sums[row.currency] += row.amountCents;
+    const amount = (row.amountCents / BigInt(100)).toString() + "." +
+      (row.amountCents % BigInt(100)).toString().padStart(2, "0");
+    const values = [
+      row.reference, row.dueDate, row.currency, amount,
+      row.status, row.reviewStatus, row.bankSourceStatus,
+      report.asOf, "BANKACA DOĞRULANMADI",
+    ];
+    lines.push(values.map(riskCsvCell).join(";"));
+  }
+
+  for (const currency of ["TRY", "USD", "EUR"] as const) {
+    if (sums[currency] !== report.totals[currency].outstandingCents) {
+      throw new Error("Risk CSV toplamları şirket raporuyla uyuşmuyor.");
+    }
+  }
+  return "\uFEFF" + lines.join("\r\n") + "\r\n";
+}
