@@ -157,6 +157,7 @@ test("Geçersiz çek kapanış, vade, para birimi ve işlem türü eşleştirmey
   assert.throws(() => run([{ ...cheque, clearedDate: "2026-02-30" }]));
   assert.throws(() => run([{ ...cheque, clearedDate: "2026-11-01" }]));
   assert.throws(() => run([{ ...cheque, dueDate: "2027-02-30" }]));
+  assert.throws(() => run([{ ...cheque, dueDate: "2026-11-01" }]));
   assert.throws(() => run([{ ...cheque, currency: "BTC" }]));
   assert.throws(() => run([{ ...cheque, kind: "unknown" }]));
   assert.equal(run([{ ...cheque, clearedDate: "2026-12-11" }])
