@@ -150,3 +150,7 @@ Proje maliyet defteri şeması ile `supabase/tests/construction_project_cost_led
 ## 10 Aralık 2026 — Kalıcı proje kartı arayüzü test durumu
 
 `ProjectLedgerPanel` şirket kimliğiyle RLS-korumalı proje, belge ve ödeme sorguları; yeni proje/maliyet/ödeme kaydı için ayrı yetkili RPC çağrıları kullanır. Banka ödeme doğrulama akışı bulunmadığından çek kapatma eylemi arayüzde mevcut değildir. Güncellenen migration, çek kapatılırken bankadan sağlanan hareket referansını, ödeme tarihini ve işlem denetim kaydını birlikte saklar. İZOLASYON TESTİ: GitHub'daki güncel migration ve rollback'li test birlikte yalnızca izole `vfdrmkxttwtolotxjcso` üzerinde başarıyla çalıştırıldı; tüm kayıt ve şema değişiklikleri `ROLLBACK` ile geri alındı. Canlı veritabanına migration uygulanmadı. Tarayıcı ile canlı oturum/günlük TCMB sorgusu/gerçek bankacılık ekstre doğrulaması henüz test edilmedi.
+
+## 10 Aralık 2026 — Banka dekont eşleştirme ön izlemesi
+
+`basbar-app/test/bank-reconciliation.test.mjs` şu konuları korur: çek ve banka hareketi tekil referans eşleştirmesi, eksik banka hesabında düşük güven, birden çok çek veya banka hareketinde belirsizlik, şirket ve para birimi ayrımı, aynı işlem no/different hesap izolasyonu, tutar/yön/tarih denetimleri, önceden kapanmış çeklerin ikinci kez kapatılmaması, EFT ile kasa ayrımı, CSV tırnak ve Türkçe tutar biçimi, bozuk veya çift ekstre satırının reddi ve tarih kesimi. **Yalnız öneriler hesaplanır; finansal kayıt mutasyonu yoktur.** CI test sonucu doğrulanınca rapor güncellenmelidir.
