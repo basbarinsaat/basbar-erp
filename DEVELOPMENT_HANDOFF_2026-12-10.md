@@ -45,3 +45,16 @@
 ## Yürütme kuralı
 
 Canlı finansal verileri değiştirme, kayıtları silme, güvenlik kontrollerini devre dışı bırakma. Geliştirmeyi bu daldan sürdür; kod ve testleri GitHub'a kaydet; mevcut PR incelemesi tamamlanmadan `main`'e zorla taşıma.
+
+## İkinci geliştirme oturumu — 10 Aralık 2026
+
+- Başlangıç noktası: `8b5a2d33b7f7e5757a93dea6a19d5f91db9b9f6e`.
+- Son doğrulanmış işlevsel commit: `6e0608c80dcc8705633eac49cc3908a23abde6e0` (GitHub Actions koşuları `48642416671` ve `48642429315`, her ikisi de başarıyla tamamlandı).
+- Yeni dokümanlar: `RECEIVED_INSTRUMENTS_DESIGN.md` ve `TEST_REPORT.md` ek notları.
+- Şirket/para birimi değişiminde banka ön izlemesi ile kalıcı ekstre aktarımında client state yeniden oluşturulur. Aynı anda seçilen farklı CSV dosyalarının önceki asenkron okumaları yeni seçimleri ezemez. Başlıktan ibaret CSV reddedilir.
+- Verilen açık çeklerin proje maliyeti vade takvimi ve banka/çek mutabakat risk raporu için iki **salt okunur CSV** çıktısı vardır. Hesaplar para birimi bazlı, Excel formül enjeksiyonuna dayanıklı, banka teyitsizliğini açıkça belirtir.
+- `ChequePortfolio` ile `BankReconciliationRiskDashboard` şirket değişiminde eski component state'i taşımayacak şekilde güncellendi.
+- Alınan çek/senet portföyü `received-instruments.ts`, `ReceivedInstrumentDraft.tsx` ve `received-instruments.test.mjs` üzerinden geliştirildi. `Çek ve Senet` menüsünde verilen çek listesinden ayrı yerel taslak olarak görünür. TRY/USD/EUR + 30/60/90 günlük vade, temsili veri, ekleme/kaldırma ve CSV dışa aktarımı vardır; **kalıcı değildir ve tahsilat kanıtı değildir**.
+- Yeni gerçek banka API bağlantısı veya alınan çek/senet veritabanı migration'ı **eklenmedi**. Kalıcı modelin RLS, inceleme, banka kanıtı ve audit şartları ayrı dokümanda tasarlandı.
+
+**Sıradaki işler:** Yetkili kullanıcıyla gerçek tarayıcı akışını test et; banka aktarımında farklı şirket/hesap, iki CSV'nin hızlı seçimi ve vade takvimi CSV'sini doğrula. Kalıcı alınan çek/senet modelini önce izole Supabase proje şeması ve RLS testleriyle geliştirmeden üretime geçirme. Üretim migration geçmişinin ve yedeğin durumu doğrulanmadan `supabase db push` çalıştırma.
