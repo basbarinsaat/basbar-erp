@@ -33,7 +33,7 @@ DECLARE
   new_id uuid;
   z jsonb;
   failed boolean;
-  amount numeric;
+  total_cost numeric;
 BEGIN
   PERFORM set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000001',true);
   PERFORM public.save_finance_account(ca,'102','Banka hesabı','asset',true);
@@ -153,9 +153,9 @@ BEGIN
   THEN RAISE EXCEPTION 'İnceleme çeki ödenmiş durumuna getirdi'; END IF;
   IF (SELECT count(*) FROM public.finance_journal_entries WHERE company_id=ca)<>0
   THEN RAISE EXCEPTION 'Mutabakat fiş üretti'; END IF;
-  SELECT sum(amount) INTO amount FROM public.project_cost_documents
+  SELECT sum(amount) INTO total_cost FROM public.project_cost_documents
     WHERE company_id=ca;
-  IF amount<>1200000.00 THEN
+  IF total_cost<>1200000.00 THEN
     RAISE EXCEPTION 'Proje maliyeti iki kez arttı';
   END IF;
 
