@@ -207,3 +207,33 @@ export function exportReceivedInstrumentsCsv(
   }
   return "\uFEFF" + lines.join("\r\n") + "\r\n";
 }
+
+/**
+ * Manual contact planning list only. Neither a reminder nor a collection
+ * instruction is sent. An overdue or <=7-day receivable is an unverified
+ * nominal document, not bank cash or a confirmed customer balance.
+ */
+export function exportReceivedInstrumentFollowupCsv(
+  report: ReceivedInstrumentReport,
+): string {
+  // Revalidate the entire original report before selecting a subset.
+  // A corrupted summary must never become a plausible collection queue.
+  exportReceivedInstrumentsCsv(report);
+  const headers = [
+    "Öncelik", "Tür", "Belge Referansı", "Borçlu / Düzenleyen",
+    "Vade", "Vade Gün Farkı", "Para Birimi", "Nominal Tutar",
+    "Rapor Tarihi", "Tahsilat Teyidi", "Takip İşlemi",
+  ];
+  const lines = [headers.map(csvValue).join(";")];
+  for (const row of report.rows.filter((item) => item.daysToDue <= 7)) {
+    const priority = row.daysToDue < 0 ? "VADESİ GEÇMİŞ" : "7 GÜN İÇİNDE";
+    const value = String(row.amountCents / BigInt(100)) + "." +
+      String(row.amountCents % BigInt(100)).padStart(2, "0");
+    lines.push([
+      priority, row.kind, row.reference, row.counterparty,
+      row.dueDate, String(row.daysToDue), row.currency, value,
+      report.asOf, "DOĞRULANMADI", "HENÜZ PLANLANMADI",
+    ].map(csvValue).join(";"));
+  }
+  return "\uFEFF" + lines.join("\r\n") + "\r\n";
+}
