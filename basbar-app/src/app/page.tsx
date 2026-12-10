@@ -343,7 +343,7 @@ export default function Home() {
 ) : active === "Proje ve İnşaat" && companyId ? (
   <div className="space-y-6" key={companyId}>
     <ProjectLedgerPanel companyId={companyId} />
-    <ProjectCostWorkbench />
+    <ProjectCostWorkbench companyId={companyId} />
   </div>
 ) : active === "Finans ve Muhasebe" && companyId ? (
   <FinanceJournal key={companyId} companyId={companyId} />
