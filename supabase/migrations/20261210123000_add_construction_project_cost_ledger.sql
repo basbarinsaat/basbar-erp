@@ -1,3 +1,6 @@
+-- NOTE: Check clearance RPC requires an operator-supplied bank transaction reference.
+-- This is NOT automatic bank statement verification; do not release the
+-- clearance action until bank reconciliation and evidence policies are approved.
 -- Project cost operational ledger. All changes must be tested on an isolated
 -- Supabase project before the production migration is approved.
 -- Management reporting only; this is not an automatic legal ledger posting.
@@ -42,6 +45,7 @@ CREATE TABLE public.project_cost_payments (
   issue_date date NOT NULL,
   due_date date,
   cleared_date date,
+  bank_clearance_reference text,
   currency text NOT NULL DEFAULT 'TRY' CHECK (currency IN ('TRY','USD','EUR')),
   amount numeric(18,2) NOT NULL CHECK (amount > 0),
   recorded_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
@@ -51,6 +55,8 @@ CREATE TABLE public.project_cost_payments (
   FOREIGN KEY (company_id, project_id, document_id)
     REFERENCES public.project_cost_documents(company_id, project_id, id),
   UNIQUE (company_id, project_id, reference),
+  CHECK ((cleared_date IS NULL AND bank_clearance_reference IS NULL)
+    OR (cleared_date IS NOT NULL AND char_length(bank_clearance_reference) BETWEEN 6 AND 120)),
   CHECK (
     (kind = 'cheque' AND due_date IS NOT NULL
        AND due_date >= issue_date
@@ -355,12 +361,14 @@ END
 $$;
 
 CREATE FUNCTION public.clear_project_cost_cheque(
-  p_company_id uuid, p_payment_id uuid, p_cleared_date date
+  p_company_id uuid, p_payment_id uuid, p_cleared_date date,
+  p_bank_reference text
 )
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path = ''
 AS $$
 DECLARE
   v_record public.project_cost_payments%ROWTYPE;
+  v_bank_reference text := btrim(p_bank_reference);
 BEGIN
   IF auth.uid() IS NULL OR
     public.can_access_project_cost(p_company_id,true) IS DISTINCT FROM true
@@ -371,21 +379,25 @@ BEGIN
   WHERE company_id=p_company_id AND id=p_payment_id FOR UPDATE;
   IF NOT FOUND OR v_record.kind<>'cheque'
     OR p_cleared_date IS NULL OR p_cleared_date<v_record.issue_date
-    OR p_cleared_date>(now() AT TIME ZONE 'Europe/Istanbul')::date THEN
+    OR p_cleared_date>(now() AT TIME ZONE 'Europe/Istanbul')::date
+    OR char_length(coalesce(v_bank_reference,'')) NOT BETWEEN 6 AND 120 THEN
     RAISE EXCEPTION 'Geçersiz çek ödeme tarihi veya çek kaydı' USING ERRCODE='22023';
   END IF;
   IF v_record.cleared_date IS NOT NULL THEN
-    IF v_record.cleared_date=p_cleared_date THEN RETURN v_record.id; END IF;
+    IF v_record.cleared_date=p_cleared_date
+      AND v_record.bank_clearance_reference=v_bank_reference
+    THEN RETURN v_record.id; END IF;
     RAISE EXCEPTION 'Çek daha önce farklı tarihte ödendi; düzeltme gerekir'
       USING ERRCODE='23505';
   END IF;
   UPDATE public.project_cost_payments
-  SET cleared_date=p_cleared_date
+  SET cleared_date=p_cleared_date,bank_clearance_reference=v_bank_reference
   WHERE id=v_record.id;
   INSERT INTO public.audit_logs(company_id,user_id,action,table_name,record_id,new_data)
   VALUES(p_company_id,auth.uid(),'project_cost_cheque_cleared',
     'project_cost_payments',v_record.id::text,
     jsonb_build_object('amount',v_record.amount,'cleared_date',p_cleared_date,
+      'bank_confirmation_reference',v_bank_reference,
       'reference',v_record.reference));
   RETURN v_record.id;
 END
@@ -406,7 +418,7 @@ REVOKE ALL ON FUNCTION public.post_project_cost_payment(uuid,uuid,uuid,text,date
   FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.post_project_cost_payment(uuid,uuid,uuid,text,date,date,text,text,text)
   TO authenticated;
-REVOKE ALL ON FUNCTION public.clear_project_cost_cheque(uuid,uuid,date)
+REVOKE ALL ON FUNCTION public.clear_project_cost_cheque(uuid,uuid,date,text)
   FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.clear_project_cost_cheque(uuid,uuid,date)
   TO authenticated;
