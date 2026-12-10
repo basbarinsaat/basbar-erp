@@ -138,11 +138,15 @@ export function summarizeProjectCosts(
       : undefined;
 
     if (payment.kind === "cheque") {
-       if (!payment.clearedDate || payment.clearedDate > asOf) {
+      // Retain the local narrowing after the up-front validation; TypeScript
+      // cannot carry the optional dueDate guard across both branches.
+      const dueDate = payment.dueDate;
+      if (!dueDate) throw new Error("Çek vade tarihi geçersiz.");
+      if (!payment.clearedDate || payment.clearedDate > asOf) {
         unpaidChequeCents += cents;
-        if (payment.dueDate < asOf) {
+        if (dueDate < asOf) {
           chequeOverdueCents += cents;
-        } else if (payment.dueDate <= addDays(asOf, 90)) {
+        } else if (dueDate <= addDays(asOf, 90)) {
           chequeDueNext90Cents += cents;
         }
         if (doc) doc.pendingChequeCents += cents;
