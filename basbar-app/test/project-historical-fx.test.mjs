@@ -114,3 +114,37 @@ test("Duplicate IDs and invalid amounts cannot silently inflate totals", () => {
   assert.throws(() => collectHistoricalProjectEvents([], [bank, bank], "2026-01-10"));
   assert.throws(() => collectHistoricalProjectEvents([{ ...doc, amount: "1.234,567" }], [], "2026-01-10"));
 });
+
+test("Gelecekteki maliyet veya ödemenin bozuk verisi geçmiş FX raporunu bozmaz", () => {
+  const futureDoc = { ...doc, id: "future-doc", date: "2027-01-01" };
+  const futurePayment = { ...bank, id: "future-bank", date: "2027-01-02" };
+  assert.throws(() => collectHistoricalProjectEvents([
+    { ...futureDoc, amount: "-5.00" },
+  ], [], "2026-12-10"), /tutar/);
+  assert.throws(() => collectHistoricalProjectEvents([], [
+    { ...futurePayment, kind: "wrong" },
+  ], "2026-12-10"), /tür/);
+  assert.throws(() => collectHistoricalProjectEvents([], [
+    { ...futurePayment, amount: "0" },
+  ], "2026-12-10"), /tutar/);
+  assert.throws(() => collectHistoricalProjectEvents([], [
+    { ...cheque, clearedDate: "2026-01-01" },
+  ], "2026-12-10"), /kapanış/);
+  assert.throws(() => collectHistoricalProjectEvents([
+    { ...futureDoc, id: "" },
+  ], [], "2026-12-10"));
+  assert.deepEqual(collectHistoricalProjectEvents([futureDoc], [futurePayment], "2026-12-10"), []);
+});
+
+test("Ödenmemiş çeklerin tutar ve tarih doğrulaması FX nakit raporunu korur", () => {
+  assert.throws(() => collectHistoricalProjectEvents([], [
+    { ...cheque, clearedDate: null, amount: "-500.00" },
+  ], "2026-03-05"));
+  assert.throws(() => collectHistoricalProjectEvents([], [
+    { ...cheque, clearedDate: "2026-02-30" },
+  ], "2026-03-05"));
+  const normal = collectHistoricalProjectEvents([], [
+    { ...cheque, clearedDate: null },
+  ], "2026-03-05");
+  assert.equal(normal.length, 0);
+});
