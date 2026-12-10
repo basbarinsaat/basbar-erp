@@ -186,3 +186,14 @@ test("Başka şirketin bozuk veya tekrarlanan satırları BAŞBAR raporunu durdu
   assert.equal(report.suggestions[0].status, "reference_match");
   assert.deepEqual(report.suggestions[0].bankRowIds, ["TR-BANK-1|bank-tx-1"]);
 });
+
+test("Yalnız başlık içeren banka ekstresi aktarım/ön izlemede kabul edilmez", () => {
+  const header = "tarih;hesap;islem_no;aciklama;tutar;para_birimi";
+  assert.throws(() => parseStatementCsv(header, companyId), /en az bir banka hareketi/);
+  assert.throws(() => parseStatementCsv(header + "\r\n", companyId), /en az bir banka hareketi/);
+  assert.throws(() => parseStatementCsv(header + "\n; ; ; ; ;\n", companyId), /en az bir banka hareketi/);
+  const valid = parseStatementCsv(header +
+    "\n2026-12-10;TR-BANK-1;TX-1;Ödeme;-0,01;TRY", companyId);
+  assert.equal(valid.length, 1);
+  assert.equal(valid[0].signedAmount, "-0,01");
+});
