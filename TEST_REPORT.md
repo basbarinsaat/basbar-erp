@@ -142,3 +142,7 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 ## 10 Aralık 2026 — Proje maliyet motoru birim testleri
 
 `basbar-app/test/project-costs.test.mjs`: 1.000.000 TL fatura + 400.000 TL havale + 600.000 TL ödenmemiş çek; çek bankadan ödendiğinde yalnız nakit çıkışının artması; ödenmemiş fatura; belgelendirilmiş kasa gideri; maliyet sayılmayan avans; rapor tarihi; tahakkuku aşan ödeme; vadesi geçmiş çek; mükerrer kimlik ve belge bazlı mahsup doğrulamaları eklendi. Çalıştırma: `npm test`. Genişletilmiş CI workflow'u bu geliştirme dalında ayrıca çalışır. Bu çalışma canlı/veri tabanı üzerinde migration gerektirmez.
+
+## 10 Aralık 2026 — İzole proje maliyet kayıtları / RLS
+
+Proje maliyet defteri şeması ile `supabase/tests/construction_project_cost_ledger.sql` benzeri rollback'li senaryo, izole Supabase projesi `vfdrmkxttwtolotxjcso` üzerinde `BEGIN` + şema + sentetik kullanıcı/şirket/proje/çek işlemleri + `ROLLBACK` olarak çalıştırıldı, SQL hata döndürmedi. Kontroller: idempotent proje, 1 milyon fatura ve 400 bin nakit/600 bin çek, maliyeti aşan yeni ödemenin reddi, çekin bir kere ödenmesi, belgeli kasa gideriyle otomatik tek ödeme, avansın maliyete girmemesi, başka şirketin okuyamaması/yazamaması. Canlı Supabase'te migration **UYGULANMADI**. Bu tek SQL testi gerçek banka doğrulamasını veya tam muhasebe mutabakatını kapsamaz.
