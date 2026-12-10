@@ -8,6 +8,7 @@ import {
 } from "../lib/project-costs";
 import { formatCents, isValidIsoDate, parseTryCents } from "../lib/tcmb-fx";
 import ProjectHistoricalFxReport from "./ProjectHistoricalFxReport";
+import BankStatementPreview from "./BankStatementPreview";
 
 const money = (amount: bigint) => formatCents(amount, "TRY");
 const inputClass = "rounded-lg border border-slate-300 px-3 py-2";
@@ -26,7 +27,7 @@ const paymentKinds = {
   cheque: "Verilen çek",
 } as const;
 
-export default function ProjectCostWorkbench() {
+export default function ProjectCostWorkbench({ companyId }: { companyId: string }) {
   const [documents, setDocuments] = useState<ProjectCostDocument[]>([]);
   const [payments, setPayments] = useState<ProjectCostPayment[]>([]);
   const [asOf, setAsOf] = useState(localToday);
@@ -414,6 +415,22 @@ export default function ProjectCostWorkbench() {
         documents={documents}
         payments={payments}
         asOf={asOf}
+      />
+      <BankStatementPreview
+        companyId={companyId}
+        asOf={asOf}
+        payments={payments.map((payment) => ({
+          id: payment.id,
+          companyId,
+          kind: payment.kind,
+          reference: payment.reference,
+          issueDate: payment.date,
+          dueDate: payment.dueDate,
+          clearedDate: payment.clearedDate,
+          currency: "TRY" as const,
+          amount: payment.amount,
+          bankAccountId: null,
+        }))}
       />
       <p className="text-xs text-slate-600">
         KDV, iade, çek iptali, çoklu fatura mahsubu, gerçek proje seçimi ve
