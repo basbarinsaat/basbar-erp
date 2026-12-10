@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
 import BankStatementImportPanel from "./BankStatementImportPanel";
+import BankReconciliationRiskDashboard from "./BankReconciliationRiskDashboard";
 
 type CashAccount = {
   code: string;
@@ -161,6 +162,10 @@ export default function CashAccounts({ companyId }: { companyId: string }) {
         key={companyId + ":" + currency}
         companyId={companyId}
         currency={currency}
+      />
+      <BankReconciliationRiskDashboard
+        key={"risk:" + companyId}
+        companyId={companyId}
       />
       <BankStatementImportPanel
         key={"import:" + companyId + ":" + currency}
