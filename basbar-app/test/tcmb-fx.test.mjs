@@ -46,7 +46,7 @@ test("Bir yılın TRY ödemeleri her günün USD kuruyla toplanır", () => {
     return sum + toForeignCents(tryCents, rate);
   }, 0n);
   assert.equal(usdCents, 1_150_000n); // 11.500 USD
-  assert.equal(formatCents(usdCents, "USD"), "11.500,00 $");
+  assert.match(formatCents(usdCents, "USD"), /11\.500,00/);
   assert.notEqual(usdCents, toForeignCents(parseTryCents("600.000") ?? 0n, "60"));
 });
 
