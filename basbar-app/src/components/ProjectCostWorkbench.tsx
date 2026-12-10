@@ -7,6 +7,11 @@ import {
   type ProjectCostPayment,
 } from "../lib/project-costs";
 import { formatCents, isValidIsoDate, parseTryCents } from "../lib/tcmb-fx";
+import {
+  buildProjectChequeSchedule,
+  exportProjectChequeScheduleCsv,
+} from "../lib/project-cheque-schedule";
+
 import ProjectHistoricalFxReport from "./ProjectHistoricalFxReport";
 import BankStatementPreview from "./BankStatementPreview";
 
@@ -159,6 +164,31 @@ export default function ProjectCostWorkbench({ companyId }: { companyId: string 
     setError("");
   }
 
+  function downloadChequeSchedule() {
+    try {
+      const schedule = buildProjectChequeSchedule(payments, asOf);
+      if (!schedule.rows.length) {
+        setError("Bu rapor tarihinde dışa aktarılacak açık çek bulunmuyor.");
+        return;
+      }
+      const csv = exportProjectChequeScheduleCsv(schedule);
+      const url = URL.createObjectURL(new Blob([csv], {
+        type: "text/csv;charset=utf-8",
+      }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "TASLAK-proje-cek-vade-" + asOf + ".csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setError("");
+      setNote("Çek vade takvimi yalnızca bu tarayıcıdaki taslaktan CSV olarak oluşturuldu.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "CSV raporu oluşturulamadı.");
+    }
+  }
+
   const cards = [
     ["Kesinleşmiş maliyet", summary.committedCents,
       "Fatura + kabul edilmiş iş + belgeli gider"],
@@ -233,7 +263,15 @@ export default function ProjectCostWorkbench({ companyId }: { companyId: string 
       </div>
 
       <div className="rounded-lg border p-4">
-        <h3 className="font-semibold">Verilen çekler · Beklenen nakit çıkış takvimi</h3>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold">Verilen çekler · Beklenen nakit çıkış takvimi</h3>
+          <button type="button"
+            disabled={summary.unpaidChequeCents <= BigInt(0)}
+            onClick={downloadChequeSchedule}
+            className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">
+            Açık çek vade takvimini CSV indir
+          </button>
+        </div>
         <p className="mt-1 text-xs text-slate-600">
           Bunlar hâlâ açık çek yükümlülükleridir; gerçek banka çıkışı,
           kesin ödeme veya ek proje maliyeti değildir.
