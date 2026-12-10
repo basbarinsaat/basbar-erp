@@ -477,6 +477,8 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
         banka teyidi veya icra kabiliyeti değerlendirmesi değildir. Verilen
         çek borçlarını düşürmek için mahsup edilmez. Tarayıcı kapanınca silinir;
         isterseniz geçici taslağın şirket kapsamlı JSON yedeğini bilgisayarınıza indirebilirsiniz.
+        JSON yedeği belge referansları ve düzenleyenlerin isimlerini içerir; hassas
+        şirket bilgisi olarak güvenli saklayın, herkese açık bağlantıda paylaşmayın.
       </p>
     </section>
   );
