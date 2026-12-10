@@ -65,7 +65,7 @@ function hex(bytes: ArrayBuffer): string {
  * Explicitly staged, company-scoped Supabase import.
  * No bank login, no bank authenticity verification and no general-ledger posts.
  */
-export default function BankStatementImportPanel({
+function BankStatementImportPanelInner({
   companyId,
   currency,
 }: {
@@ -401,4 +401,19 @@ export default function BankStatementImportPanel({
       </div>
     </section>
   );
+}
+
+/**
+ * A company/currency switch unmounts the old importer, revoking its local
+ * file selection, user approval and outstanding asynchronous callbacks.
+ * The server-side company/RLS checks are still mandatory.
+ */
+export default function BankStatementImportPanel(props: {
+  companyId: string;
+  currency: string;
+}) {
+  return <BankStatementImportPanelInner
+    key={JSON.stringify([props.companyId, props.currency])}
+    {...props}
+  />;
 }
