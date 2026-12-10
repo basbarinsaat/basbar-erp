@@ -8,6 +8,7 @@ import ManagementReporting from "../components/ManagementReporting";
 import FinanceJournal from "../components/FinanceJournal";
 import CashAccounts from "../components/CashAccounts";
 import ChequePortfolio from "../components/ChequePortfolio";
+import ReceivedInstrumentDraft from "../components/ReceivedInstrumentDraft";
 import CariHesaplar from "../components/CariHesaplar";
 import InvoiceCollections from "../components/InvoiceCollections";
 import ProjectCostWorkbench from "../components/ProjectCostWorkbench";
@@ -351,7 +352,10 @@ export default function Home() {
 ) : active === "Banka ve Kasa" && companyId ? (
   <CashAccounts key={companyId} companyId={companyId} />
 ) : active === "Çek ve Senet" && companyId ? (
-  <ChequePortfolio key={companyId} companyId={companyId} />
+  <div key={companyId} className="space-y-6">
+    <ChequePortfolio companyId={companyId} />
+    <ReceivedInstrumentDraft companyId={companyId} />
+  </div>
 ) : active === "Cari Hesaplar" && companyId ? (
   <CariHesaplar key={companyId} companyId={companyId} />
 ) : active === "Fatura ve Tahsilat" && companyId ? (
