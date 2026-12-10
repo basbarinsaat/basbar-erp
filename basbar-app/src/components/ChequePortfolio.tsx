@@ -70,7 +70,7 @@ function example(companyId: string, asOf: string): PortfolioData {
   };
 }
 
-export default function ChequePortfolio({ companyId }: { companyId: string }) {
+function ChequePortfolioInner({ companyId }: { companyId: string }) {
   const [db] = useState(() => createClient());
   const [source, setSource] = useState<Source>("loading");
   const [asOf, setAsOf] = useState(today);
@@ -397,4 +397,12 @@ export default function ChequePortfolio({ companyId }: { companyId: string }) {
       )}
     </section>
   );
+}
+
+/**
+ * Each company gets a fresh client-side state instance: permission checks,
+ * demos and cached financial rows cannot survive a tenant switch.
+ */
+export default function ChequePortfolio({ companyId }: { companyId: string }) {
+  return <ChequePortfolioInner key={companyId} companyId={companyId} />;
 }
