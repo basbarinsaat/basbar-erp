@@ -179,3 +179,24 @@ test("UTC gece saatleri İstanbul inceleme gününe dönüştürülür", () => {
   assert.equal(bankAuditIstanbulDate("2026-12-10T01:30:00Z"), "2026-12-10");
   assert.throws(() => bankAuditIstanbulDate("not-a-timestamp"));
 });
+
+test("Eksik veya geriye dönük inceleme kararı borcu yanlışlıkla teyit etmez", () => {
+  const cs = [cheque("a", "2027-01-01", "1000.00")];
+  const rows = [bank("ba", "-1000.00")];
+  const reviews = [
+    match("m1", "a", "ba", {
+      status: "reviewed_unverified", reviewedDate: null,
+    }),
+    match("m2", "a", "ba", {
+      status: "pending", reviewedDate: "2026-12-09",
+    }),
+    match("m3", "a", "ba", {
+      status: "rejected", proposedDate: "2026-12-10",
+      reviewedDate: "2026-12-09",
+    }),
+  ];
+  const report = summarizeReconciliationRisk(companyId, cs, rows, reviews, asOf);
+  assert.equal(report.warnings.length, 3);
+  assert.equal(report.chequeRows[0].reviewStatus, "none");
+  assert.equal(report.totals.TRY.outstandingCents, 100000n);
+});
