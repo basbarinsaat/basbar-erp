@@ -1,0 +1,161 @@
+import { isValidIsoDate, parseTryCents } from "./tcmb-fx.ts";
+
+export type ReceivedInstrumentKind = "received_cheque" | "received_note";
+export type ReceivedInstrumentCurrency = "TRY" | "USD" | "EUR";
+export type ReceivedInstrument = {
+  id: string;
+  companyId: string;
+  kind: ReceivedInstrumentKind;
+  reference: string;
+  counterparty: string;
+  issueDate: string;
+  dueDate: string;
+  currency: ReceivedInstrumentCurrency;
+  amount: string;
+};
+
+export type ReceivableMaturityBucket =
+  | "overdue" | "due_0_30" | "due_31_60" | "due_61_90" | "later";
+
+export type ReceivedInstrumentRow = ReceivedInstrument & {
+  amountCents: bigint;
+  bucket: ReceivableMaturityBucket;
+  daysToDue: number;
+};
+
+export type ReceivableInstrumentTotals = {
+  totalCents: bigint;
+  chequeCents: bigint;
+  noteCents: bigint;
+  overdueCents: bigint;
+  due30Cents: bigint;
+  due31to60Cents: bigint;
+  due61to90Cents: bigint;
+  laterCents: bigint;
+};
+
+export type ReceivedInstrumentReport = {
+  companyId: string;
+  asOf: string;
+  rows: ReceivedInstrumentRow[];
+  totals: Record<ReceivedInstrumentCurrency, ReceivableInstrumentTotals>;
+  instrumentCount: number;
+  overdueCount: number;
+};
+
+const currencies = ["TRY", "USD", "EUR"] as const;
+const kinds = ["received_cheque", "received_note"] as const;
+const empty = (): ReceivableInstrumentTotals => ({
+  totalCents: BigInt(0), chequeCents: BigInt(0), noteCents: BigInt(0),
+  overdueCents: BigInt(0), due30Cents: BigInt(0),
+  due31to60Cents: BigInt(0), due61to90Cents: BigInt(0),
+  laterCents: BigInt(0),
+});
+const diff = (day: string, base: string) =>
+  Math.round((Date.parse(day + "T00:00:00Z") -
+    Date.parse(base + "T00:00:00Z")) / 86_400_000);
+const csvValue = (s: string) => {
+  const text = /^[\s\u0000-\u001f]*[=+\-@]/u.test(s) ? "'" + s : s;
+  return '"' + text.replaceAll('"', '""') + '"';
+};
+
+/**
+ * Unverified RECEIVED cheque/note portfolio. No collection event, bank
+ * settlement, journal posting, GL receivable or debtor confirmation exists.
+ * Rows are independent of issued project cheques and are never netted off.
+ */
+export function summarizeReceivedInstruments(
+  companyId: string,
+  entries: ReceivedInstrument[],
+  asOf: string,
+): ReceivedInstrumentReport {
+  if (!companyId.trim() || !isValidIsoDate(asOf)) {
+    throw new Error("Şirket veya rapor tarihi geçersiz.");
+  }
+  const totals = {
+    TRY: empty(), USD: empty(), EUR: empty(),
+  };
+  const seen = new Set<string>();
+  const rows: ReceivedInstrumentRow[] = [];
+  let overdueCount = 0;
+
+  for (const item of entries) {
+    if (item.companyId !== companyId) continue;
+    if (!item.id?.trim() || !item.reference?.trim() ||
+        !item.counterparty?.trim() ||
+        !kinds.includes(item.kind) || !currencies.includes(item.currency) ||
+        !isValidIsoDate(item.issueDate) || !isValidIsoDate(item.dueDate) ||
+        item.dueDate < item.issueDate) {
+      throw new Error("Alınan çek/senet kimliği, türü, tarihi veya tarafı geçersiz.");
+    }
+    if (seen.has(item.id)) throw new Error("Mükerrer alınan çek/senet kimliği.");
+    seen.add(item.id);
+    const cents = parseTryCents(item.amount);
+    if (cents === null || cents <= BigInt(0)) {
+      throw new Error("Çek/senet tutarı pozitif ve iki ondalıklı olmalı.");
+    }
+    if (item.issueDate > asOf) continue;
+
+    const daysToDue = diff(item.dueDate, asOf);
+    const bucket: ReceivableMaturityBucket = daysToDue < 0 ? "overdue" :
+      daysToDue <= 30 ? "due_0_30" :
+      daysToDue <= 60 ? "due_31_60" :
+      daysToDue <= 90 ? "due_61_90" : "later";
+    const total = totals[item.currency];
+    total.totalCents += cents;
+    if (item.kind === "received_cheque") total.chequeCents += cents;
+    else total.noteCents += cents;
+    if (bucket === "overdue") {
+      total.overdueCents += cents;
+      overdueCount++;
+    } else if (bucket === "due_0_30") total.due30Cents += cents;
+    else if (bucket === "due_31_60") total.due31to60Cents += cents;
+    else if (bucket === "due_61_90") total.due61to90Cents += cents;
+    else total.laterCents += cents;
+    rows.push({ ...item, amountCents: cents, bucket, daysToDue });
+  }
+  rows.sort((a, b) => a.dueDate.localeCompare(b.dueDate) ||
+    a.reference.localeCompare(b.reference) || a.id.localeCompare(b.id));
+  return {
+    companyId, asOf, rows, totals,
+    instrumentCount: rows.length, overdueCount,
+  };
+}
+
+export function exportReceivedInstrumentsCsv(
+  report: ReceivedInstrumentReport,
+): string {
+  if (!report.companyId?.trim() || !isValidIsoDate(report.asOf) ||
+      report.rows.length !== report.instrumentCount) {
+    throw new Error("Alınan çek/senet raporu geçersiz.");
+  }
+  const headers = [
+    "Tür", "Referans", "Borçlu / Düzenleyen",
+    "Düzenleme", "Vade", "Para Birimi", "Tutar",
+    "Vade Durumu", "Rapor Tarihi", "Tahsilat Teyidi",
+  ];
+  const lines = [headers.map(csvValue).join(";")];
+  const sums = { TRY: BigInt(0), USD: BigInt(0), EUR: BigInt(0) };
+  for (const item of report.rows) {
+    if (item.companyId !== report.companyId ||
+        !currencies.includes(item.currency) || !kinds.includes(item.kind) ||
+        !isValidIsoDate(item.issueDate) || !isValidIsoDate(item.dueDate) ||
+        item.issueDate > report.asOf ||
+        item.dueDate < item.issueDate || item.amountCents <= BigInt(0)) {
+      throw new Error("CSV içinde geçersiz veya yabancı şirkete ait senet/çek.");
+    }
+    sums[item.currency] += item.amountCents;
+    const value = String(item.amountCents / BigInt(100)) + "." +
+      String(item.amountCents % BigInt(100)).padStart(2, "0");
+    lines.push([
+      item.kind, item.reference, item.counterparty, item.issueDate, item.dueDate,
+      item.currency, value, item.bucket, report.asOf, "DOĞRULANMADI",
+    ].map(csvValue).join(";"));
+  }
+  for (const currency of currencies) {
+    if (sums[currency] !== report.totals[currency].totalCents) {
+      throw new Error("CSV ve vade raporu tutarları uyuşmuyor.");
+    }
+  }
+  return "\uFEFF" + lines.join("\r\n") + "\r\n";
+}
