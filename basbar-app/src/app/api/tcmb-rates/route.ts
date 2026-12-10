@@ -6,7 +6,6 @@ import {
   type TcmbRates,
 } from "../../../lib/tcmb-fx";
 
-export const runtime = "nodejs";
 
 function istanbulToday(): string {
   const parts = new Intl.DateTimeFormat("en-US", {
