@@ -63,6 +63,15 @@ test("Different company or currency cannot create false match", () => {
   assert.equal(run([{ ...cheque, companyId: "company-B" }]).suggestions.length, 0);
 });
 
+test("Same bank movement id at two accounts stays distinct and ambiguous without known account", () => {
+  const secondAccount = { ...bank, bankAccountId: "TR-BANK-2" };
+  const result = run([{ ...cheque, bankAccountId: null }], [bank, secondAccount]);
+  assert.equal(result.suggestions[0].status, "ambiguous");
+  assert.deepEqual(result.suggestions[0].bankRowIds, [
+    "TR-BANK-1|bank-tx-1", "TR-BANK-2|bank-tx-1",
+  ]);
+});
+
 test("Wrong bank account never cross-links the payment", () => {
   assert.equal(run([cheque], [{ ...bank, bankAccountId: "TR-BANK-2" }])
     .suggestions[0].status, "not_found");
