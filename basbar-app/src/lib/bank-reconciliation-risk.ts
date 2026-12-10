@@ -185,9 +185,11 @@ export function summarizeReconciliationRisk(
   for (const row of bankRows) {
     if (row.companyId !== companyId) continue;
     if (!row.id || !row.bankAccountCode) throw new Error("Banka hareket kimliği eksik.");
-    const unique = row.bankAccountCode + "|" + row.id;
-    if (seenBankRows.has(unique)) throw new Error("Tekrarlanan banka hareketi.");
-    seenBankRows.add(unique);
+    // Reviews refer only to bankStatementRowId, so the same row ID across
+    // accounts would overwrite a Map entry and silently undercount outflows.
+    // Fail closed even when the bank account codes differ.
+    if (seenBankRows.has(row.id)) throw new Error("Tekrarlanan banka hareket kimliği.");
+    seenBankRows.add(row.id);
     validDate(row.transactionDate, "Banka işlem");
     assertCurrency(row.currency);
     if (row.sourceStatus !== "unverified") {
