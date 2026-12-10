@@ -180,3 +180,10 @@ Başlangıç sürümü `874a550`, Node.js 24.22.3. İzole yerel çalışma alan�
 ## 10 Aralık 2026 — Banka ve çek risk raporu testleri
 
 `basbar-app/test/bank-reconciliation-risk.test.mjs` senaryoları: vadesi geçmiş/30/60/90 gün ve 90+ vade ayrımı; önerilen ve iki kişinin incelediği çeklerin **ödenmemiş** kalması; eşleşmemiş banka çıkışının çek/maliyetle toplanmaması; bankada ödenmiş kabul edilen çeklerin yükümlülükten yalnız ödeme tarihi itibarıyla çıkarılması; TL-USD-EUR ile A/B şirketlerinin toplamlarının karıştırılmaması; gelecekteki inceleme ve geçmiş red tarihleri; yanlış eşleştirme uyarıları; mükerrer kimlik, geçersiz vade/tutar ve kaynakta sahte `verified` durumunun reddedilmesi. Testler örnek sentetik veri kullanır, gerçek banka hareketi içermez. Bu sürüm yeni SQL migration gerektirmez.
+
+
+## 10 Aralık 2026 akşamı — Codex'in atomik finans kurulumunun yeniden test edilmesi
+
+`supabase/tests/finance_cash_control_atomic.sql`: izole `vfdrmkxttwtolotxjcso` projesinde `BEGIN / ROLLBACK` ile çalıştırıldı. Fonksiyonun dry-run modunda değişiklik yapmaması, 100 ve 102 hesaplarını bir defada açması, sonraki idempotent tekrarında yeni audit oluşmaması, viewer ve başka şirketin denied olması, çelişen ikinci şirket hesabı halinde `100` kaydının atomik rollback ile oluşmaması, owner bazlı izolasyon ve anonim EXECUTE reddi geçti. Kaynak migration dosyası aynı transaction içinde `CREATE OR REPLACE FUNCTION` olarak yeniden çalıştırılarak testler tekrar doğrulandı. Test projedeki mevcut sentetik kayıtlar korunmuş, kalıcı test kayıtları bu işlemden dolayı eklenmemiştir. Üretim Supabase değiştirilmemiştir.
+
+`FinanceCashFirstRun` istemci yazma işlemleri ayrı iki RPC'den tek sunucu RPC'ye geçirildi. RPC olmayan ortamda birinci kurulum durdurulur ve erişim/kurulum durumu açıkça bildirilir.
