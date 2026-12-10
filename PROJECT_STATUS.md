@@ -35,3 +35,9 @@ Fatura ve Tahsilat ekranı harici faturayı kesinleşmiş cari fişe bağlar, a�
 ## 10 Aralık 2026 — Tarihsel TCMB USD/EUR altyapısına başlangıç
 
 `abidin/historical-fx-foundation` dalında TCMB tarihsel arşiv XML sorgusu, yayın olmayan günlerde son geçerli iş gününe (en çok 10 gün) dönüş, kaynak/bülten tarihi doğrulaması ve kuruş hassasiyetini kayan nokta hatası olmadan koruyan hesaplama altyapısı eklendi. Analiz ve Raporlar içinde işlem tarihi, TL tutarı, TCMB alış/satış ve işlem bazlı USD/EUR karşılıklarını gösteren **geçici, salt okunur** analiz ekranı var. Bu araç yalnız oturum içinde örnek hareketleri hesaplar; henüz bir şirkete, cariye, projeye veya canlı veritabanına kayıt yazmaz. İlgili raporlama şartnameleri #17 ve #18. Ön izleme/otomatik test sonucu doğrulanmadan tamamlandı ilan edilmeyecek.
+
+## 10 Aralık 2026 — Proje maliyeti ve fiilî nakit ayrımı, 1. aşama
+
+`abidin/project-cost-reporting` dalında **Proje ve İnşaat** menüsüne salt-yerel hesaplama taslağı eklendi. Kesinleşmiş maliyet (fatura / onaylı hakediş / belgelendirilmiş gider), gerçek kasa/banka/ödenmiş çek çıkışları, verilmiş ama ödenmemiş çekler ve çekle karşılanmayan cari bakiye birbirinden ayrılır. Avanslar nakit çıkışıdır ama kabul edilene kadar maliyete eklenmez. Çekin banka ödeme tarihi yazıldığında gerçek nakit çıkışına geçer fakat toplam maliyete ikinci kez yazılmaz. Proje rapor tarihi değiştirilebilir ve örnek senaryo yüklenebilir.
+
+Bu ekran kullanıcı tarafından oluşturulan taslak hareketleri **yalnız tarayıcı bileşeninin geçici belleğinde** tutar; Supabase şeması, şirket muhasebesi, gerçek cari hesap veya kalıcı proje kaydına henüz bağlanmamıştır. Fatura ve ödemelerin birden fazla maliyet kalemine mahsup edilmesi, iptal/iade/ters kayıt, proje ve şirket yetki kontrolleri, tarihsel TCMB döviz raporu, KDV ve belge arşivi için veritabanı iş modeli ayrı geliştirme aşamasındadır. Gerçek veri girilmemeli, tarayıcı kapanınca kayıt kaybolur.
