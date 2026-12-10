@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { formatCents, isValidIsoDate, parseTryCents } from "../lib/tcmb-fx";
 import {
   summarizeReceivedInstruments,
@@ -9,6 +9,10 @@ import {
   type ReceivedInstrumentKind,
   type ReceivedInstrumentCurrency,
 } from "../lib/received-instruments";
+import {
+  exportReceivedDraftBackup,
+  importReceivedDraftBackup,
+} from "../lib/received-instruments-backup";
 
 const today = () => new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Europe/Istanbul",
@@ -37,6 +41,12 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
   const [currency, setCurrency] = useState<ReceivedInstrumentCurrency>("TRY");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const backupReadId = useRef(0);
+  const [pendingBackup, setPendingBackup] = useState<{
+    name: string;
+    exportedAt: string;
+    records: ReceivedInstrument[];
+  } | null>(null);
 
   const calculation = useMemo(() => {
     try {
@@ -84,6 +94,7 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
     try {
       summarizeReceivedInstruments(companyId, [...items, next], asOf);
       setItems((previous) => [...previous, next]);
+      setPendingBackup(null);
       setError("");
       setNotice("Alınan çek/senet taslağa eklendi. Hiçbir sunucuya kaydedilmedi.");
       form.reset();
@@ -93,6 +104,8 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
   }
 
   function addExample() {
+    ++backupReadId.current;
+    setPendingBackup(null);
     const date = today();
     const issueDate = addDays(date, -4);
     setItems([
@@ -136,6 +149,67 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
     }
   }
 
+  function downloadBackup() {
+    try {
+      const json = exportReceivedDraftBackup(companyId, items, today());
+      const url = URL.createObjectURL(new Blob([json], {
+        type: "application/json;charset=utf-8",
+      }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "TASLAK-alinan-cek-senet-yedek-" + today() + ".json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setError("");
+      setNotice("Şirket kapsamlı taslak JSON yedeği cihazınıza indirildi. Sunucuya kaydedilmedi.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Taslak yedeği oluşturulamadı.");
+    }
+  }
+
+  async function selectBackup(event: ChangeEvent<HTMLInputElement>) {
+    const selected = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    const token = ++backupReadId.current;
+    setPendingBackup(null);
+    setError("");
+    if (!selected) return;
+    try {
+      if (!selected.name.toLowerCase().endsWith(".json") ||
+          selected.size === 0 || selected.size > 250_000) {
+        throw new Error("En fazla 250 KB büyüklüğünde bir JSON taslak yedeği seçin.");
+      }
+      const content = await selected.text();
+      if (token !== backupReadId.current) return;
+      const loaded = importReceivedDraftBackup(content, companyId);
+      // Explicit review/confirmation is required before replacing local rows.
+      setPendingBackup({ name: selected.name, ...loaded });
+      setNotice("Yedek yalnızca cihazınızda doğrulandı. Mevcut taslak henüz değişmedi.");
+    } catch (cause) {
+      if (token !== backupReadId.current) return;
+      setError(cause instanceof Error ? cause.message : "Taslak yedeği okunamadı.");
+    }
+  }
+
+  function applyBackup() {
+    if (!pendingBackup) return;
+    try {
+      const validated = importReceivedDraftBackup(
+        exportReceivedDraftBackup(companyId, pendingBackup.records, pendingBackup.exportedAt),
+        companyId,
+      );
+      setItems(validated.records);
+      setPendingBackup(null);
+      setAsOf(today());
+      setError("");
+      setNotice("Onaylanan yerel yedek geçici taslağa aktarıldı. Gerçek banka veya şirket kayıtları değişmedi.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Yedek uygulanamadı.");
+    }
+  }
+
   return (
     <section className="space-y-5 rounded-xl bg-white p-6 text-slate-900">
       <header className="space-y-2">
@@ -157,11 +231,24 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
                   event.target.value <= today()) setAsOf(event.target.value);
             }} />
         </label>
+        <button type="button" onClick={downloadBackup}
+          disabled={!items.length}
+          className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">
+          Taslağı JSON olarak yedekle
+        </button>
+        <label className="grid gap-1 text-sm">
+          JSON taslak yedeğini yükle
+          <input type="file" accept=".json,application/json"
+            onChange={(event) => { void selectBackup(event); }}
+            className={inputClass} />
+        </label>
         <button type="button" onClick={addExample}
           className="rounded-lg border px-3 py-2 text-sm">
           Temsili alacak portföyü göster
         </button>
         <button type="button" onClick={() => {
+          ++backupReadId.current;
+          setPendingBackup(null);
           setItems([]); setNotice("Alınan çek ve senet taslağı temizlendi.");
           setError("");
         }} className="rounded-lg border px-3 py-2 text-sm">
@@ -174,6 +261,29 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
         </button>
       </div>
 
+      {pendingBackup && (
+        <div className="space-y-2 rounded-lg border border-amber-300 p-4 text-sm">
+          <p className="font-semibold">Yedek incelenmeyi bekliyor</p>
+          <p>{pendingBackup.name} · {pendingBackup.exportedAt} tarihli · {pendingBackup.records.length} belge</p>
+          <p>
+            Onaylarsanız mevcut {items.length} taslak kayıt silinerek yedekteki
+            kayıtlarla değiştirilecek. Bu işlem yalnızca tarayıcı belleğini etkiler.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={applyBackup}
+              className="rounded-lg bg-slate-900 px-3 py-2 text-white">
+              Mevcut taslağı yedekle değiştir
+            </button>
+            <button type="button" onClick={() => {
+              ++backupReadId.current;
+              setPendingBackup(null);
+              setNotice("Yedek yükleme iptal edildi; taslak korunuyor.");
+            }} className="rounded-lg border px-3 py-2">
+              İptal et
+            </button>
+          </div>
+        </div>
+      )}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {calculation.error &&
         <p role="alert" className="text-sm text-red-700">{calculation.error}</p>}
@@ -308,7 +418,8 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
       <p className="text-xs text-slate-600">
         Bu portföy alacak tahmini niteliğindedir; nakit ve muhasebe bakiyesi,
         banka teyidi veya icra kabiliyeti değerlendirmesi değildir. Verilen
-        çek borçlarını düşürmek için mahsup edilmez. Tarayıcı kapanınca silinir.
+        çek borçlarını düşürmek için mahsup edilmez. Tarayıcı kapanınca silinir;
+        isterseniz geçici taslağın şirket kapsamlı JSON yedeğini bilgisayarınıza indirebilirsiniz.
       </p>
     </section>
   );
