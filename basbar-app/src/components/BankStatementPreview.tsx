@@ -95,7 +95,7 @@ export default function BankStatementPreview({
     row.status === "reference_match" || row.status === "needs_review").length;
   const ambiguous = report.suggestions.filter((row) =>
     row.status === "ambiguous").length;
-  const maybe = new Map(rows.map((row) => [row.id, row]));
+  const maybe = new Map(rows.map((row) => [row.bankAccountId + "|" + row.id, row]));
 
   return (
     <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-slate-900">
