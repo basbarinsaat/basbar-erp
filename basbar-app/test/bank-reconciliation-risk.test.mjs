@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarizeReconciliationRisk, bankAuditIstanbulDate } from "../src/lib/bank-reconciliation-risk.ts";
+import {
+  summarizeReconciliationRisk,
+  bankAuditIstanbulDate,
+  exportReconciliationRiskCsv,
+} from "../src/lib/bank-reconciliation-risk.ts";
 
 const companyId = "company-A";
 const asOf = "2026-12-10";
@@ -241,4 +245,34 @@ test("Tanımsız inceleme durumu banka satırını rezerve edemez", () => {
   assert.equal(invalid.unmatchedBankOutflowCount, 1);
   assert.match(invalid.warnings[0], /durumu tanımsız/);
   assert.equal(invalid.totals.TRY.outstandingCents, 100000n);
+});
+
+test("Risk CSV açık çekleri orijinal para biriminde ve teyitsiz ibaresiyle verir", () => {
+  const report = summarizeReconciliationRisk(companyId, [
+    cheque("try", "2026-12-09", "500.25", "TRY", { reference: "=HYPERLINK(\"x\")" }),
+    cheque("usd", "2027-01-01", "200.00", "USD"),
+    cheque("closed", "2026-12-01", "900.00", "TRY",
+      { clearedDate: "2026-12-08" }),
+  ], [], [], asOf);
+  const csv = exportReconciliationRiskCsv(report);
+  assert.ok(csv.startsWith("\uFEFF"));
+  assert.match(csv, /"'=HYPERLINK\(""x""\)"/);
+  assert.match(csv, /"500\.25";"overdue"/);
+  assert.match(csv, /"200\.00";"due_30"/);
+  assert.match(csv, /BANKACA DOĞRULANMADI/);
+  assert.ok(!csv.includes("CHECK-closed"));
+  assert.equal(csv.split("\r\n").filter(Boolean).length, 3);
+});
+
+test("Risk CSV şirket yükümlülükleriyle tutarsız toplam veya sahte teyitte durur", () => {
+  const report = summarizeReconciliationRisk(companyId, [
+    cheque("a", "2027-01-01", "100.00"),
+  ], [], [], asOf);
+  report.totals.TRY.outstandingCents += 1n;
+  assert.throws(() => exportReconciliationRiskCsv(report), /uyuşmuyor/);
+  report.totals.TRY.outstandingCents -= 1n;
+  report.chequeRows[0].bankSourceStatus = "verified";
+  assert.throws(() => exportReconciliationRiskCsv(report), /geçersiz/);
+  report.chequeRows[0].bankSourceStatus = "not_linked";
+  assert.equal(exportReconciliationRiskCsv(report).split("\r\n").filter(Boolean).length, 2);
 });
