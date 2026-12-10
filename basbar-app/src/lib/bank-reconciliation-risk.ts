@@ -70,6 +70,23 @@ export type ReconciliationRiskReport = {
   warnings: string[];
 };
 
+/**
+ * Date-only periods use Istanbul time. Supabase timestamptz is normally
+ * serialized in UTC; near midnight UTC its calendar date differs from TR.
+ */
+export function bankAuditIstanbulDate(timestamp: string): string {
+  const value = new Date(timestamp);
+  if (!Number.isFinite(value.getTime())) {
+    throw new Error("Geçersiz denetim zaman damgası.");
+  }
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(value);
+}
+
 const zeroTotals = (): ReconciliationCurrencyTotals => ({
   outstandingCents: BigInt(0),
   overdueCents: BigInt(0),
