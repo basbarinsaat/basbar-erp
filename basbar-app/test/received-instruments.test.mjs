@@ -105,3 +105,31 @@ test("Alınan çekler verilen proje çeklerini azaltmaz; rapor yalnız alınanla
   assert.equal(report.totals.TRY.chequeCents, 10000000n);
   assert.equal(report.totals.TRY.noteCents, 5000000n);
 });
+
+test("CSV çıktısı değiştirilmiş vade dilimini, kuruşu veya alt toplamları reddeder", () => {
+  const rows = [instrument("1", "2026-12-10", { amount: "100.25" })];
+  const report = summarizeReceivedInstruments(companyId, rows, asOf);
+  const valid = exportReceivedInstrumentsCsv(report);
+  assert.ok(valid.includes('"100.25";"due_0_30"'));
+  report.rows[0].bucket = "overdue";
+  assert.throws(() => exportReceivedInstrumentsCsv(report), /vade bilgisi/);
+  report.rows[0].bucket = "due_0_30";
+  report.rows[0].amountCents += 1n;
+  assert.throws(() => exportReceivedInstrumentsCsv(report), /vade bilgisi/);
+  report.rows[0].amountCents -= 1n;
+  report.totals.TRY.chequeCents += 1n;
+  assert.throws(() => exportReceivedInstrumentsCsv(report), /ara toplamları/);
+});
+
+test("Geçmiş raporda düzenlenmemiş çek sonradan CSV içine eklenemez", () => {
+  const report = summarizeReceivedInstruments(companyId, [
+    instrument("past", "2027-01-01"),
+  ], asOf);
+  report.rows.push({
+    ...report.rows[0],
+    id: "future",
+    issueDate: "2026-12-11",
+  });
+  report.instrumentCount = 2;
+  assert.throws(() => exportReceivedInstrumentsCsv(report));
+});
