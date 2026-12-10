@@ -39,6 +39,11 @@ export type ProjectCostSummary = {
   uncoveredCents: bigint;
   chequeDueNext90Cents: bigint;
   chequeOverdueCents: bigint;
+  chequeDue0to7Cents: bigint;
+  chequeDue8to30Cents: bigint;
+  chequeDue31to60Cents: bigint;
+  chequeDue61to90Cents: bigint;
+  chequeDueAfter90Cents: bigint;
   overpaidCents: bigint;
   unmatchedCents: bigint;
   documents: DocumentRow[];
@@ -109,6 +114,11 @@ export function summarizeProjectCosts(
   let unpaidChequeCents = BigInt(0);
   let chequeDueNext90Cents = BigInt(0);
   let chequeOverdueCents = BigInt(0);
+  let chequeDue0to7Cents = BigInt(0);
+  let chequeDue8to30Cents = BigInt(0);
+  let chequeDue31to60Cents = BigInt(0);
+  let chequeDue61to90Cents = BigInt(0);
+  let chequeDueAfter90Cents = BigInt(0);
   let unmatchedCents = BigInt(0);
   const seenPaymentIds = new Set<string>();
 
@@ -146,8 +156,20 @@ export function summarizeProjectCosts(
         unpaidChequeCents += cents;
         if (dueDate < asOf) {
           chequeOverdueCents += cents;
-        } else if (dueDate <= addDays(asOf, 90)) {
+        } else if (dueDate <= addDays(asOf, 7)) {
+          chequeDue0to7Cents += cents;
           chequeDueNext90Cents += cents;
+        } else if (dueDate <= addDays(asOf, 30)) {
+          chequeDue8to30Cents += cents;
+          chequeDueNext90Cents += cents;
+        } else if (dueDate <= addDays(asOf, 60)) {
+          chequeDue31to60Cents += cents;
+          chequeDueNext90Cents += cents;
+        } else if (dueDate <= addDays(asOf, 90)) {
+          chequeDue61to90Cents += cents;
+          chequeDueNext90Cents += cents;
+        } else {
+          chequeDueAfter90Cents += cents;
         }
         if (doc) doc.pendingChequeCents += cents;
         else warnings.push("Kaynağa eşleşmemiş bekleyen çek: " + payment.reference);
@@ -199,6 +221,11 @@ export function summarizeProjectCosts(
     uncoveredCents,
     chequeDueNext90Cents,
     chequeOverdueCents,
+    chequeDue0to7Cents,
+    chequeDue8to30Cents,
+    chequeDue31to60Cents,
+    chequeDue61to90Cents,
+    chequeDueAfter90Cents,
     overpaidCents,
     unmatchedCents,
     documents: [...documentMap.values()],
