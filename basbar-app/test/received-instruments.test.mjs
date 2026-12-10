@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   summarizeReceivedInstruments,
   exportReceivedInstrumentsCsv,
+  exportReceivedInstrumentFollowupCsv,
 } from "../src/lib/received-instruments.ts";
 
 const companyId = "company-A";
@@ -186,4 +187,32 @@ test("Alınan çek ve senetlerde 0–7 gün yaklaşan vade ayrı, toplamla çak�
   assert.equal(report.totals.TRY.totalCents, 40100n);
   const tampered = { ...report, dueNext7Count: 5 };
   assert.throws(() => exportReceivedInstrumentsCsv(tampered), /tutarsız/);
+});
+
+test("Takip CSV'si yalnız gecikmiş ve yedi gün içinde vadesi gelen belgeleri ayırır", () => {
+  const report = summarizeReceivedInstruments(companyId, [
+    instrument("past", "2026-12-09", { reference: '=PAY("danger")' }),
+    instrument("today", "2026-12-10"),
+    instrument("seven", "2026-12-17", { currency: "USD" }),
+    instrument("eight", "2026-12-18", { currency: "EUR" }),
+  ], asOf);
+  const csv = exportReceivedInstrumentFollowupCsv(report);
+  assert.ok(csv.startsWith("\uFEFF"));
+  assert.equal(csv.split("\r\n").filter(Boolean).length, 4);
+  assert.match(csv, /VADESİ GEÇMİŞ/);
+  assert.match(csv, /7 GÜN İÇİNDE/);
+  assert.match(csv, /"'=PAY\(""danger""\)"/);
+  assert.match(csv, /HENÜZ PLANLANMADI/);
+  assert.match(csv, /DOĞRULANMADI/);
+  assert.ok(!csv.includes("ALINAN-eight"));
+  report.totals.TRY.totalCents += 1n;
+  assert.throws(() => exportReceivedInstrumentFollowupCsv(report), /tutarsız/);
+});
+
+test("Takip edilecek belge yoksa yalnızca açıklamalı başlıklı CSV oluşturulur", () => {
+  const r = summarizeReceivedInstruments(companyId, [
+    instrument("future", "2027-02-10"),
+  ], asOf);
+  const csv = exportReceivedInstrumentFollowupCsv(r);
+  assert.equal(csv.split("\r\n").filter(Boolean).length, 1);
 });
