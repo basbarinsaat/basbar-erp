@@ -129,6 +129,35 @@ export function exportReceivedInstrumentsCsv(
       report.rows.length !== report.instrumentCount) {
     throw new Error("Alınan çek/senet raporu geçersiz.");
   }
+  // Recreate the report from source fields; callers must not be able to
+  // mutate a row's maturity bucket or nominal cents after calculation.
+  const recomputed = summarizeReceivedInstruments(
+    report.companyId, report.rows, report.asOf,
+  );
+  if (recomputed.rows.length !== report.rows.length ||
+      recomputed.overdueCount !== report.overdueCount) {
+    throw new Error("Alınan çek/senet CSV raporunun sayımları tutarsız.");
+  }
+  for (let index = 0; index < recomputed.rows.length; index++) {
+    const expected = recomputed.rows[index];
+    const actual = report.rows[index];
+    if (expected.id !== actual.id ||
+        expected.bucket !== actual.bucket ||
+        expected.daysToDue !== actual.daysToDue ||
+        expected.amountCents !== actual.amountCents) {
+      throw new Error("Alınan çek/senet CSV vade bilgisi değiştirilmiş.");
+    }
+  }
+  for (const currency of currencies) {
+    const expected = recomputed.totals[currency];
+    const actual = report.totals[currency];
+    if (!actual || Object.keys(expected).some(
+      (field) => expected[field as keyof ReceivableInstrumentTotals] !==
+        actual[field as keyof ReceivableInstrumentTotals]
+    )) {
+      throw new Error("Alınan çek/senet CSV ara toplamları tutarsız.");
+    }
+  }
   const headers = [
     "Tür", "Referans", "Borçlu / Düzenleyen",
     "Düzenleme", "Vade", "Para Birimi", "Tutar",
