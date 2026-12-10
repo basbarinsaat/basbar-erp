@@ -192,3 +192,16 @@ Başlangıç sürümü `874a550`, Node.js 24.22.3. İzole yerel çalışma alan�
 ## 10 Aralık 2026 — Verilen proje çekleri portföy testi
 
 `basbar-app/test/cheque-portfolio.test.mjs` aşağıdakileri denetler: vade günü ve 30/31/60/61/90/91 gün sınırları; gecikmiş çek; geçmiş rapor tarihinde açık olan ama daha sonra kayıtta kapanan çek; gelecek tarihli çeklerin rapora dahil edilmemesi; farklı şirketlerin ve TRY/USD/EUR tutarlarının karıştırılmaması; geçersiz tutar, kayıt kimliği ve tarihlerde hesabın durdurulması; boş kayıt sonucunun gerçek banka bakiyesi iddiasına dönüşmemesi; CSV'de kuruş biçimi, Türkçe karakter, kaçırılmış çift tırnak ve Excel formül enjeksiyonuna karşı güvenli metin işleme. Node testleri yalnızca sentetik veri kullanır. CI test/typecheck/lint/build sonuçları GitHub Actions'ta ayrıca doğrulanacaktır.
+
+
+## 10 Aralık 2026 – Çek kapatma erken yetki açığı kapatıldı
+
+`supabase/tests/construction_project_cost_ledger.sql` dosyası izole
+Supabase test veritabanında `BEGIN;...ROLLBACK;` olarak tekrar çalıştı.
+`authenticated` ve `anon` rollerinin
+`clear_project_cost_cheque(uuid,uuid,date,text)` fonksiyonunu
+çağıramadığı; yazma yetkisi olan sentetik şirket sahibinin bile serbest
+metin banka referansıyla çek kapatamadığı ve kapatma başarısız olduğunda
+açık çek/nakit toplamının değişmediği doğrulandı. Başlangıç proje
+migration'ındaki grant artık kaldırılmıştır; bank-import migration'ı
+koruyucu revokeyi ayrıca korur.
