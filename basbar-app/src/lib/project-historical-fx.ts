@@ -164,7 +164,7 @@ export function summarizeHistoricalProjectFx(
     if (!event.id?.trim() || !event.reference?.trim() ||
         (event.type !== "cost" && event.type !== "cash") ||
         typeof event.amountCents !== "bigint" ||
-        event.amountCents <= 0n) {
+        event.amountCents <= BigInt(0)) {
       throw new Error("Tarihsel proje işlemi eksik veya geçersiz.");
     }
     if (seenEventIds.has(event.id)) throw new Error("Mükerrer tarihsel proje işlemi.");
