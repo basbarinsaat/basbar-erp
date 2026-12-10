@@ -105,6 +105,7 @@ export function suggestBankReconciliation(
   const seenPaymentIds = new Set<string>();
   const seenStatementIds = new Set<string>();
   const candidateMap = new Map<string, string[]>();
+  const bankKey = (row: StatementRow) => row.bankAccountId + "|" + row.id;
   const reverseMap = new Map<string, string[]>();
   const incomingBankRowIds: string[] = [];
   const ignoredFutureRowIds: string[] = [];
@@ -124,11 +125,11 @@ export function suggestBankReconciliation(
     const cents = parseAmount(bank.signedAmount);
     if (bank.companyId !== companyId) continue;
     if (bank.date > asOf) {
-      ignoredFutureRowIds.push(bank.id);
+      ignoredFutureRowIds.push(bankKey(bank));
       continue;
     }
     if (cents > BigInt(0)) {
-      incomingBankRowIds.push(bank.id);
+      incomingBankRowIds.push(bankKey(bank));
       continue;
     }
     eligibleRows.push({ ...bank, cents });
@@ -168,7 +169,7 @@ export function suggestBankReconciliation(
       const difference = isoDayDifference(bank.date, payment.issueDate);
       if (payment.kind === "cheque") return difference >= 0;
       return difference >= -2 && difference <= 7;
-    }).map((row) => row.id);
+    }).map(bankKey);
 
     candidateMap.set(payment.id, found);
     for (const id of found) {
@@ -204,7 +205,7 @@ export function suggestBankReconciliation(
           reasons: ["Birden fazla olası bağlantı var; otomatik seçim yapılamaz."] };
       }
 
-      const bank = eligibleRows.find((row) => row.id === ids[0])!;
+      const bank = eligibleRows.find((row) => bankKey(row) === ids[0])!;
       const ref = referenceFound(payment, bank);
       const acct = !!payment.bankAccountId;
       return {
@@ -225,8 +226,8 @@ export function suggestBankReconciliation(
   return {
     suggestions,
     unmatchedBankRowIds: eligibleRows
-      .filter((bank) => !used.has(bank.id))
-      .map((bank) => bank.id),
+      .filter((bank) => !used.has(bankKey(bank)))
+      .map(bankKey),
     incomingBankRowIds,
     ignoredFutureRowIds,
   };
