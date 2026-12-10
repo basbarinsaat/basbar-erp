@@ -38,8 +38,8 @@ BEGIN
  EXCEPTION WHEN invalid_parameter_value THEN denied:=true;
  END;
  IF NOT denied THEN RAISE EXCEPTION 'Maliyet üstü ödeme kabul edildi'; END IF;
- PERFORM public.clear_project_cost_cheque(ca,q,today);
- IF public.clear_project_cost_cheque(ca,q,today) IS DISTINCT FROM q THEN
+ PERFORM public.clear_project_cost_cheque(ca,q,today,'BANK-REF-2026');
+ IF public.clear_project_cost_cheque(ca,q,today,'BANK-REF-2026') IS DISTINCT FROM q THEN
    RAISE EXCEPTION 'Çek aynı tarihte ikinci ödeme yarattı';
  END IF;
  IF (SELECT sum(amount) FROM public.project_cost_payments

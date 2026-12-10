@@ -10,6 +10,7 @@ import CashAccounts from "../components/CashAccounts";
 import CariHesaplar from "../components/CariHesaplar";
 import InvoiceCollections from "../components/InvoiceCollections";
 import ProjectCostWorkbench from "../components/ProjectCostWorkbench";
+import ProjectLedgerPanel from "../components/ProjectLedgerPanel";
 import {
   LayoutDashboard, Building2, Users, Receipt,
   Landmark, Wallet, House, HardHat,
@@ -340,7 +341,10 @@ export default function Home() {
     companyId={companyId}
   />
 ) : active === "Proje ve İnşaat" && companyId ? (
-  <ProjectCostWorkbench key={companyId} />
+  <div className="space-y-6" key={companyId}>
+    <ProjectLedgerPanel companyId={companyId} />
+    <ProjectCostWorkbench />
+  </div>
 ) : active === "Finans ve Muhasebe" && companyId ? (
   <FinanceJournal key={companyId} companyId={companyId} />
 ) : active === "Banka ve Kasa" && companyId ? (
