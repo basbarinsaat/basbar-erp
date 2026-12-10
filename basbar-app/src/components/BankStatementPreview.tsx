@@ -18,7 +18,7 @@ const statusLabels = {
   cash_not_applicable: "Kasa işlemi",
 } as const;
 
-export default function BankStatementPreview({
+function BankStatementPreviewInner({
   companyId,
   payments,
   asOf,
@@ -247,4 +247,17 @@ export default function BankStatementPreview({
       )}
     </section>
   );
+}
+
+/**
+ * A company change destroys the old CSV preview and any outstanding file
+ * reader's component instance. An async completion for a previous tenant
+ * cannot re-populate the newly selected company's UI.
+ */
+export default function BankStatementPreview(props: {
+  companyId: string;
+  payments: ReconcilePayment[];
+  asOf: string;
+}) {
+  return <BankStatementPreviewInner key={props.companyId} {...props} />;
 }
