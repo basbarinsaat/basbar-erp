@@ -76,8 +76,13 @@ export default function BankStatementPreview({
       setError("Önce yukarıdaki örnek maliyet ve ödeme senaryosunu yükleyin.");
       return;
     }
+    // Synthetic bank rows may only derive from the selected company's
+    // still-open, eligible payments. Never mix another company's references.
     const available = payments.filter((p) =>
-      p.kind !== "cash" && p.issueDate <= asOf);
+      p.companyId === companyId &&
+      p.kind !== "cash" &&
+      p.issueDate <= asOf &&
+      !(p.kind === "cheque" && p.clearedDate && p.clearedDate <= asOf));
     if (!available.length) {
       setError("Rapor tarihinde banka ile eşleşebilecek ödeme bulunmuyor.");
       return;
