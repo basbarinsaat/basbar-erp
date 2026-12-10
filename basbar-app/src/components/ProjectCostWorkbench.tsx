@@ -7,6 +7,7 @@ import {
   type ProjectCostPayment,
 } from "../lib/project-costs";
 import { formatCents, isValidIsoDate, parseTryCents } from "../lib/tcmb-fx";
+import ProjectHistoricalFxReport from "./ProjectHistoricalFxReport";
 
 const money = (amount: bigint) => formatCents(amount, "TRY");
 const inputClass = "rounded-lg border border-slate-300 px-3 py-2";
@@ -409,6 +410,11 @@ export default function ProjectCostWorkbench() {
         </table>
         {!payments.length && <p className="text-sm text-slate-600">Henüz ödeme taslağı bulunmuyor.</p>}
       </div>
+      <ProjectHistoricalFxReport
+        documents={documents}
+        payments={payments}
+        asOf={asOf}
+      />
       <p className="text-xs text-slate-600">
         KDV, iade, çek iptali, çoklu fatura mahsubu, gerçek proje seçimi ve
         kalıcı kayıt henüz eklenmedi. Bu rapor mali müşavir defteri değildir;
