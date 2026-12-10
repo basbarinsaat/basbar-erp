@@ -148,3 +148,25 @@ test("Ödenmemiş çeklerin tutar ve tarih doğrulaması FX nakit raporunu korur
   ], "2026-03-05");
   assert.equal(normal.length, 0);
 });
+
+test("TCMB arşiv URL'sinin günü ve arşiv geri dönüş sınırı doğrulanır", () => {
+  const events = collectHistoricalProjectEvents([doc], [], "2026-01-02");
+  const correct = source("2026-01-02", "2026-01-02", "40", "50");
+  assert.throws(() => summarizeHistoricalProjectFx(events, {
+    "2026-01-02": { ...correct,
+      url: "https://www.tcmb.gov.tr/kurlar/202601/01012026.xml" },
+  }, "buying"), /bülteni/);
+  assert.throws(() => summarizeHistoricalProjectFx(events, {
+    "2026-01-02": source("2026-01-02", "2025-12-20", "40", "50"),
+  }, "buying"), /bülteni/);
+});
+
+test("Tarihsel kur hesaplamasında bozuk veya mükerrer olaylar reddedilir", () => {
+  const events = collectHistoricalProjectEvents([doc], [], "2026-01-02");
+  const rates = { "2026-01-02": source("2026-01-02", "2026-01-02", "40", "50") };
+  assert.throws(() => summarizeHistoricalProjectFx([...events, ...events], rates, "buying"), /Mükerrer/);
+  assert.throws(() => summarizeHistoricalProjectFx([{ ...events[0], amountCents: -1n }], rates, "buying"));
+  assert.throws(() => summarizeHistoricalProjectFx([{ ...events[0], type: "unknown" }], rates, "buying"));
+  assert.throws(() => summarizeHistoricalProjectFx(events, rates, "middle"));
+  assert.equal(summarizeHistoricalProjectFx(events, rates, "buying").rows.length, 1);
+});
