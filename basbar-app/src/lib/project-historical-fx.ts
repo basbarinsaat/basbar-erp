@@ -1,0 +1,193 @@
+import {
+  isValidIsoDate,
+  parseTryCents,
+  toForeignCents,
+  type TcmbRates,
+} from "./tcmb-fx.ts";
+
+export type ProjectFxDocument = {
+  id: string;
+  date: string;
+  reference: string;
+  amount: string;
+};
+
+export type ProjectFxPayment = {
+  id: string;
+  date: string;
+  reference: string;
+  amount: string;
+  kind: "bank" | "cash" | "cheque";
+  clearedDate?: string | null;
+};
+
+export type HistoricalProjectEvent = {
+  id: string;
+  type: "cost" | "cash";
+  date: string;
+  reference: string;
+  amountCents: bigint;
+};
+
+export type ConvertedProjectEvent = HistoricalProjectEvent & {
+  rateDate: string;
+  rateSourceUrl: string;
+  usdRate: string;
+  eurRate: string;
+  usdCents: bigint;
+  eurCents: bigint;
+};
+
+export type HistoricalProjectFxTotals = {
+  costTryCents: bigint;
+  costUsdCents: bigint;
+  costEurCents: bigint;
+  cashTryCents: bigint;
+  cashUsdCents: bigint;
+  cashEurCents: bigint;
+  rows: ConvertedProjectEvent[];
+  fallbackDays: string[];
+};
+
+function positiveAmount(text: string): bigint {
+  const cents = parseTryCents(text);
+  if (cents === null || cents <= BigInt(0)) {
+    throw new Error("Geçersiz TL tutarı.");
+  }
+  return cents;
+}
+
+function validateDate(date: string): void {
+  if (!isValidIsoDate(date)) throw new Error("Geçersiz işlem tarihi.");
+}
+
+/**
+ * A cost has its own economic date; bank/cash payments have actual payment date.
+ * Issued cheques become cash events ONLY on the verified bank clearance date.
+ * Advances (payments not allocated to a cost yet) are cash but NOT cost.
+ *
+ * Cost and cash are two DIFFERENT views of the same project. Never sum their
+ * totals to represent project expenditure.
+ */
+export function collectHistoricalProjectEvents(
+  documents: ProjectFxDocument[],
+  payments: ProjectFxPayment[],
+  asOf: string,
+): HistoricalProjectEvent[] {
+  validateDate(asOf);
+  const events: HistoricalProjectEvent[] = [];
+  const seen = new Set<string>();
+
+  for (const doc of documents) {
+    validateDate(doc.date);
+    const key = "cost:" + doc.id;
+    if (seen.has(key)) throw new Error("Tekrarlanan maliyet kaydı.");
+    seen.add(key);
+    if (doc.date > asOf) continue;
+    events.push({
+      id: key,
+      type: "cost",
+      date: doc.date,
+      reference: doc.reference,
+      amountCents: positiveAmount(doc.amount),
+    });
+  }
+
+  for (const payment of payments) {
+    validateDate(payment.date);
+    const key = "cash:" + payment.id;
+    if (seen.has(key)) throw new Error("Tekrarlanan ödeme/çek kaydı.");
+    seen.add(key);
+    if (payment.date > asOf) continue;
+
+    let realPaymentDate = payment.date;
+    if (payment.kind === "cheque") {
+      if (!payment.clearedDate) continue;
+      validateDate(payment.clearedDate);
+      if (payment.clearedDate < payment.date ||
+        payment.clearedDate > asOf) continue;
+      realPaymentDate = payment.clearedDate;
+    }
+
+    events.push({
+      id: key,
+      type: "cash",
+      date: realPaymentDate,
+      reference: payment.reference,
+      amountCents: positiveAmount(payment.amount),
+    });
+  }
+
+  return events.sort((a, b) =>
+    a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
+}
+
+/**
+ * Computes each transaction's historical USD/EUR equivalent separately,
+ * with half-cent rounding at each transaction. No spot-rate revaluation,
+ * no FX balance, and no artificial supplier/customer liability is created.
+ */
+export function summarizeHistoricalProjectFx(
+  events: HistoricalProjectEvent[],
+  rates: Record<string, TcmbRates>,
+  side: "buying" | "selling",
+): HistoricalProjectFxTotals {
+  const summary: HistoricalProjectFxTotals = {
+    costTryCents: BigInt(0),
+    costUsdCents: BigInt(0),
+    costEurCents: BigInt(0),
+    cashTryCents: BigInt(0),
+    cashUsdCents: BigInt(0),
+    cashEurCents: BigInt(0),
+    rows: [],
+    fallbackDays: [],
+  };
+
+  for (const event of events) {
+    validateDate(event.date);
+    const publication = rates[event.date];
+    if (!publication ||
+      publication.source !== "TCMB" ||
+      publication.requestedDate !== event.date ||
+      !isValidIsoDate(publication.rateDate) ||
+      publication.rateDate > event.date ||
+      !publication.currencies?.USD ||
+      !publication.currencies?.EUR ||
+      !/^https:\/\/www\.tcmb\.gov\.tr\/kurlar\/\d{6}\/\d{8}\.xml$/.test(publication.url)) {
+      throw new Error(event.date + " için doğrulanmış TCMB bülteni bulunamadı.");
+    }
+
+    const usdRate = publication.currencies.USD[side];
+    const eurRate = publication.currencies.EUR[side];
+    const usdCents = toForeignCents(
+      event.amountCents, usdRate, publication.currencies.USD.unit);
+    const eurCents = toForeignCents(
+      event.amountCents, eurRate, publication.currencies.EUR.unit);
+
+    summary.rows.push({
+      ...event,
+      rateDate: publication.rateDate,
+      rateSourceUrl: publication.url,
+      usdRate,
+      eurRate,
+      usdCents,
+      eurCents,
+    });
+
+    if (publication.rateDate !== event.date &&
+      !summary.fallbackDays.includes(event.date)) {
+      summary.fallbackDays.push(event.date);
+    }
+    if (event.type === "cost") {
+      summary.costTryCents += event.amountCents;
+      summary.costUsdCents += usdCents;
+      summary.costEurCents += eurCents;
+    } else {
+      summary.cashTryCents += event.amountCents;
+      summary.cashUsdCents += usdCents;
+      summary.cashEurCents += eurCents;
+    }
+  }
+
+  return summary;
+}
