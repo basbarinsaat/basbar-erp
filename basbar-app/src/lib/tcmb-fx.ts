@@ -85,7 +85,7 @@ export function parseTryCents(input: string): bigint | null {
   }
   const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(normalized);
   if (!match) return null;
-  const minor = BigInt(match[2]) * 100n +
+  const minor = BigInt(match[2]) * BigInt(100) +
     BigInt((match[3] ?? "").padEnd(2, "0"));
   return match[1] ? -minor : minor;
 }
@@ -105,26 +105,26 @@ export function toForeignCents(
     throw new Error("Geçersiz döviz kuru");
   }
   const [whole, frac = ""] = rate.split(".");
-  const scale = 10n ** BigInt(frac.length);
+  const scale = BigInt(10) ** BigInt(frac.length);
   const divisor = BigInt(whole) * scale + BigInt(frac || "0");
-  if (divisor <= 0n) throw new Error("Geçersiz döviz kuru");
-  const sign = tryCents < 0n ? -1n : 1n;
-  const positive = tryCents < 0n ? -tryCents : tryCents;
+  if (divisor <= BigInt(0)) throw new Error("Geçersiz döviz kuru");
+  const sign = tryCents < BigInt(0) ? -BigInt(1) : BigInt(1);
+  const positive = tryCents < BigInt(0) ? -tryCents : tryCents;
   const numerator = positive * scale * BigInt(unit);
-  return sign * ((numerator + divisor / 2n) / divisor);
+  return sign * ((numerator + divisor / BigInt(2)) / divisor);
 }
 
 export function formatCents(cents: bigint, currency: "TRY" | CurrencyCode) {
-  const absolute = cents < 0n ? -cents : cents;
-  const fraction = String(absolute % 100n).padStart(2, "0");
+  const absolute = cents < BigInt(0) ? -cents : cents;
+  const fraction = String(absolute % BigInt(100)).padStart(2, "0");
   const formatter = new Intl.NumberFormat("tr-TR", {
     style: "currency",
     currency,
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
-  const rendered = formatter.formatToParts(absolute / 100n)
+  const rendered = formatter.formatToParts(absolute / BigInt(100))
     .map((part) => part.type === "fraction" ? fraction : part.value)
     .join("");
-  return cents < 0n ? "-" + rendered : rendered;
+  return cents < BigInt(0) ? "-" + rendered : rendered;
 }
