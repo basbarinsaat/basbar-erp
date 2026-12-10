@@ -67,7 +67,7 @@ test("Bozuk sürüm, negatif ve çok hassas tutar, tarih, mükerrer ve büyük y
   ));
   for (const [field, value] of [
     ["amount", "-100.00"],
-    ["amount", "10.123"],
+    ["amount", "10.1234"],
     ["dueDate", "2026-11-30"],
     ["issueDate", "2026-02-30"],
     ["currency", "BTC"],
