@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarizeReconciliationRisk } from "../src/lib/bank-reconciliation-risk.ts";
+import { summarizeReconciliationRisk, bankAuditIstanbulDate } from "../src/lib/bank-reconciliation-risk.ts";
 
 const companyId = "company-A";
 const asOf = "2026-12-10";
@@ -172,4 +172,10 @@ test("Mükerrer kimlik, geçersiz tarih ve yanlış tutar raporu durdurur", () =
     [c], [bank("ba", "-100.00", "TRY", { sourceStatus: "verified" })], [], asOf));
   assert.throws(() => summarizeReconciliationRisk(companyId,
     [c], [], [], "2026-02-30"));
+});
+
+test("UTC gece saatleri İstanbul inceleme gününe dönüştürülür", () => {
+  assert.equal(bankAuditIstanbulDate("2026-12-09T22:30:00Z"), "2026-12-10");
+  assert.equal(bankAuditIstanbulDate("2026-12-10T01:30:00Z"), "2026-12-10");
+  assert.throws(() => bankAuditIstanbulDate("not-a-timestamp"));
 });
