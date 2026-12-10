@@ -131,3 +131,10 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 - `npm test` komutu ve PR üzerinde CI (`.github/workflows/historical-fx-validation.yml`) tanımlandı. Bu testler çalıştığı ve sonucu kontrol edildiği zaman **doğrulandı** denilecek.
 - Next.js `/api/tcmb-rates?date=YYYY-MM-DD` uç noktası TCMB veri kaynağını çevrimiçi sorgular; gerçek Vercel erişimi ve 404/fallback senaryoları ayrı doğrulanmalı.
 - Canlı Supabase verileri, şeması ve üretim sitesi bu çalışma sırasında değiştirilmedi.
+
+### 10 Aralık 2026 — Doğrulama sonuçları
+
+- GitHub Actions çalışması [48515757859](https://github.com/basbarinsaat/basbar-erp/actions/runs/48515757859): **başarılı**. `npm ci`, tarihsel kur birim testleri (`npm test`), Next.js tip kontrolü, lint ve üretim derlemesi geçti.
+- Vercel ön izleme deploy `dpl_2FMgnwnCwL8umZSYekWD6KtoRrJ3`: **READY**; HTML giriş sayfası HTTP 200 ile doğrulandı. Ön izleme: https://basbar-ne4el4exh-ba-s-bar.vercel.app/ .
+- Yetkisiz `/api/tcmb-rates` isteği uygulamanın giriş ekranına yönleniyor. Bu, oturum denetimini atlamamak açısından beklenen davranış; **oturum açmış kullanıcıyla canlı TCMB uçtan uca sorgusu henüz doğrulanmadı**. Kaynağın barındırma ortamından erişilebilirliği ve daha sonra günlük kur kayıtlarının veritabanına yazılması ayrıca yapılmalı.
+- Gerçek şirket verileri, canlı şema, `main` ve üretim domaini değiştirilmedi.
