@@ -163,3 +163,15 @@ test("Geçersiz çek kapanış, vade, para birimi ve işlem türü eşleştirmey
   assert.equal(run([{ ...cheque, clearedDate: "2026-12-11" }])
     .suggestions[0].status, "reference_match");
 });
+
+test("Farklı şirketlerde aynı ödeme ID'si yerel banka önerisini silemez", () => {
+  const foreign = { ...cheque, companyId: "company-B", reference: "OTHER-CEK" };
+  const first = run([cheque, foreign], [bank]);
+  const second = run([foreign, cheque], [bank]);
+  for (const report of [first, second]) {
+    assert.equal(report.suggestions.length, 1);
+    assert.equal(report.suggestions[0].paymentId, "c1");
+    assert.equal(report.suggestions[0].status, "reference_match");
+    assert.deepEqual(report.suggestions[0].bankRowIds, ["TR-BANK-1|bank-tx-1"]);
+  }
+});
