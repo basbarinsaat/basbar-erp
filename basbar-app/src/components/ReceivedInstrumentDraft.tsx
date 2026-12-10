@@ -42,6 +42,10 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const backupReadId = useRef(0);
+  const [search, setSearch] = useState("");
+  const [kindFilter, setKindFilter] = useState<"all" | ReceivedInstrumentKind>("all");
+  const [currencyFilter, setCurrencyFilter] = useState<"all" | ReceivedInstrumentCurrency>("all");
+  const [overdueOnly, setOverdueOnly] = useState(false);
   const [pendingBackup, setPendingBackup] = useState<{
     name: string;
     exportedAt: string;
@@ -63,6 +67,15 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
     }
   }, [companyId, items, asOf]);
   const report = calculation.report;
+  const filteredRows = useMemo(() => (report?.rows ?? []).filter((entry) => {
+    if (kindFilter !== "all" && entry.kind !== kindFilter) return false;
+    if (currencyFilter !== "all" && entry.currency !== currencyFilter) return false;
+    if (overdueOnly && entry.bucket !== "overdue") return false;
+    const query = search.trim().toLocaleLowerCase("tr-TR");
+    return !query ||
+      entry.reference.toLocaleLowerCase("tr-TR").includes(query) ||
+      entry.counterparty.toLocaleLowerCase("tr-TR").includes(query);
+  }), [report, kindFilter, currencyFilter, overdueOnly, search]);
 
   function addInstrument(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -382,8 +395,45 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
         </button>
       </form>
 
-      <div className="space-y-2 overflow-x-auto">
+      <div className="space-y-3 overflow-x-auto">
         <h4 className="font-semibold">Alınan çek ve senet listesi</h4>
+        <div className="flex flex-wrap gap-3 items-end">
+          <label className="grid gap-1 text-sm">
+            Referans veya düzenleyen ara
+            <input type="search" value={search} onChange={(e) => setSearch(e.target.value)}
+              className={inputClass} placeholder="Belge veya kişi/firma" />
+          </label>
+          <label className="grid gap-1 text-sm">
+            Belge türü filtresi
+            <select value={kindFilter} onChange={(e) =>
+              setKindFilter(e.target.value as "all" | ReceivedInstrumentKind)}
+              className={inputClass}>
+              <option value="all">Tüm belgeler</option>
+              <option value="received_cheque">Alınan çekler</option>
+              <option value="received_note">Alınan senetler</option>
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm">
+            Para birimi filtresi
+            <select value={currencyFilter} onChange={(e) =>
+              setCurrencyFilter(e.target.value as "all" | ReceivedInstrumentCurrency)}
+              className={inputClass}>
+              <option value="all">Tüm para birimleri</option>
+              <option value="TRY">TRY</option>
+              <option value="USD">USD</option>
+              <option value="EUR">EUR</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" checked={overdueOnly}
+              onChange={(e) => setOverdueOnly(e.target.checked)} />
+            Sadece vadesi geçenler
+          </label>
+        </div>
+        <p className="text-xs text-slate-600">
+          Filtrelenen {filteredRows.length} / {report?.instrumentCount ?? 0} belge.
+          Üstteki para birimi ve vade toplamları tüm şirket taslağına aittir.
+        </p>
         <table className="w-full min-w-[45rem] text-left text-sm">
           <thead>
             <tr>
@@ -392,7 +442,7 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
             </tr>
           </thead>
           <tbody>
-            {report?.rows.map((entry) => (
+            {filteredRows.map((entry) => (
               <tr key={entry.id} className="border-t">
                 <td className="p-2">{kinds[entry.kind]}</td>
                 <td className="p-2">{entry.reference}</td>
@@ -411,8 +461,10 @@ function ReceivedInstrumentDraftInner({ companyId }: { companyId: string }) {
             ))}
           </tbody>
         </table>
-        {!report?.rows.length && (
-          <p className="text-sm text-slate-600">Bu rapor tarihinde alınan çek veya senet yok.</p>
+        {filteredRows.length === 0 && (
+          <p className="text-sm text-slate-600">
+            Bu rapor tarihinde filtreye uyan alınan çek veya senet yok.
+          </p>
         )}
       </div>
       <p className="text-xs text-slate-600">
