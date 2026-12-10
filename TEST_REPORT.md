@@ -124,3 +124,10 @@ Yedi senaryo geçti. Artış okuma izni ile bütün kira raporuna erişim izni a
 
 - İzole Supabase testinde fatura tanımlama, kısmi mahsup, tutar sınırları, cari/şirket/para birimi ayrımı, tekrar gönderim ve denetim kaydı doğrulandı. Faturanın ters kaydı ödeme kapasitesini serbest bıraktı. Ödemenin ters kaydı kapanan faturayı yeniden açtı. FAT rolü raporu salt okunur görüntüledi. Sentetik kayıtlar geri alındı.
 - Derleme ve Chromium testi geçti. Fişten fatura kaydetme, 200,25 tutarında kısmi mahsup, 1.034,31 kalan bakiye, başka cari hesabın ödeme seçeneğinin gizlenmesi ve hızlı para birimi/şirket değişimi doğrulandı. Lint mevcut giriş yönlendirmesi uyarısıyla geçti.
+
+## 10 Aralık 2026 — Tarihsel TCMB kur hesabı
+
+- İşlem bazında 100.000/40 + 200.000/50 + 300.000/60 = 11.500 USD örnek testi, kur metni/para kuruş hassasiyeti, olumsuz veri ve bülten tarihi doğrulaması için `basbar-app/test/tcmb-fx.test.mjs` eklendi.
+- `npm test` komutu ve PR üzerinde CI (`.github/workflows/historical-fx-validation.yml`) tanımlandı. Bu testler çalıştığı ve sonucu kontrol edildiği zaman **doğrulandı** denilecek.
+- Next.js `/api/tcmb-rates?date=YYYY-MM-DD` uç noktası TCMB veri kaynağını çevrimiçi sorgular; gerçek Vercel erişimi ve 404/fallback senaryoları ayrı doğrulanmalı.
+- Canlı Supabase verileri, şeması ve üretim sitesi bu çalışma sırasında değiştirilmedi.
