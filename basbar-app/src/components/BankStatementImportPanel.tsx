@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 import { parseStatementCsv, type MoneyCurrency, type StatementRow } from "../lib/bank-reconciliation";
 import { formatCents, parseTryCents } from "../lib/tcmb-fx";
@@ -86,6 +86,7 @@ function BankStatementImportPanelInner({
   const [imports, setImports] = useState<Batch[]>([]);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  const selectionId = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -154,6 +155,7 @@ function BankStatementImportPanelInner({
 
   async function selectFile(event: ChangeEvent<HTMLInputElement>) {
     const selected = event.currentTarget.files?.[0];
+    const currentSelection = ++selectionId.current;
     event.currentTarget.value = "";
     setApproved(false);
     setFile(null);
@@ -170,6 +172,7 @@ function BankStatementImportPanelInner({
         throw new Error("Uzantısı .csv olan, en fazla 180 karakterli bir dosya seçin.");
       }
       const bytes = await selected.arrayBuffer();
+      if (currentSelection !== selectionId.current) return;
       const encoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
       const parsed = parseStatementCsv(encoded, companyId);
       if (!parsed.length) {
@@ -188,6 +191,7 @@ function BankStatementImportPanelInner({
         throw new Error("İleri tarihli banka hareketi içe aktarılamaz.");
       }
       const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
+      if (currentSelection !== selectionId.current) return;
       setFile({
         companyId,
         bankAccountCode: selectedAccount,
@@ -200,6 +204,7 @@ function BankStatementImportPanelInner({
         parsed.length + " hareket kontrol edildi. Henüz hiçbir veri sunucuya gönderilmedi.",
       );
     } catch (e) {
+      if (currentSelection !== selectionId.current) return;
       setError(e instanceof Error ? e.message : "CSV dosyası okunamadı.");
     }
   }
@@ -299,6 +304,7 @@ function BankStatementImportPanelInner({
               value={selectedAccount}
               className={select}
               onChange={(event) => {
+                ++selectionId.current;
                 setSelectedAccount(event.target.value);
                 setFile(null);
                 setApproved(false);
