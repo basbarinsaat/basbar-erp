@@ -115,6 +115,7 @@ DECLARE
   v_inserted_count int := 0;
   v_reused_count int := 0;
   v_total int;
+  v_seen_ids text[] := ARRAY[]::text[];
 BEGIN
   IF auth.uid() IS NULL OR
      public.can_access_bank_statement(p_company_id,true) IS DISTINCT FROM true
@@ -176,6 +177,11 @@ BEGIN
       RAISE EXCEPTION 'Ekstre satırı nesne olmalıdır' USING ERRCODE='22023';
     END IF;
     v_id := btrim(v_row->>'transaction_id');
+    IF v_id = ANY(v_seen_ids) THEN
+      RAISE EXCEPTION 'Tek dosyada mükerrer banka hareketi'
+        USING ERRCODE='23505';
+    END IF;
+    v_seen_ids := array_append(v_seen_ids,v_id);
     v_date_str := v_row->>'date';
     v_amount_str := v_row->>'signed_amount';
     v_description := coalesce(v_row->>'description','');
