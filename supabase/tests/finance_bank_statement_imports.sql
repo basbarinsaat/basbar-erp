@@ -107,6 +107,21 @@ BEGIN
  END;
  IF NOT denied THEN RAISE EXCEPTION 'Boş ekstre kabul edildi'; END IF;
 
+ -- The very same transaction repeated twice inside a single file is rejected.
+ denied:=false;
+ BEGIN
+   PERFORM public.import_finance_bank_statement(
+     ca,'102','TRY','tekrar_satir.csv',repeat('0',64),
+     jsonb_build_array(
+       jsonb_build_object('transaction_id','BANK-000099','date',today::text,
+         'signed_amount','-10.00','description','Deneme'),
+       jsonb_build_object('transaction_id','BANK-000099','date',today::text,
+         'signed_amount','-10.00','description','Deneme')
+     ));
+ EXCEPTION WHEN unique_violation THEN denied:=true;
+ END;
+ IF NOT denied THEN RAISE EXCEPTION 'Tek dosyada mükerrer banka hareketi kabul edildi'; END IF;
+
  -- Viewer without FIN/BNK privileges must not see or import A's bank files.
  PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000002',true);
  IF EXISTS(SELECT 1 FROM public.finance_bank_statement_rows WHERE company_id=ca)
