@@ -53,3 +53,8 @@ Geliştirme dalı `abidin/project-ledger-ui`: mevcut **Proje ve İnşaat** menü
 ## 10 Aralık 2026 — Banka Ekstrelerinin Kalıcı Ön Kayıt Altyapısı
 
 \`abidin/bank-statement-import-ledger\` geliştirme dalında banka hesabı ve şirket kapsamlı kalıcı **doğrulanmamış ekstre arşivi** ve Banka ve Kasa menüsünde CSV kontrol/aktarım ekranı eklendi. Kullanıcı CSV'yi yerel tarayıcıda açar, doğrular, açık bir onay kutusuyla iletim isterse özetlenmiş banka hareketleri RLS-korumalı Supabase'e gider. Aynı banka işlem numarası mükerrerliği ve dosya SHA tekrarları engellenir; özel şirket yetkileri korunur. Canlı projeye migration uygulanmamıştır; uygulama eksik kurulum için yüklemeyi devre dışı bırakır. İlgili ayrıntılar DATABASE.md ve BANK_RECONCILIATION.md.
+
+
+## 10 Aralık 2026 — Çek Mutabakat İnceleme Kuyruğu
+
+\`abidin/cheque-review-queue\`: Proje ve İnşaat kalıcı proje kartına **Çek/Banka Mutabakat İnceleme Kuyruğu** eklendi. Şirketin önceki arşivde saklanan negatif banka hareketleriyle ödenmemiş çeklerini kontrollü eşleştiren yazma ve iki bağımsız kişinin inceleme RPC'leri vardır. Benzersiz açık bağ, audit ve şirket RLS kontrolleri uygulanır. Aynı banka satırı iki çeke bağlanmaz. İki kişinin \`reviewed_unverified\` kararı ödeme değildir. Üretimde migration henüz etkin değil; ekran bunun yerine güvenli modül hazır değil durumunu gösterir.

@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 import ProjectHistoricalFxReport from "./ProjectHistoricalFxReport";
 import BankStatementPreview from "./BankStatementPreview";
+import ChequeReviewQueue from "./ChequeReviewQueue";
 import { formatCents, isValidIsoDate, parseTryCents } from "../lib/tcmb-fx";
 import {
   summarizeProjectCosts,
@@ -421,6 +422,13 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
                     </tr>)}</tbody>
                 </table>
               </div>
+              <ChequeReviewQueue
+                key={"review:" + projectId + ":" + currency}
+                companyId={companyId}
+                projectId={projectId}
+                currency={currency}
+                payments={payments}
+              />
               <BankStatementPreview
                 key={projectId + ":" + currency}
                 companyId={companyId}

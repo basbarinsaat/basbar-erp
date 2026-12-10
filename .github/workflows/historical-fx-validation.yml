@@ -8,6 +8,7 @@ on:
       - abidin/project-historical-fx
       - abidin/bank-cheque-reconciliation
       - abidin/bank-statement-import-ledger
+      - abidin/cheque-review-queue
   pull_request:
     branches:
       - abidin/rent-reporting
