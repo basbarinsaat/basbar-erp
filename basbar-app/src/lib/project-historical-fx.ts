@@ -79,33 +79,45 @@ export function collectHistoricalProjectEvents(
   const seen = new Set<string>();
 
   for (const doc of documents) {
+    if (!doc.id?.trim() || !doc.reference?.trim()) {
+      throw new Error("Maliyet kimliği veya referansı eksik.");
+    }
     validateDate(doc.date);
     const key = "cost:" + doc.id;
     if (seen.has(key)) throw new Error("Tekrarlanan maliyet kaydı.");
     seen.add(key);
+    const amountCents = positiveAmount(doc.amount);
     if (doc.date > asOf) continue;
     events.push({
       id: key,
       type: "cost",
       date: doc.date,
       reference: doc.reference,
-      amountCents: positiveAmount(doc.amount),
+      amountCents,
     });
   }
 
   for (const payment of payments) {
+    if (!payment.id?.trim() || !payment.reference?.trim() ||
+        !["bank", "cash", "cheque"].includes(payment.kind)) {
+      throw new Error("Ödeme/çek kimliği, referansı veya türü geçersiz.");
+    }
     validateDate(payment.date);
     const key = "cash:" + payment.id;
     if (seen.has(key)) throw new Error("Tekrarlanan ödeme/çek kaydı.");
     seen.add(key);
+    const amountCents = positiveAmount(payment.amount);
+    if (payment.clearedDate) {
+      validateDate(payment.clearedDate);
+      if (payment.clearedDate < payment.date) {
+        throw new Error("Ödeme/çek kapanışı düzenleme tarihinden önce.");
+      }
+    }
     if (payment.date > asOf) continue;
 
     let realPaymentDate = payment.date;
     if (payment.kind === "cheque") {
-      if (!payment.clearedDate) continue;
-      validateDate(payment.clearedDate);
-      if (payment.clearedDate < payment.date ||
-        payment.clearedDate > asOf) continue;
+      if (!payment.clearedDate || payment.clearedDate > asOf) continue;
       realPaymentDate = payment.clearedDate;
     }
 
@@ -114,7 +126,7 @@ export function collectHistoricalProjectEvents(
       type: "cash",
       date: realPaymentDate,
       reference: payment.reference,
-      amountCents: positiveAmount(payment.amount),
+      amountCents,
     });
   }
 
