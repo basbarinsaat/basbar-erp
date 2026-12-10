@@ -144,3 +144,52 @@ test("Hatalı çek vadesi ve tarihsiz gerçek ödeme maliyet raporuna giremez", 
   assert.throws(() => summarizeProjectCosts([{ ...cost(), kind: "invalid" }], [], "2026-12-10"));
   assert.throws(() => summarizeProjectCosts([cost()], [{ ...bank, id: "" }], "2026-12-10"));
 });
+
+test("Verilen çekler gelecek nakit takviminde 7/8/30/31/60/61/90/91 günlere ayrılır", () => {
+  const asOf = "2026-12-10";
+  const due = [
+    ["late", "2026-12-09", "chequeOverdueCents"],
+    ["today", "2026-12-10", "chequeDue0to7Cents"],
+    ["day7", "2026-12-17", "chequeDue0to7Cents"],
+    ["day8", "2026-12-18", "chequeDue8to30Cents"],
+    ["day30", "2027-01-09", "chequeDue8to30Cents"],
+    ["day31", "2027-01-10", "chequeDue31to60Cents"],
+    ["day60", "2027-02-08", "chequeDue31to60Cents"],
+    ["day61", "2027-02-09", "chequeDue61to90Cents"],
+    ["day90", "2027-03-10", "chequeDue61to90Cents"],
+    ["day91", "2027-03-11", "chequeDueAfter90Cents"],
+  ];
+  const rows = due.map(([id, dueDate]) => ({
+    ...cheque, id, dueDate, date: "2026-12-01",
+    documentId: null, amount: "100.00", reference: id,
+  }));
+  const summary = summarizeProjectCosts([], rows, asOf);
+  assert.equal(summary.unpaidChequeCents, 100000n);
+  assert.equal(summary.chequeOverdueCents, 10000n);
+  assert.equal(summary.chequeDue0to7Cents, 20000n);
+  assert.equal(summary.chequeDue8to30Cents, 20000n);
+  assert.equal(summary.chequeDue31to60Cents, 20000n);
+  assert.equal(summary.chequeDue61to90Cents, 20000n);
+  assert.equal(summary.chequeDueAfter90Cents, 10000n);
+  assert.equal(summary.chequeDueNext90Cents, 80000n);
+  const allBuckets = summary.chequeOverdueCents +
+    summary.chequeDue0to7Cents + summary.chequeDue8to30Cents +
+    summary.chequeDue31to60Cents + summary.chequeDue61to90Cents +
+    summary.chequeDueAfter90Cents;
+  assert.equal(allBuckets, summary.unpaidChequeCents);
+  assert.equal(summary.disbursedCents, 0n);
+});
+
+test("Gelecekte bankada kapanacağı kaydedilen çek geçmiş nakit takviminde açık kalır", () => {
+  const futurePaid = {
+    ...cheque, id: "future-paid", date: "2026-12-01",
+    dueDate: "2026-12-10", clearedDate: "2026-12-12",
+  };
+  const before = summarizeProjectCosts([cost()], [futurePaid], "2026-12-10");
+  const after = summarizeProjectCosts([cost()], [futurePaid], "2026-12-12");
+  assert.equal(before.chequeDue0to7Cents, 60_000_000n);
+  assert.equal(before.disbursedCents, 0n);
+  assert.equal(after.chequeDue0to7Cents, 0n);
+  assert.equal(after.unpaidChequeCents, 0n);
+  assert.equal(after.disbursedCents, 60_000_000n);
+});
