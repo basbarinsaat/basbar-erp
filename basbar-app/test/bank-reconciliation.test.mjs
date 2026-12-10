@@ -26,7 +26,7 @@ function run(payments = [cheque], statement = [bank], asOf = "2026-12-10") {
 test("Exact unique cheque and bank reference produce review-only proposal", () => {
   const result = run();
   assert.equal(result.suggestions[0].status, "reference_match");
-  assert.deepEqual(result.suggestions[0].bankRowIds, ["bank-tx-1"]);
+  assert.deepEqual(result.suggestions[0].bankRowIds, ["TR-BANK-1|bank-tx-1"]);
   assert.equal(cheque.clearedDate, null); // never mutated or marked as paid
   assert.equal(result.unmatchedBankRowIds.length, 0);
 });
@@ -72,7 +72,7 @@ test("Wrong sign, amount, or date cannot be interpreted as cheque cash", () => {
   assert.equal(run([cheque], [{ ...bank, signedAmount: "600000" }])
     .suggestions[0].status, "not_found");
   assert.deepEqual(run([cheque], [{ ...bank, signedAmount: "600000" }])
-    .incomingBankRowIds, ["bank-tx-1"]);
+    .incomingBankRowIds, ["TR-BANK-1|bank-tx-1"]);
   assert.equal(run([cheque], [{ ...bank, signedAmount: "-599.999,99" }])
     .suggestions[0].status, "not_found");
   assert.equal(run([cheque], [{ ...bank, date: "2026-11-01" }])
@@ -130,5 +130,5 @@ test("Unknown future and incoming transactions are excluded from candidates", ()
   const future = { ...bank, date: "2026-12-15" };
   const result = run([cheque], [future]);
   assert.equal(result.suggestions[0].status, "not_found");
-  assert.deepEqual(result.ignoredFutureRowIds, ["bank-tx-1"]);
+  assert.deepEqual(result.ignoredFutureRowIds, ["TR-BANK-1|bank-tx-1"]);
 });
