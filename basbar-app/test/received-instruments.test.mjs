@@ -157,3 +157,15 @@ test("Alınan çek/senet taslağı 500 belgeyi aşarsa finans raporu durdurulur"
     companyId, rows.slice(0, 500), asOf,
   ).instrumentCount, 500);
 });
+
+test("Diğer şirketin kalabalık portföyü bu şirketin 500 limitini tüketmez", () => {
+  const foreign = Array.from({ length: 501 }, (_, i) => instrument(
+    "B-" + i, "2027-02-01", {
+      companyId: "company-B", reference: "B-REF-" + i,
+    },
+  ));
+  const local = instrument("A-1", "2027-01-01");
+  const result = summarizeReceivedInstruments(companyId, [...foreign, local], asOf);
+  assert.equal(result.instrumentCount, 1);
+  assert.equal(result.totals.TRY.totalCents, 10025n);
+});
