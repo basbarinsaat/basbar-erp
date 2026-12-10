@@ -208,6 +208,12 @@ export function summarizeReconciliationRisk(
     seenReviewIds.add(match.id);
     validDate(match.proposedDate, "Öneri");
     if (match.reviewedDate) validDate(match.reviewedDate, "İnceleme");
+    if ((match.status === "pending" && match.reviewedDate) ||
+      (match.status !== "pending" && !match.reviewedDate) ||
+      (match.reviewedDate && match.reviewedDate < match.proposedDate)) {
+      warnings.push("Mutabakatın karar tarihi veya durumu tutarsız: " + match.id);
+      continue;
+    }
     if (match.proposedDate > asOf) continue;
     // An already rejected match ceases to reserve its cheque or bank row,
     // but historic as-of reports must still treat future rejection as pending.
