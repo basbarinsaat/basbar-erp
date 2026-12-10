@@ -75,3 +75,13 @@ Başlangıç noktası `c3611c4f85993fe4a6c2a775b65984a2cd2a19ad`. Çalışmalar 
 **Güvenlik/kapsam:** Gerçek banka ve müşteri verisi gönderilmedi, kayıt silinmedi, Supabase migration / RPC / RLS değiştirilmedi. JSON yedek kullanıcı cihazında hassas firma/kişi isimleri barındırabilir; dosya paylaşımı ve güvenli muhafaza kullanıcı sorumluluğundadır. Kalıcı alınan çek/senet kayıt altyapısı ayrı migration ve izolasyon testi yapılıncaya kadar kapalıdır.
 
 **Doğrulama:** Son kod commit'i `ef9e13c1a19f10adc3dd6ec049ea555c61e4b459`. GitHub Actions koşularının nihai sonucu ayrıca kontrol edilmelidir; Codespaces çalışan URL'si ve oturumlu gerçek tarayıcı akışı henüz doğrulanmadı.
+
+## Gün sonu son çalışma — 10 Aralık 2026
+
+- Kod son commit'i: `e00590df802ef23acffa69684dd713776a0f056e`; işlevsel CI koşuları `48644442394` ve `48644454270` başarılı.
+- Alınan çek/senet ekranında **taslağı temizle, temsili verilerle değiştir, tek kayıt kaldır** işlemlerine kullanıcı onayı eklendi. Böylece önceden girilmiş ve yedeklenmemiş yerel veriler tek tıkla kaybolmaz.
+- `exportReceivedInstrumentFollowupCsv` ile sadece vadesi geçen veya önümüzdeki 7 gün içinde vadesi gelecek belgeler için **salt okunur manuel takip listesi** oluşturulur. Kaynak rapor toplamları yeniden hesaplanır, TRY/USD/EUR karıştırılmaz, formül enjeksiyonuna karşı hücreler korunur.
+- Ekranda yeni `Geciken / 7 günlük takip listesini indir` eylemi var. Bu düğme yalnız cihazda CSV üretir; banka doğrulaması, borç teyidi, e-posta, SMS, tahsilat ya da yeni muhasebe fişi üretmez.
+- Sonraki oturumda tekli güvenli kayıt oluşturma, RLS ve Supabase migration gerekiyorsa önce izole projede test edilmelidir. Codespaces 3000 portu / oturumlu tarayıcı erişimi bu oturumda doğrulanmadı.
+
+**Güvenlik:** Canlı mali veriler, kayıtlar, izinler ve üretim şeması değiştirilmedi. Önce bu geliştirme dalındaki son CI'ı kontrol ederek kaldığın yerden devam et.
