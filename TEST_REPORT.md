@@ -160,3 +160,13 @@ Proje maliyet defteri şeması ile `supabase/tests/construction_project_cost_led
 \`supabase/tests/finance_bank_statement_imports.sql\` sentetik testleri izole Supabase projesi \`vfdrmkxttwtolotxjcso\` üzerinde önceki proje defteri migration'ı + yeni banka import migration'ı + sentetik A/B şirketleri ile tek transaction \`BEGIN;... ROLLBACK;\` olarak çalıştırıldı; SQL hata döndürmedi. Doğrulananlar: yeni dosyada iki satır, aynı dosyanın tekrar yüklenmesi, farklı dosyada aynı banka hareketinin yeniden kullanılabilmesi fakat yeniden yazılmaması, aynı işlem numarası farklı içerikle geldiğinde reddetme, aynı dosya SHA ile farklı içerik engeli, farklı banka hesaplarının ayrı tutulması, dosya içi mükerrer satır, bilinmeyen hesap/boş dosya reddi, FIN/BNK yetkilendirme, şirketler arası veri izolasyonu, viewer doğrudan yazma yasağı ve banka importunun muhasebe fişi veya proje ödemesi oluşturmadığı. Önceki serbest metin referanslı çek kapatma RPC'sinin authenticated izni kaldırıldığı da test edildi.
 
 Bu testler banka kaynağının doğruluğunu, gerçek giriş/kullanıcı oturumunu, tarayıcıda CSV'nin UTF-8 çözümünü, banka API entegrasyonunu veya muhasebe mutabakatını doğrulamaz. Canlı projeye migration uygulanmadı. CI Node.js / Next.js sonuçları GitHub Actions üzerinden ayrıca kontrol edilmelidir.
+
+## 10 Aralık 2026 — Banka, çek ve proje maliyeti
+
+Başlangıç sürümü `874a550`, Node.js 24.22.3. İzole yerel çalışma alanında lucide-react 1.89.0, Tailwind CSS ve Turbopack eklentisi 4.3.5 ile doğrulandı.
+
+- `npm ci` tamamlandı. ESLint eklentilerinin eş bağımlılık uyarıları var.
+- `npm test` 36/36 geçti. CSV doğrulama, şirket/hesap/para birimi ayrımı, belirsiz eşleşmeler, çek vadesi, mükerrer ödeme, proje nakit ve maliyet hesapları kapsandı.
+- Tip kontrolü ve derleme başarılı. Lint 0 hata, 2 uyarı verdi (giriş yönlendirmesi ve kullanılmayan MoneyCurrency tipi).
+- 17 migration, geçici bellekte PGlite üzerinde örnek auth.users, auth.uid() ve rollerle çalıştırıldı. finance_bank_statement_imports ve construction_project_cost_ledger SQL testleri sentetik kayıtlarla geçti. Son migration öncesi başarılı olan eski çek kapatma beklentisi, son migration ile çelişiyordu. Güncel test yetkisiz kapatmanın reddini, 600.000 TL çekin açık kaldığını ve 400.000 TL nakit çıkışının değişmediğini doğruluyor. Yetkiler değiştirilmedi.
+- Yerel örnek Supabase ayarlarıyla 3000 portunda /login 200, oturumsuz / ve /api/tcmb-rates 307 ile /login yönlendirmesi verdi. Gerçek Supabase Auth, oturumlu ekranlar ve Codespaces bağlantısı bu kontrolde doğrulanmadı. Canlı veritabanına işlem yapılmadı.

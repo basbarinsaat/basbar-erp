@@ -38,13 +38,17 @@ BEGIN
  EXCEPTION WHEN invalid_parameter_value THEN denied:=true;
  END;
  IF NOT denied THEN RAISE EXCEPTION 'Maliyet üstü ödeme kabul edildi'; END IF;
- PERFORM public.clear_project_cost_cheque(ca,q,today,'BANK-REF-2026');
- IF public.clear_project_cost_cheque(ca,q,today,'BANK-REF-2026') IS DISTINCT FROM q THEN
-   RAISE EXCEPTION 'Çek aynı tarihte ikinci ödeme yarattı';
- END IF;
- IF (SELECT sum(amount) FROM public.project_cost_payments
-    WHERE project_id=p AND (kind!='cheque' OR cleared_date IS NOT NULL))!=1000000.00 THEN
-   RAISE EXCEPTION 'Çek tahsilinden sonraki nakit yanlış';
+ -- Bank statement migration 20261210143000 blocks unverified clearance.
+ BEGIN
+   PERFORM public.clear_project_cost_cheque(ca,q,today,'BANK-REF-2026');
+   RAISE EXCEPTION 'Teyitsiz çek kapatma kabul edildi';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ IF NOT EXISTS (SELECT 1 FROM public.project_cost_payments
+    WHERE id=q AND project_id=p AND kind='cheque' AND cleared_date IS NULL AND amount=600000.00)
+    OR (SELECT sum(amount) FROM public.project_cost_payments
+    WHERE project_id=p AND (kind!='cheque' OR cleared_date IS NOT NULL)) IS DISTINCT FROM 400000.00 THEN
+   RAISE EXCEPTION 'Reddedilen çek kapatma, açık çeki veya fiili nakdi değiştirdi';
  END IF;
  c:=public.post_project_cost_document(ca,p,'cash_expense',today,'TRY','50000.00','KAS-001','Belgelendirilmiş kasa gideri');
  IF (SELECT count(*) FROM public.project_cost_payments
