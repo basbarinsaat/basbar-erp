@@ -142,7 +142,9 @@ export function suggestBankReconciliation(
         !["TRY", "USD", "EUR"].includes(payment.currency)) {
       throw new Error("Ödeme satırında gerekli alan eksik veya geçersiz.");
     }
-    if ((payment.dueDate && !isValidIsoDate(payment.dueDate)) ||
+    if ((payment.dueDate &&
+          (!isValidIsoDate(payment.dueDate) ||
+            payment.dueDate < payment.issueDate)) ||
         (payment.clearedDate &&
           (!isValidIsoDate(payment.clearedDate) ||
             payment.clearedDate < payment.issueDate))) {
