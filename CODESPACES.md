@@ -57,3 +57,8 @@ npm run build
 ## Çek inceleme kuyruğu
 
 Geliştirme dalında \`Proje ve İnşaat → Kalıcı Proje Kayıtları\` altında banka arşivi ile çek arasındaki ön eşleştirmeleri izlemek için bağımsız inceleme ekranı eklendi. Bunun canlıda kullanılabilmesi, daha önce kapalı tutulan proje/banka migration'ları ve yeni \`20261210170000_add_cheque_match_review_queue.sql\` geçişinin yetkili, geri dönüş planı olan bir bakım penceresinde kurulmasını gerektirir. **Canlı Supabase'de henüz kurulu değildir; bu nedenle arayüzün “inceleme modülü etkin değil” mesajı normaldir.** Terminalden gelişigüzel SQL çalıştırmayın. İki kullanıcının “incelendi” kararı bile otomatik çek kapatma yapmaz; banka doğrulaması ayrıca şarttır.
+
+
+## Güncel: Banka ve Çek Risk Raporu
+
+`Banka ve Kasa` menüsüne girip **Banka ve Çek · Mutabakat risk raporu → Temsili risk senaryosunu göster** seçeneğine basın. 600.000 TL vadesi geçmiş ve 400.000 TL yakında vadeli örnek çek gibi tamamen sentetik veriler ve 30/60/90 gün kademeleri görüntülenecektir. **TEMSiLi SENARYO** etiketi gerçek şirket/banka verisi kullanmadığınızı gösterir. Raporda gösterilen bankadaki eşleşmemiş çıkışları kesinleşmiş proje maliyetine veya açık çek borcuna toplamayın. Canlı Supabase migrasyonları henüz uygulanmadığından gerçek kayıtların görünmemesi normaldir; raporun sentetik hali kullanılabilir. Banka kaynağı doğrulama ve gerçek çek kapatma hâlâ kapalıdır.

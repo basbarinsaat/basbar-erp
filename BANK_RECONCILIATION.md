@@ -47,3 +47,10 @@ tarih;hesap;islem_no;aciklama;tutar;para_birimi
 \`Proje ve İnşaat → Kalıcı Proje Kayıtları → Çek ve Banka Mutabakat İnceleme Kuyruğu\` ekranından bir yetkili, aynı şirkette ve aynı para biriminde bankadan çıkmış göründüğü arşiv satırı için öneri açar. Başka bir yetkili **İncelendi · Banka teyidi yok** veya **Eşleşmeyi reddet** kaydı oluşturabilir. Her ikisi audit log'a yazılır; belirsizlik, tekrar ve şirket yetkisi arka uçta kontrol edilir.
 
 Bu modül gerçek banka ekstresinin doğrulaması değildir. Kayıtlar yalnızca \`unverified\` kaynaktan geldiğinden hiçbiri bankada gerçekten ödenmiş kabul edilmez. **Teklif veya inceleme finansal mutasyon değildir**; çek kapatma ve muhasebe fişi yaratma yetkileri eklenmedi. Kapatma API'si gerçek banka kaynağına bağlanmadan ve hukuk/muhasebe onayı oluşturulmadan açılamaz.
+
+
+## 10 Aralık 2026 — Okunabilir banka/çek risk panosu
+
+`Banka ve Kasa → Banka ve Çek · Mutabakat risk raporu` ekranı, mevcut şirketin RLS izinli proje çekleri, özel banka ekstre arşivi ve bağımsız mutabakat incelemelerinden **salt-okunur**, tarih kesimli rapor oluşturur. Rapora yeni borç, çek kapatma, cari, finans fişi veya proje maliyeti kaydetme yetkisi verilmez. Aynı nakit hareketi hem ekstre hem çek satırında bulunsa bile **bu iki tutar toplanmaz**. TL/USD/EUR ayrı tutulur. Vadesi geçmiş ve 0–30, 31–60, 61–90, 90+ günlük çekler kendi başlıklarında izlenir. Açık eşleştirme incelemesi ve iki kişi tarafından incelenmiş fakat bankaca doğrulanmamış eşleştirme açık çek yükümlülüğünden düşülmez.
+
+Erişim veya canlı migration olmadığında gerçek veri özeti sunulmaz; `Temsili risk senaryosunu göster` düğmesi yalnız tarayıcı belleğinde örnek kayıtlar üretir. Tam tablo gelmezse (her kaynak için 1000 satır güvenlik sınırı) eksik toplamlardan yanlış karar vermemek adına gerçek rapor durdurulur. Bu aşamada banka hesabının/ekstrenin dış bankadan geldiği **doğrulanmadı**. Kaynak kanıtı için resmî banka API'si, hesap sahipliği doğrulaması, işlemlerin güvenli sunucu taraflı imzası ve bağımsız denetim akışı ayrı tamamlanmalıdır. Bu kaynaklar bağlanana kadar sistem gerçek ödeme onayı yapmaz.

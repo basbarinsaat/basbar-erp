@@ -58,3 +58,8 @@ Geliştirme dalı `abidin/project-ledger-ui`: mevcut **Proje ve İnşaat** menü
 ## 10 Aralık 2026 — Çek Mutabakat İnceleme Kuyruğu
 
 \`abidin/cheque-review-queue\`: Proje ve İnşaat kalıcı proje kartına **Çek/Banka Mutabakat İnceleme Kuyruğu** eklendi. Şirketin önceki arşivde saklanan negatif banka hareketleriyle ödenmemiş çeklerini kontrollü eşleştiren yazma ve iki bağımsız kişinin inceleme RPC'leri vardır. Benzersiz açık bağ, audit ve şirket RLS kontrolleri uygulanır. Aynı banka satırı iki çeke bağlanmaz. İki kişinin \`reviewed_unverified\` kararı ödeme değildir. Üretimde migration henüz etkin değil; ekran bunun yerine güvenli modül hazır değil durumunu gösterir.
+
+
+## 10 Aralık 2026 — Banka/çek risk raporu
+
+`abidin/bank-reconciliation-audit` geliştirme dalında Banka ve Kasa menüsüne `BankReconciliationRiskDashboard` eklendi. Şirket bazlı çek vade raporu, banka arşivi çıkışlarını ve bekleyen/iki kişi tarafından incelenmiş ama henüz doğrulanmamış mutabakatları para birimi bazında **ayrı** gösteriyor. Geliştirme ortamında kullanıcı gerçek veri gerekmeksizin açıkça etiketlenen temsili kayıtlarla yeni ekranı deneyebilecek. Üretim Supabase şeması ve şirket mali kayıtları değişmedi.

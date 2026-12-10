@@ -9,6 +9,7 @@ on:
       - abidin/bank-cheque-reconciliation
       - abidin/bank-statement-import-ledger
       - abidin/cheque-review-queue
+      - abidin/bank-reconciliation-audit
   pull_request:
     branches:
       - abidin/rent-reporting

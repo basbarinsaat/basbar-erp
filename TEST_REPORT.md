@@ -175,3 +175,8 @@ Başlangıç sürümü `874a550`, Node.js 24.22.3. İzole yerel çalışma alan�
 ## 10 Aralık 2026 — Çek Mutabakatı Çok Kullanıcılı SQL Senaryosu
 
 \`supabase/tests/project_cheque_match_reviews.sql\`: izole \`vfdrmkxttwtolotxjcso\` test projesinde önceki proje defteri, banka arşivi ve yeni inceleme migrasyonu ile birlikte \`BEGIN; ... ROLLBACK;\` çalıştırıldı, SQL hatası olmadan tamamlandı. Sentetik A/B şirketleri, iki yetkili kişi, bir viewer, iki çek ve ayrı banka hareketleri kullanıldı. Para girişini çek kapatma adayı saymama; aynı öneri tekrarında tek kimlik; aynı çek için ikinci banka satırının veya aynı banka satırı için ikinci çekin reddi; öneri sahibinin kendi ikinci incelemesini yapamaması; viewer/diğer şirketin okuyamaması ve yazamaması; farklı yetkilinin \`reviewed_unverified\` kararı; tekrar karar reddi; reddedilen incelemenin geçmişini koruyarak yeniden teklif açma; **maliyet, ödeme, muhasebe ve çek kapanışının hiç değişmemesi** doğrulandı. SQL değişikliklerinin tamamı ROLLBACK ile geri alındı. Canlı şema değişmedi.
+
+
+## 10 Aralık 2026 — Banka ve çek risk raporu testleri
+
+`basbar-app/test/bank-reconciliation-risk.test.mjs` senaryoları: vadesi geçmiş/30/60/90 gün ve 90+ vade ayrımı; önerilen ve iki kişinin incelediği çeklerin **ödenmemiş** kalması; eşleşmemiş banka çıkışının çek/maliyetle toplanmaması; bankada ödenmiş kabul edilen çeklerin yükümlülükten yalnız ödeme tarihi itibarıyla çıkarılması; TL-USD-EUR ile A/B şirketlerinin toplamlarının karıştırılmaması; gelecekteki inceleme ve geçmiş red tarihleri; yanlış eşleştirme uyarıları; mükerrer kimlik, geçersiz vade/tutar ve kaynakta sahte `verified` durumunun reddedilmesi. Testler örnek sentetik veri kullanır, gerçek banka hareketi içermez. Bu sürüm yeni SQL migration gerektirmez.
