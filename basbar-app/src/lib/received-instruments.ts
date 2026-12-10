@@ -75,7 +75,9 @@ export function summarizeReceivedInstruments(
   const totals = {
     TRY: empty(), USD: empty(), EUR: empty(),
   };
-  if (entries.length > 500) {
+  // A limit is enforced per selected company, never on another tenant's
+  // unrelated entries that a caller may include in a combined batch.
+  if (entries.filter((entry) => entry.companyId === companyId).length > 500) {
     throw new Error("Alınan çek/senet taslağı en fazla 500 belge içerebilir.");
   }
   const seen = new Set<string>();
