@@ -211,7 +211,9 @@ export function exportIssuedChequeCsv(
       cheque.reference,
       cheque.issueDate,
       cheque.dueDate,
-      cheque.clearedDate ?? "",
+      // A later closure must not appear as a completed closure in a historical CSV.
+      // Keep the as-of export consistent with the outstanding/overdue totals.
+      cheque.status === "cleared_recorded" ? (cheque.clearedDate ?? "") : "",
       cheque.currency,
       decimal,
       cheque.status,
