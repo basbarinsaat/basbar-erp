@@ -46,3 +46,9 @@ npm run build
 **Kalıcı proje kayıtları:** İlgili Supabase migration canlı üretim veritabanına **henüz uygulanmadı**, bu bölüm eksik modül olarak görünebilir. Migration'ı SQL editörüne kopyalayıp üretimde çalıştırmayın. Kalıcı kayıt bütünlüğü, iade/iptal, hakediş-fatura mükerrerliği ve banka mutabakatı tamamlanmadan gerçek işlemler için kullanılmamalıdır.
 
 **Tarihsel USD/EUR:** Kayıtlar TL ise önce proje maliyet/ödeme hareketleri girilir, sonra `İşlem tarihlerine göre hesapla` seçilir. Sadece tarihler TCMB kur servisinde sorgulanır; ticari tutarlar ve açıklamalar iletilmez. TCMB kur servisi Codespaces içinde oturum açmış kullanıcıyla ayrıca doğrulanmalıdır.
+
+## Yeni: Banka ve Kasa → Güvenli ekstre arşivi
+
+\`Banka ve Kasa\` menüsündeki **Kontrollü içe aktarma** paneli, seçili şirketin aktif banka hesaplarına ait CSV dosyasını tarayıcı içinde kontrol eder. Dosyayı yalnızca açıkça kabul eden yetkili kullanıcı Supabase'e satır bazında kaydedebilir. İçe aktarma işlemi **çek kapatmaz, banka bakiyesi/fişi veya proje gideri üretmez**. Tam dosya ve e-imzalı asıl belgeler bu modülde henüz saklanmaz.
+
+Şu an üretim Supabase veritabanına yeni migration uygulanmadı; bu nedenle panel normal olarak **“Güvenli ekstre arşivi henüz bu ortamda etkinleştirilmedi”** mesajını gösterir. Bu bir arıza değil, canlı mali verileri korumak için özellikle seçilmiş güvenli durumdur. Geliştirme dalında dosya: \`supabase/migrations/20261210143000_add_bank_statement_import_ledger.sql\`; manuel olarak canlı SQL editöründe çalıştırmayın. Sentetik testler \`supabase/tests/finance_bank_statement_imports.sql\` içindedir. Gerçek ekstre dosyalarını GitHub'a veya açık kaynak koduna eklemeyin.

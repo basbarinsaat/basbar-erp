@@ -1,0 +1,353 @@
+"use client";
+
+import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { createClient } from "../lib/supabase/client";
+import { parseStatementCsv, type MoneyCurrency, type StatementRow } from "../lib/bank-reconciliation";
+import { formatCents, parseTryCents } from "../lib/tcmb-fx";
+
+type Account = {
+  code: string;
+  name: string;
+  kind: "bank" | "cash";
+  is_active: boolean;
+};
+
+type CashReport = { accounts: Account[] };
+
+type ImportedFile = {
+  name: string;
+  sha256: string;
+  rows: StatementRow[];
+};
+
+type Batch = {
+  id: string;
+  source_name: string;
+  bank_account_code: string;
+  currency: string;
+  imported_at: string;
+  source_status: string;
+};
+
+type ImportResult = {
+  import_id: string;
+  inserted: number;
+  reused: number;
+  already_imported: boolean;
+};
+
+const button =
+  "rounded-lg bg-slate-900 px-4 py-2 text-sm text-white disabled:cursor-not-allowed disabled:opacity-50";
+const select =
+  "rounded-lg border border-slate-300 px-3 py-2 text-sm";
+
+function amountAsSql(text: string): string {
+  const amount = parseTryCents(text);
+  if (amount === null || amount === BigInt(0)) {
+    throw new Error("Tutar geçersiz.");
+  }
+  const absolute = amount < BigInt(0) ? -amount : amount;
+  return (amount < BigInt(0) ? "-" : "") +
+    (absolute / BigInt(100)).toString() + "." +
+    (absolute % BigInt(100)).toString().padStart(2, "0");
+}
+
+function hex(bytes: ArrayBuffer): string {
+  return Array.from(new Uint8Array(bytes))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+/**
+ * Explicitly staged, company-scoped Supabase import.
+ * No bank login, no bank authenticity verification and no general-ledger posts.
+ */
+export default function BankStatementImportPanel({
+  companyId,
+  currency,
+}: {
+  companyId: string;
+  currency: string;
+}) {
+  const [db] = useState(() => createClient());
+  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [selectedAccount, setSelectedAccount] = useState("");
+  const [canImport, setCanImport] = useState(false);
+  const [available, setAvailable] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [file, setFile] = useState<ImportedFile | null>(null);
+  const [approved, setApproved] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [imports, setImports] = useState<Batch[]>([]);
+  const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const [cash, access, previous] = await Promise.all([
+          db.rpc("get_finance_cash_accounts", {
+            p_company_id: companyId,
+            p_currency: currency,
+          }),
+          db.rpc("can_access_bank_statement", {
+            p_company_id: companyId,
+            p_write: true,
+          }),
+          db.from("finance_bank_statement_imports")
+            .select("id,source_name,bank_account_code,currency,imported_at,source_status")
+            .eq("company_id", companyId).eq("currency", currency)
+            .order("imported_at", { ascending: false }).limit(15),
+        ]);
+
+        if (!active) return;
+        const usable = cash.error ? [] : ((cash.data as CashReport)?.accounts ?? [])
+          .filter((item) => item.kind === "bank" && item.is_active);
+        const migrationExists = !previous.error;
+        setAvailable(migrationExists);
+        setCanImport(migrationExists && !access.error && access.data === true);
+        setAccounts(usable);
+        setImports(migrationExists ? (previous.data ?? []) as Batch[] : []);
+      } catch {
+        if (active) setError("Banka ekstre modülü yüklenemedi.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    void load();
+    return () => { active = false; };
+  }, [companyId, currency, db]);
+
+  const rows = useMemo(() => file?.rows ?? [], [file]);
+  const outCount = rows.filter((row) =>
+    (parseTryCents(row.signedAmount) ?? BigInt(0)) < BigInt(0)).length;
+
+  async function selectFile(event: ChangeEvent<HTMLInputElement>) {
+    const selected = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    setApproved(false);
+    setFile(null);
+    setInfo("");
+    setError("");
+    if (!selected) return;
+
+    try {
+      if (selected.size > 1_000_000 || selected.size === 0) {
+        throw new Error("Ekstre dosyası 1 MB sınırında ve boş olmayan bir CSV olmalıdır.");
+      }
+      if (!selected.name.toLowerCase().endsWith(".csv") ||
+        selected.name.length > 180) {
+        throw new Error("Uzantısı .csv olan, en fazla 180 karakterli bir dosya seçin.");
+      }
+      const bytes = await selected.arrayBuffer();
+      const encoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      const parsed = parseStatementCsv(encoded, companyId);
+
+      if (parsed.some((row) =>
+        row.bankAccountId !== selectedAccount || row.currency !== currency)) {
+        throw new Error(
+          "Ekstredeki hesap ve para birimi seçili banka hesabıyla birebir uyuşmalı. " +
+          "Farklı hesaplar için ayrı dosya kullanın.",
+        );
+      }
+      if (parsed.some((row) => row.date >
+        new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date()))) {
+        throw new Error("İleri tarihli banka hareketi içe aktarılamaz.");
+      }
+      const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
+      setFile({ name: selected.name, sha256, rows: parsed });
+      setInfo(
+        parsed.length + " hareket kontrol edildi. Henüz hiçbir veri sunucuya gönderilmedi.",
+      );
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "CSV dosyası okunamadı.");
+    }
+  }
+
+  async function save() {
+    if (!canImport || busy || !file || !approved || !selectedAccount) return;
+    setBusy(true);
+    setError("");
+    setInfo("");
+
+    try {
+      const response = await db.rpc("import_finance_bank_statement", {
+        p_company_id: companyId,
+        p_bank_account_code: selectedAccount,
+        p_currency: currency,
+        p_source_name: file.name,
+        p_source_sha256: file.sha256,
+        p_rows: file.rows.map((row) => ({
+          transaction_id: row.id,
+          date: row.date,
+          signed_amount: amountAsSql(row.signedAmount),
+          description: row.description,
+        })),
+      });
+
+      if (response.error || !response.data) {
+        setError(response.error?.code === "42501"
+          ? "Bu şirkete banka ekstresi kaydetme yetkiniz yok."
+          : "Ekstre kaydedilemedi. Aynı işlem numarası farklı içerikle kullanılmış " +
+            "veya dosya doğrulaması başarısız olmuş olabilir.");
+        return;
+      }
+      const data = response.data as ImportResult;
+      setInfo(
+        data.already_imported
+          ? "Bu dosya önceden aktarılmış. Yeni banka veya finans kaydı oluşmadı."
+          : "Aktarım tamamlandı: " + data.inserted +
+            " yeni banka hareketi, " + data.reused +
+            " mevcut hareket. Tamamı doğrulanmamış ekstre kaydıdır.",
+      );
+      setFile(null);
+      setApproved(false);
+      const previous = await db.from("finance_bank_statement_imports")
+        .select("id,source_name,bank_account_code,currency,imported_at,source_status")
+        .eq("company_id", companyId).eq("currency", currency)
+        .order("imported_at", { ascending: false }).limit(15);
+      if (!previous.error) setImports((previous.data ?? []) as Batch[]);
+    } catch {
+      setError("Ekstre aktarımı sırasında bağlantı hatası oluştu.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) return <p className="text-sm">Ekstre aktarım yetkileri kontrol ediliyor…</p>;
+  if (!available) {
+    return (
+      <div className="rounded-lg border p-4 text-sm text-slate-600">
+        Güvenli ekstre arşivi henüz bu ortamda etkinleştirilmedi.
+        Önce izole testten geçen veritabanı geçişi kontrollü olarak kurulmalıdır.
+        CSV dosyası seçimi ve kalıcı kayıt şu anda devre dışı.
+      </div>
+    );
+  }
+
+  return (
+    <section className="space-y-4 rounded-xl border border-slate-200 bg-white p-5">
+      <h3 className="text-lg font-semibold">Banka ekstresi – Kontrollü içe aktarma</h3>
+      <p className="text-sm text-slate-600">
+        Kaynak dosyayı sunucuya yüklemeden, yalnızca onayladığınız hareketleri
+        şirkete ve banka hesabına bağlı özel kayıtlara aktarır.
+        <strong> Bankadan doğrulanmış sayılmaz; çek kapatmaz, yeni muhasebe
+        fişi veya proje gideri oluşturmaz.</strong>
+      </p>
+      {!canImport ? (
+        <p className="text-sm text-slate-700">
+          Bu ekrana bakabilirsiniz ancak banka ekstresi kaydetme yetkiniz bulunmuyor.
+        </p>
+      ) : (
+        <>
+          <label className="grid max-w-xl gap-1 text-sm">
+            Şirket hesap planındaki banka hesabı
+            <select
+              value={selectedAccount}
+              className={select}
+              onChange={(event) => {
+                setSelectedAccount(event.target.value);
+                setFile(null);
+                setApproved(false);
+                setInfo("");
+              }}
+            >
+              <option value="">Banka hesabı seçin</option>
+              {accounts.map((account) => (
+                <option key={account.code} value={account.code}>
+                  {account.code} · {account.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {!accounts.length && <p className="text-sm text-amber-800">
+            Şirket hesap planında aktif banka hesabı tanımlanmadığından
+            içe aktarma yapılamaz.
+          </p>}
+          <label className="grid max-w-xl gap-1 text-sm">
+            Banka CSV dosyası (en fazla 1 MB)
+            <input
+              type="file" accept=".csv,text/csv" disabled={!selectedAccount || busy}
+              onChange={(event) => { void selectFile(event); }}
+              className={select}
+            />
+          </label>
+          <p className="text-xs text-slate-600">
+            Beklenen sütunlar:
+            <code className="mx-1 rounded bg-slate-100 px-1">
+              tarih;hesap;islem_no;aciklama;tutar;para_birimi
+            </code>
+            Hesap sütunu, seçtiğiniz muhasebe banka hesap koduyla birebir aynı olmalı.
+            Para çıkışları eksi tutarlı olmalıdır.
+          </p>
+          {file && (
+            <div className="space-y-3 rounded-lg border p-3">
+              <p className="font-medium">{file.name}</p>
+              <p className="text-sm text-slate-600">
+                {rows.length} toplam hareket · {outCount} çıkış ·
+                {rows.length - outCount} giriş · {currency}
+              </p>
+              <p className="text-xs text-slate-600">
+                Dosya SHA-256: {file.sha256.slice(0, 16)}…
+              </p>
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[34rem] text-left text-sm">
+                  <thead><tr>
+                    {["Tarih", "İşlem No", "Açıklama", "Tutar"].map((title) =>
+                      <th scope="col" key={title} className="p-2">{title}</th>)}
+                  </tr></thead>
+                  <tbody>{rows.slice(0, 20).map((row) => (
+                    <tr className="border-t" key={row.bankAccountId + ":" + row.id}>
+                      <td className="p-2">{row.date}</td>
+                      <td className="p-2">{row.id}</td>
+                      <td className="p-2">{row.description}</td>
+                      <td className="p-2">
+                        {formatCents(parseTryCents(row.signedAmount) ?? BigInt(0), row.currency)}
+                      </td>
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+              {rows.length > 20 && <p className="text-xs text-slate-600">
+                İlk 20 hareket önizleniyor; onayla birlikte tüm {rows.length} satır aktarılır.
+              </p>}
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" checked={approved}
+                  onChange={(event) => setApproved(event.target.checked)} />
+                <span>
+                  Seçtiğim şirket, banka hesabı ve tüm ekstre hareketlerini kontrol ettim.
+                  Bunların <strong>doğrulanmamış arşiv kayıtları</strong> olarak saklanmasını
+                  istiyorum. Bu işlem finansal borç, alacak, tahsilat veya çek kapatma
+                  kaydı oluşturmaz.
+                </span>
+              </label>
+              <button type="button" className={button}
+                disabled={!approved || busy}
+                onClick={() => { void save(); }}>
+                {busy ? "Kaydediliyor…" : "Hareketleri güvenli arşive aktar"}
+              </button>
+            </div>
+          )}
+        </>
+      )}
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {info && <p role="status" className="text-sm text-slate-700">{info}</p>}
+      <div className="space-y-1">
+        <h4 className="font-semibold">Son içe aktarmalar</h4>
+        {!imports.length && <p className="text-sm text-slate-600">
+          Bu şirket ve para biriminde arşivlenen ekstre bulunmuyor.
+        </p>}
+        {imports.map((entry) => (
+          <div key={entry.id} className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm">
+            <span>{entry.source_name} · {entry.bank_account_code} · {entry.currency}</span>
+            <span className="text-slate-600">
+              {entry.imported_at.slice(0, 10)} · Kaynak doğrulanmadı
+            </span>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}

@@ -7,6 +7,7 @@ on:
       - abidin/project-ledger-ui
       - abidin/project-historical-fx
       - abidin/bank-cheque-reconciliation
+      - abidin/bank-statement-import-ledger
   pull_request:
     branches:
       - abidin/rent-reporting

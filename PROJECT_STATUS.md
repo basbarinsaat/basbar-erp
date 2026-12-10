@@ -49,3 +49,7 @@ Geliştirme dalı `abidin/project-ledger-ui`: mevcut **Proje ve İnşaat** menü
 ## 10 Aralık 2026 — Banka ekstresi / çek mutabakatı ön izlemesi
 
 `abidin/bank-cheque-reconciliation`: Proje ve İnşaat hem geçici taslak hem şirket-proje kayıtlarına **salt-okunur banka ekstresi CSV eşleştirme paneli** eklendi. CSV yalnız tarayıcıda işlenir; kayıtlar banka ve Supabase'e gönderilmez. Şirket, para birimi, tam tutar, eksi yönlü banka çıkışı, tarih ve banka hesap uyumu denetlenir. Tekil referans önerileri, banka hesabı bilinmeyen olası adaylar ve çoklu belirsizlik ayrı görünür. Kasa ödemeleri ve önceden kapatılmış çekler bankadan tekrar kapatılmaz. **Hiçbir otomatik çek kapatma/fiş kaydı/gerçek banka doğrulaması mevcut değildir.** Ayrıntılı iş kuralları: `BANK_RECONCILIATION.md`.
+
+## 10 Aralık 2026 — Banka Ekstrelerinin Kalıcı Ön Kayıt Altyapısı
+
+\`abidin/bank-statement-import-ledger\` geliştirme dalında banka hesabı ve şirket kapsamlı kalıcı **doğrulanmamış ekstre arşivi** ve Banka ve Kasa menüsünde CSV kontrol/aktarım ekranı eklendi. Kullanıcı CSV'yi yerel tarayıcıda açar, doğrular, açık bir onay kutusuyla iletim isterse özetlenmiş banka hareketleri RLS-korumalı Supabase'e gider. Aynı banka işlem numarası mükerrerliği ve dosya SHA tekrarları engellenir; özel şirket yetkileri korunur. Canlı projeye migration uygulanmamıştır; uygulama eksik kurulum için yüklemeyi devre dışı bırakır. İlgili ayrıntılar DATABASE.md ve BANK_RECONCILIATION.md.

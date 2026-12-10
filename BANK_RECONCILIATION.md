@@ -34,3 +34,9 @@ tarih;hesap;islem_no;aciklama;tutar;para_birimi
 Özel veri depolama + RLS; banka hesabı hak sahipliği + doğrulanmış kaynak; CSV/OFX/Excel banka adaptörleri; banka dosyası hash, satır tekil kimlik ve idempotent import; gerçek banka-kasa hesapları ve cari fişleriyle kontrol; yetkili iki aşamalı eşleştirme; çek iptali/karşılıksız/düzeltme/ters kayıt; çoktan-çoğa mahsup, iade, kesinti ve komisyon ayrımı; gün sonu mutabakat; otomatik testleri ve hukuki belgeleme.
 
 **Canlı Supabase şemasına hiçbir ekleme uygulanmadı.**
+
+## Kalıcı fakat henüz doğrulanmamış ekstre arşivi (10.12.2026)
+
+**Banka ve Kasa** menüsüne \`BankStatementImportPanel\` geldi. Kullanıcı, mevcut şirket hesap planında \`bank\` olarak tanımlanmış hesabı seçer. CSV'de \`hesap\` sütunundaki değer **seçilen muhasebe hesap kodu** olmalıdır (örneğin 102). Her dosya tek hesap ve tek para birimindedir, en fazla 1MB/1000 satırdır. CSV browser'da SHA-256 ile kimliklendirilir; açık onaydan önce hiçbiri sunucuya aktarılmaz. Kaydet onaylandığında CSV'nin kendisi değil, normalize edilmiş işlem satırları ve hash/etiket Supabase'e RLS ile aktarılır.
+
+Şirket değiştiğinde bu panel yeniden oluşturulur. Erişim/migration yoksa ekranda **kurulu değil** uyarısı çıkar ve dosya seçilemez. Ekstreler **unverified** (banka teyidi olmayan arşiv girdileri) olarak saklanır. Bu aşama bankadan çek ödeme teyidi değildir; muhasebe fişi veya proje nakdi oluşturmaz. Resmî banka teyidi, hesap sahipliği ve iki aşamalı mutabakat geliştirilene kadar manuel referansla çek kapatma RPC'si de devre dışı bırakılmalıdır. Gerçek ekstreleri açık GitHub deposuna kesinlikle göndermeyin.
