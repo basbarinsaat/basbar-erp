@@ -3,14 +3,23 @@
 INSERT INTO auth.users(id,email) VALUES
  ('e1000000-0000-4000-8000-000000000001','bankimport-owner-a@example.test'),
  ('e1000000-0000-4000-8000-000000000002','bankimport-viewer-a@example.test'),
- ('e1000000-0000-4000-8000-000000000003','bankimport-owner-b@example.test');
+ ('e1000000-0000-4000-8000-000000000003','bankimport-owner-b@example.test'),
+ ('e1000000-0000-4000-8000-000000000004','bankimport-bnk-manager@example.test'),
+ ('e1000000-0000-4000-8000-000000000005','bankimport-bnk-viewer@example.test');
 INSERT INTO public.companies(id,code,name) VALUES
  ('e2000000-0000-4000-8000-000000000001','BANKIMP-A','Banka import test A'),
  ('e2000000-0000-4000-8000-000000000002','BANKIMP-B','Banka import test B');
 INSERT INTO public.company_memberships(company_id,user_id,role) VALUES
  ('e2000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000001','owner'),
  ('e2000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000002','viewer'),
- ('e2000000-0000-4000-8000-000000000002','e1000000-0000-4000-8000-000000000003','owner');
+ ('e2000000-0000-4000-8000-000000000002','e1000000-0000-4000-8000-000000000003','owner'),
+ ('e2000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000004','viewer'),
+ ('e2000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000005','viewer');
+INSERT INTO public.departments(id,company_id,code,name) VALUES
+ ('e3000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001','BNK','Banka departmanı');
+INSERT INTO public.department_memberships(company_id,department_id,user_id,role) VALUES
+ ('e2000000-0000-4000-8000-000000000001','e3000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000004','manager'),
+ ('e2000000-0000-4000-8000-000000000001','e3000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000005','viewer');
 
 SET LOCAL ROLE authenticated;
 DO $test$
@@ -133,6 +142,29 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN denied:=true;
  END;
  IF NOT denied THEN RAISE EXCEPTION 'Viewer banka ekstresi yükledi'; END IF;
+
+ -- BNK department manager may import, but BNK viewer may only read.
+ PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000004',true);
+ IF NOT EXISTS (SELECT 1 FROM public.finance_bank_statement_rows WHERE company_id=ca)
+ THEN RAISE EXCEPTION 'BNK müdürü banka hareketlerini göremedi'; END IF;
+ response:=public.import_finance_bank_statement(
+   ca,'102','TRY','bnk_manager.csv',repeat('9',64),
+   jsonb_build_array(jsonb_build_object(
+     'transaction_id','BANK-000900','date',today::text,
+     'signed_amount','-125.00','description','BNK ekstre kaydı')));
+ IF (response->>'inserted')::int<>1
+ THEN RAISE EXCEPTION 'BNK müdürü geçerli ekstre kaydedemedi'; END IF;
+
+ PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000005',true);
+ IF NOT EXISTS (SELECT 1 FROM public.finance_bank_statement_rows WHERE company_id=ca)
+ THEN RAISE EXCEPTION 'BNK gözlemcisi kendi şirketinin ekstresini göremedi'; END IF;
+ denied:=false;
+ BEGIN
+   PERFORM public.import_finance_bank_statement(
+     ca,'102','TRY','bnk_viewer.csv',repeat('8',64),base_rows);
+ EXCEPTION WHEN insufficient_privilege THEN denied:=true;
+ END;
+ IF NOT denied THEN RAISE EXCEPTION 'BNK gözlemcisi banka ekstresi yazdı'; END IF;
 
  -- Another company's owner must not read or import A's bank file.
  PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000003',true);
