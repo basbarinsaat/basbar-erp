@@ -112,6 +112,9 @@ export function suggestBankReconciliation(
   const eligibleRows: Array<StatementRow & { cents: bigint }> = [];
 
   for (const bank of statement) {
+    // Treat this as a company-specific projection. Unrelated tenant rows
+    // must not alter, invalidate or block the selected company's result.
+    if (bank.companyId !== companyId) continue;
     if (!bank.id.trim() || !bank.bankAccountId.trim() ||
         !bank.reference.trim() || !isValidIsoDate(bank.date) ||
         bank.currency !== "TRY" && bank.currency !== "USD" && bank.currency !== "EUR") {
@@ -136,6 +139,7 @@ export function suggestBankReconciliation(
   }
 
   for (const payment of payments) {
+    if (payment.companyId !== companyId) continue;
     if (!payment.id.trim() || !payment.reference.trim() ||
         !isValidIsoDate(payment.issueDate) ||
         !["bank", "cash", "cheque"].includes(payment.kind) ||
