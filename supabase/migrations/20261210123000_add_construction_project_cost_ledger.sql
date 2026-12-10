@@ -1,6 +1,8 @@
--- NOTE: Check clearance RPC requires an operator-supplied bank transaction reference.
--- This is NOT automatic bank statement verification; do not release the
--- clearance action until bank reconciliation and evidence policies are approved.
+-- SECURITY: Bank confirmation has NOT been implemented.
+-- The historical clear_project_cost_cheque RPC is retained solely to preserve
+-- the migration signature but MUST NOT be executable by clients. Never grant
+-- authenticated or anon access until verified bank evidence and independent
+-- approval exist. A typed reference is NOT proof that a cheque was paid.
 -- Project cost operational ledger. All changes must be tested on an isolated
 -- Supabase project before the production migration is approved.
 -- Management reporting only; this is not an automatic legal ledger posting.
@@ -419,6 +421,8 @@ REVOKE ALL ON FUNCTION public.post_project_cost_payment(uuid,uuid,uuid,text,date
 GRANT EXECUTE ON FUNCTION public.post_project_cost_payment(uuid,uuid,uuid,text,date,date,text,text,text)
   TO authenticated;
 REVOKE ALL ON FUNCTION public.clear_project_cost_cheque(uuid,uuid,date,text)
-  FROM PUBLIC,anon,authenticated;
-GRANT EXECUTE ON FUNCTION public.clear_project_cost_cheque(uuid,uuid,date,text)
-  TO authenticated;
+  FROM PUBLIC,anon,authenticated,service_role;
+-- INTENTIONALLY NO GRANT: manual bank reference is not independent verification.
+-- Even in a fresh install where only the project migration is installed,
+-- clients cannot mark cheques as settled. The bank-import migration also
+-- reasserts this revoke as defense in depth.
