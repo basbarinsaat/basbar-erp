@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - abidin/historical-fx-foundation
+      - abidin/project-cost-reporting
   pull_request:
     branches:
       - abidin/rent-reporting
