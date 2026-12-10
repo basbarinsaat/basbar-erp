@@ -122,6 +122,9 @@ BEGIN
   END;
   IF NOT denied THEN RAISE EXCEPTION 'Dry-run should report conflicting account'; END IF;
 
+  -- RLS correctly hides company A from B's owner; switch back to A.
+  PERFORM set_config('request.jwt.claim.sub',
+    'b1000000-0000-4000-8000-000000000011',true);
   -- A's completed setup must remain independent of B's conflicting chart.
   IF (SELECT count(*) FROM public.finance_accounts WHERE company_id=ca)<>2
   THEN RAISE EXCEPTION 'Unrelated company records altered'; END IF;
