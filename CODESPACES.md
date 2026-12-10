@@ -62,3 +62,10 @@ Geliştirme dalında \`Proje ve İnşaat → Kalıcı Proje Kayıtları\` altın
 ## Güncel: Banka ve Çek Risk Raporu
 
 `Banka ve Kasa` menüsüne girip **Banka ve Çek · Mutabakat risk raporu → Temsili risk senaryosunu göster** seçeneğine basın. 600.000 TL vadesi geçmiş ve 400.000 TL yakında vadeli örnek çek gibi tamamen sentetik veriler ve 30/60/90 gün kademeleri görüntülenecektir. **TEMSiLi SENARYO** etiketi gerçek şirket/banka verisi kullanmadığınızı gösterir. Raporda gösterilen bankadaki eşleşmemiş çıkışları kesinleşmiş proje maliyetine veya açık çek borcuna toplamayın. Canlı Supabase migrasyonları henüz uygulanmadığından gerçek kayıtların görünmemesi normaldir; raporun sentetik hali kullanılabilir. Banka kaynağı doğrulama ve gerçek çek kapatma hâlâ kapalıdır.
+
+
+## Çek ve Senet → Verilen Proje Çekleri
+
+Sol menüde **Çek ve Senet** bölümünü açın. Gerçek proje çekleri canlı Supabase'de henüz etkin olmadığı için **Temsili çek portföyü göster** seçeneğiyle vade raporu, para birimi ayrımı ve CSV indirme güvenle denenebilir. TEMSİLİ SENARYO etiketi olan veriler gerçeği temsil etmez ve kaydedilmez.
+
+Yeni bölüm yalnız **verilen proje çeklerini** kapsar; alınan çekler, şirket dışı çekler ve senetler için veri modeli henüz yoktur. RLS ve `can_access_project_cost` okuma yetkisi olmadan gerçek veri sunulmaz. Tek seferde 1.000 satır sınırına ulaşıldığında toplamların eksik çıkmaması için gerçek rapor kapatılır. Kayıtta kapanmış çeklerin bağımsız banka teyidi bulunmadığı sürece bu bilgi yalnız defter durumu olarak değerlendirilir. Hiçbir muhasebe fişi, banka çıkışı veya yeni proje maliyeti bu ekrandan oluşmaz.
