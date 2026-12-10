@@ -161,3 +161,24 @@ test("CSV dış şirkete ait satır bulursa ihracı durdurur", () => {
   report.rows[0].companyId = "company-B";
   assert.throws(() => exportIssuedChequeCsv(report));
 });
+
+test("Geçmiş tarihli CSV gelecekteki çek kapanışını gerçekleşmiş gibi göstermez", () => {
+  const rows = [
+    cheque("later", "2026-12-09", "500.00", { clearedDate: "2026-12-12" }),
+    cheque("already", "2026-12-09", "200.00", { clearedDate: "2026-12-08" }),
+  ];
+  const historical = summarizeIssuedCheques(companyId, rows, asOf);
+  assert.equal(historical.counts.outstanding, 1);
+  const csv = exportIssuedChequeCsv(historical);
+  const laterLine = csv.split("\r\n").find((line) => line.includes("VERILEN-CEK-later"));
+  const alreadyLine = csv.split("\r\n").find((line) => line.includes("VERILEN-CEK-already"));
+  assert.ok(laterLine);
+  assert.ok(alreadyLine);
+  assert.ok(laterLine.includes('"2026-12-09";"";"TRY"'));
+  assert.ok(alreadyLine.includes('"2026-12-09";"2026-12-08";"TRY"'));
+  assert.ok(!csv.includes("2026-12-12"));
+
+  const current = summarizeIssuedCheques(companyId, rows, "2026-12-12");
+  assert.equal(current.counts.recordedCleared, 2);
+  assert.ok(exportIssuedChequeCsv(current).includes('"2026-12-12";"TRY"'));
+});
