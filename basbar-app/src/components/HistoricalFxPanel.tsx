@@ -38,7 +38,7 @@ export default function HistoricalFxPanel() {
   async function addTransaction(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const cents = parseTryCents(amount);
-    if (cents === null || cents <= 0n) {
+    if (cents === null || cents <= BigInt(0)) {
       setError("Geçerli ve sıfırdan büyük bir TL tutarı girin.");
       return;
     }
@@ -76,7 +76,7 @@ export default function HistoricalFxPanel() {
       row.tryCents, row.currencies.EUR[side], row.currencies.EUR.unit,
     );
     return acc;
-  }, { tryCents: 0n, usdCents: 0n, eurCents: 0n });
+  }, { tryCents: BigInt(0), usdCents: BigInt(0), eurCents: BigInt(0) });
 
   return (
     <section className="space-y-4 rounded-xl border bg-white p-6 text-slate-900">
