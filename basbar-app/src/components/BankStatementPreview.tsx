@@ -31,10 +31,23 @@ export default function BankStatementPreview({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
 
-  const report = useMemo(
-    () => suggestBankReconciliation(payments, rows, companyId, asOf),
-    [companyId, payments, rows, asOf],
-  );
+  // Invalid or incomplete financial records must not crash the page or
+  // render a plausible-looking zero balance.
+  const calculation = useMemo(() => {
+    try {
+      return {
+        report: suggestBankReconciliation(payments, rows, companyId, asOf),
+        error: "",
+      };
+    } catch (cause) {
+      return {
+        report: null,
+        error: cause instanceof Error
+          ? cause.message : "Mutabakat verileri doğrulanamadı.",
+      };
+    }
+  }, [companyId, payments, rows, asOf]);
+  const report = calculation.report;
 
   async function importCsv(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -51,6 +64,7 @@ export default function BankStatementPreview({
         parsed.length + " ekstre hareketi yalnızca tarayıcı belleğinde inceleniyor.",
       );
     } catch (e) {
+      setRows([]);
       setError(e instanceof Error ? e.message : "Ekstre dosyası okunamadı.");
     } finally {
       event.currentTarget.value = "";
@@ -91,10 +105,10 @@ export default function BankStatementPreview({
     );
   }
 
-  const suggested = report.suggestions.filter((row) =>
-    row.status === "reference_match" || row.status === "needs_review").length;
-  const ambiguous = report.suggestions.filter((row) =>
-    row.status === "ambiguous").length;
+  const suggested = report?.suggestions.filter((row) =>
+    row.status === "reference_match" || row.status === "needs_review").length ?? 0;
+  const ambiguous = report?.suggestions.filter((row) =>
+    row.status === "ambiguous").length ?? 0;
   const maybe = new Map(rows.map((row) => [row.bankAccountId + "|" + row.id, row]));
 
   return (
@@ -148,8 +162,13 @@ export default function BankStatementPreview({
       </p>
 
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {calculation.error && (
+        <p role="alert" className="text-sm text-red-700">
+          Mutabakat ön izlemesi durduruldu: {calculation.error}
+        </p>
+      )}
       {message && <p role="status" className="text-sm text-slate-700">{message}</p>}
-      <div className="grid gap-3 sm:grid-cols-3">
+      {report && <div className="grid gap-3 sm:grid-cols-3">
         {[
           ["İncelenen ekstre satırı", rows.length],
           ["Tekil eşleşme önerisi", suggested],
@@ -160,9 +179,9 @@ export default function BankStatementPreview({
             <p className="text-lg font-semibold">{value}</p>
           </div>
         ))}
-      </div>
+      </div>}
 
-      {rows.length > 0 && (
+      {report && rows.length > 0 && (
         <>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[40rem] text-left text-sm">
