@@ -77,3 +77,13 @@ GitHub'ın en son kaydedilmiş geliştirme dalı PR #31 (`7af0ec6d`); Codex'in a
 `abidin/cheque-portfolio-v1` dalında `Çek ve Senet` artık boş bir departman yer tutucusu değildir: **yalnızca verilen proje çeklerini** gösteren, şirket kimliğine ve sunucu proje okuma yetkisine bağlı **salt-okunur çek vade portföyü** oluşturuldu. Vadesi geçmiş, 0–30, 31–60, 61–90 ve 90+ gün; TL, USD ve EUR ayrı; kayıtlı kapanışlar ayrıca görüntülenir. Kullanıcı açık, gecikmiş, kapanmış veya tüm çekleri filtreleyebilir, yetkili görünen satırları CSV olarak indirebilir. CSV'deki olası elektronik tablo formülleri zararsız metin olarak tutulur. Modül sentetik veriyle denenebilir, bu senaryoda gerçek şirket verisi kullanılmaz veya kaydedilmez.
 
 **Sınır:** Alınan çekler ve senetler henüz veri modelinde bulunmaz. Çek kapatma veya bankadan gerçek ödeme teyidi burada yapılmaz. Kayıtta kapanmış etiketi bankadan alınmış kesin kanıt değildir. Çek/Proje migration'ı üretimde henüz kurulu değilse gerçek kayıtlar gösterilmez. Veritabanı satırları sınıra ulaştığında eksik veriden mali toplam yapılmaz. Canlı şirket verileri değiştirilmedi.
+
+
+## 10 Aralık 2026 – Proje defterinde teyitsiz çek kapatma engeli
+
+Gelecekte yalnız proje migration'ı kurulursa bile
+`public.clear_project_cost_cheque` fonksiyonu `authenticated` ve
+`anon` rollerine EXECUTE olarak açılmaz. Daha önce fonksiyon için açık
+olan `GRANT` kaldırıldı. Mevcut iki kişilik inceleme, gerçek banka
+doğrulaması olmayan kapatma sürecinin yerini almaz. Testte kontrol edilen
+role-based deny sonuçları ve denetim kuralları TEST_REPORT.md'de.

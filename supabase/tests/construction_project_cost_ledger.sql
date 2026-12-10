@@ -38,7 +38,14 @@ BEGIN
  EXCEPTION WHEN invalid_parameter_value THEN denied:=true;
  END;
  IF NOT denied THEN RAISE EXCEPTION 'Maliyet üstü ödeme kabul edildi'; END IF;
- -- Bank statement migration 20261210143000 blocks unverified clearance.
+ -- Unverified cheque closure is denied from the very FIRST project migration.
+ IF has_function_privilege('authenticated',
+     'public.clear_project_cost_cheque(uuid,uuid,date,text)', 'EXECUTE')
+    OR has_function_privilege('anon',
+     'public.clear_project_cost_cheque(uuid,uuid,date,text)', 'EXECUTE')
+ THEN
+   RAISE EXCEPTION 'Manual bank text reference can clear a cheque';
+ END IF;
  BEGIN
    PERFORM public.clear_project_cost_cheque(ca,q,today,'BANK-REF-2026');
    RAISE EXCEPTION 'Teyitsiz çek kapatma kabul edildi';
