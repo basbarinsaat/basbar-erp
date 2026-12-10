@@ -28,6 +28,7 @@ export type ReceivableInstrumentTotals = {
   chequeCents: bigint;
   noteCents: bigint;
   overdueCents: bigint;
+  due7Cents: bigint;
   due30Cents: bigint;
   due31to60Cents: bigint;
   due61to90Cents: bigint;
@@ -41,13 +42,14 @@ export type ReceivedInstrumentReport = {
   totals: Record<ReceivedInstrumentCurrency, ReceivableInstrumentTotals>;
   instrumentCount: number;
   overdueCount: number;
+  dueNext7Count: number;
 };
 
 const currencies = ["TRY", "USD", "EUR"] as const;
 const kinds = ["received_cheque", "received_note"] as const;
 const empty = (): ReceivableInstrumentTotals => ({
   totalCents: BigInt(0), chequeCents: BigInt(0), noteCents: BigInt(0),
-  overdueCents: BigInt(0), due30Cents: BigInt(0),
+  overdueCents: BigInt(0), due7Cents: BigInt(0), due30Cents: BigInt(0),
   due31to60Cents: BigInt(0), due61to90Cents: BigInt(0),
   laterCents: BigInt(0),
 });
@@ -84,6 +86,7 @@ export function summarizeReceivedInstruments(
   const seenReferences = new Set<string>();
   const rows: ReceivedInstrumentRow[] = [];
   let overdueCount = 0;
+  let dueNext7Count = 0;
 
   for (const item of entries) {
     if (item.companyId !== companyId) continue;
@@ -116,6 +119,10 @@ export function summarizeReceivedInstruments(
     total.totalCents += cents;
     if (item.kind === "received_cheque") total.chequeCents += cents;
     else total.noteCents += cents;
+    if (daysToDue >= 0 && daysToDue <= 7) {
+      total.due7Cents += cents;
+      dueNext7Count++;
+    }
     if (bucket === "overdue") {
       total.overdueCents += cents;
       overdueCount++;
@@ -129,7 +136,7 @@ export function summarizeReceivedInstruments(
     a.reference.localeCompare(b.reference) || a.id.localeCompare(b.id));
   return {
     companyId, asOf, rows, totals,
-    instrumentCount: rows.length, overdueCount,
+    instrumentCount: rows.length, overdueCount, dueNext7Count,
   };
 }
 
@@ -146,7 +153,8 @@ export function exportReceivedInstrumentsCsv(
     report.companyId, report.rows, report.asOf,
   );
   if (recomputed.rows.length !== report.rows.length ||
-      recomputed.overdueCount !== report.overdueCount) {
+      recomputed.overdueCount !== report.overdueCount ||
+      recomputed.dueNext7Count !== report.dueNext7Count) {
     throw new Error("Alınan çek/senet CSV raporunun sayımları tutarsız.");
   }
   for (let index = 0; index < recomputed.rows.length; index++) {
