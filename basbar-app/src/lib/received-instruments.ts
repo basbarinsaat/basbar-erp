@@ -75,7 +75,11 @@ export function summarizeReceivedInstruments(
   const totals = {
     TRY: empty(), USD: empty(), EUR: empty(),
   };
+  if (entries.length > 500) {
+    throw new Error("Alınan çek/senet taslağı en fazla 500 belge içerebilir.");
+  }
   const seen = new Set<string>();
+  const seenReferences = new Set<string>();
   const rows: ReceivedInstrumentRow[] = [];
   let overdueCount = 0;
 
@@ -89,7 +93,12 @@ export function summarizeReceivedInstruments(
       throw new Error("Alınan çek/senet kimliği, türü, tarihi veya tarafı geçersiz.");
     }
     if (seen.has(item.id)) throw new Error("Mükerrer alınan çek/senet kimliği.");
+    const refKey = item.kind + ":" + item.reference.toLocaleLowerCase("tr-TR");
+    if (seenReferences.has(refKey)) {
+      throw new Error("Alınan çek/senet referansı aynı türde tekrarlanıyor.");
+    }
     seen.add(item.id);
+    seenReferences.add(refKey);
     const cents = parseTryCents(item.amount);
     if (cents === null || cents <= BigInt(0)) {
       throw new Error("Çek/senet tutarı pozitif ve iki ondalıklı olmalı.");
