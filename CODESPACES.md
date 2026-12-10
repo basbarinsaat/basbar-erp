@@ -1,0 +1,48 @@
+# BAŞBAR ERP — GitHub Codespaces Kullanımı
+
+**Geliştirme dalı:** `abidin/historical-fx-foundation`.
+
+Bu dal, mevcut kiralama / finans geliştirmelerini, proje maliyetlerini ve işlem tarihli TCMB USD/EUR analizlerini içerir. `main` henüz aynı seviyede değildir.
+
+## Çalıştırma
+
+Codespaces'de Terminal'de uygulama çalışıyorsa önce `Ctrl+C` ile durdurun:
+
+```bash
+cd /workspaces/basbar-erp
+git fetch origin
+git switch abidin/historical-fx-foundation
+git pull --ff-only origin abidin/historical-fx-foundation
+cd basbar-app
+npm ci
+npm run dev -- --hostname 0.0.0.0
+```
+
+Görünüm için **PORTS → 3000 → Open in Browser**. Port erişimini *Private* bırakın. Giriş sayfasında Supabase hesabınızla oturum açın.
+
+## Ortam ayarları
+
+`basbar-app/.env.local` dosyası git'e eklenmez ve en az şunları içermelidir:
+
+```dotenv
+NEXT_PUBLIC_SUPABASE_URL=https://hpsyrxealsizqrxyjuoc.supabase.co
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<Supabase projesinin publishable key değeri>
+```
+
+Publishable key, Supabase Dashboard → Project Settings / API Keys bölümünden alınır. `service_role`, `secret` veya banka erişim anahtarlarını **`NEXT_PUBLIC_` önekiyle asla yazmayın**. Bağlı Codespaces Secret kullanıyorsanız bu değerleri dosyaya kopyalamak yerine geliştirme ortamında uygun biçimde sunabilirsiniz. `.env.local` içeriğini hiçbir zaman sohbet veya GitHub'a göndermeyin.
+
+## Kontrol komutları
+
+```bash
+cd /workspaces/basbar-erp/basbar-app
+npm test
+npm run typecheck
+npm run lint
+npm run build
+```
+
+**Proje maliyet taslağı:** Proje ve İnşaat bölümündeki örnek senaryoda kesinleşmiş maliyet/fiilî nakit/ödenmemiş çek gösterilir; taslak kayıtlar sekme kapanınca kaybolur.
+
+**Kalıcı proje kayıtları:** İlgili Supabase migration canlı üretim veritabanına **henüz uygulanmadı**, bu bölüm eksik modül olarak görünebilir. Migration'ı SQL editörüne kopyalayıp üretimde çalıştırmayın. Kalıcı kayıt bütünlüğü, iade/iptal, hakediş-fatura mükerrerliği ve banka mutabakatı tamamlanmadan gerçek işlemler için kullanılmamalıdır.
+
+**Tarihsel USD/EUR:** Kayıtlar TL ise önce proje maliyet/ödeme hareketleri girilir, sonra `İşlem tarihlerine göre hesapla` seçilir. Sadece tarihler TCMB kur servisinde sorgulanır; ticari tutarlar ve açıklamalar iletilmez. TCMB kur servisi Codespaces içinde oturum açmış kullanıcıyla ayrıca doğrulanmalıdır.

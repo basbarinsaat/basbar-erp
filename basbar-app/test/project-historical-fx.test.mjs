@@ -1,0 +1,116 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  collectHistoricalProjectEvents,
+  summarizeHistoricalProjectFx,
+} from "../src/lib/project-historical-fx.ts";
+
+const source = (requestedDate, rateDate, usd, eur) => {
+  const [year, month, day] = rateDate.split("-");
+  return {
+    source: "TCMB",
+    requestedDate,
+    rateDate,
+    url: "https://www.tcmb.gov.tr/kurlar/" + year + month +
+      "/" + day + month + year + ".xml",
+    currencies: {
+      USD: { unit: 1, buying: usd, selling: usd },
+      EUR: { unit: 1, buying: eur, selling: eur },
+    },
+  };
+};
+
+const doc = {
+  id: "invoice-1",
+  date: "2026-01-02",
+  reference: "F-1",
+  amount: "1000000.00",
+};
+const bank = {
+  id: "bank-1",
+  date: "2026-01-05",
+  kind: "bank",
+  amount: "400000.00",
+  reference: "H-1",
+};
+const cheque = {
+  id: "cheque-1",
+  date: "2026-01-06",
+  kind: "cheque",
+  amount: "600000.00",
+  reference: "C-1",
+  clearedDate: "2026-03-02",
+};
+
+test("Uncleared issued cheque is not a cash event", () => {
+  const events = collectHistoricalProjectEvents([doc], [bank, { ...cheque, clearedDate: null }], "2026-03-05");
+  assert.deepEqual(events.map((e) => [e.type, e.date]), [
+    ["cost", "2026-01-02"],
+    ["cash", "2026-01-05"],
+  ]);
+});
+
+test("Cheque's historical rate is its actual bank clearing date, not issue date", () => {
+  const dates = collectHistoricalProjectEvents([doc], [bank, cheque], "2026-03-01");
+  assert.equal(dates.length, 2);
+  const settled = collectHistoricalProjectEvents([doc], [bank, cheque], "2026-03-02");
+  assert.deepEqual(settled.map((item) => item.date), ["2026-01-02", "2026-01-05", "2026-03-02"]);
+});
+
+test("Historical cost and cash have different totals and do not use one spot rate", () => {
+  const events = collectHistoricalProjectEvents([doc], [bank, cheque], "2026-03-02");
+  const rates = {
+    "2026-01-02": source("2026-01-02", "2026-01-02", "40", "50"),
+    "2026-01-05": source("2026-01-05", "2026-01-05", "50", "60"),
+    "2026-03-02": source("2026-03-02", "2026-03-02", "60", "70"),
+  };
+  const result = summarizeHistoricalProjectFx(events, rates, "selling");
+  assert.equal(result.costTryCents, 100_000_000n);
+  assert.equal(result.costUsdCents, 2_500_000n);
+  assert.equal(result.costEurCents, 2_000_000n);
+  assert.equal(result.cashTryCents, 100_000_000n);
+  assert.equal(result.cashUsdCents, 1_800_000n); // 8k + 10k
+  assert.equal(result.cashEurCents, 1_523_810n); // 6666.67 + 8571.43
+  assert.equal(result.rows.length, 3);
+});
+
+test("Advances are cash out, not incurred cost", () => {
+  const advance = { ...bank, id: "advance-1", amount: "100000.00" };
+  const events = collectHistoricalProjectEvents([], [advance], "2026-12-31");
+  const report = summarizeHistoricalProjectFx(events, {
+    "2026-01-05": source("2026-01-05", "2026-01-05", "50", "60"),
+  }, "buying");
+  assert.equal(report.costTryCents, 0n);
+  assert.equal(report.cashTryCents, 10_000_000n);
+});
+
+test("Holiday fallback keeps requested transaction and published dates separate", () => {
+  const event = collectHistoricalProjectEvents([{ ...doc, date: "2026-01-04" }], [], "2026-01-04");
+  const report = summarizeHistoricalProjectFx(event, {
+    "2026-01-04": source("2026-01-04", "2026-01-02", "40", "50"),
+  }, "selling");
+  assert.deepEqual(report.fallbackDays, ["2026-01-04"]);
+  assert.equal(report.rows[0].rateDate, "2026-01-02");
+  assert.equal(report.rows[0].date, "2026-01-04");
+});
+
+test("Rejects rate responses from mismatched dates or unverified origins", () => {
+  const events = collectHistoricalProjectEvents([doc], [], "2026-01-07");
+  const correct = source("2026-01-02", "2026-01-02", "40", "50");
+  assert.throws(() => summarizeHistoricalProjectFx(events, {}, "selling"));
+  assert.throws(() => summarizeHistoricalProjectFx(events, {
+    "2026-01-02": { ...correct, requestedDate: "2026-01-03" },
+  }, "selling"));
+  assert.throws(() => summarizeHistoricalProjectFx(events, {
+    "2026-01-02": { ...correct, rateDate: "2026-01-05" },
+  }, "selling"));
+  assert.throws(() => summarizeHistoricalProjectFx(events, {
+    "2026-01-02": { ...correct, url: "https://not-tcmb.invalid/" },
+  }, "selling"));
+});
+
+test("Duplicate IDs and invalid amounts cannot silently inflate totals", () => {
+  assert.throws(() => collectHistoricalProjectEvents([doc, doc], [], "2026-01-10"));
+  assert.throws(() => collectHistoricalProjectEvents([], [bank, bank], "2026-01-10"));
+  assert.throws(() => collectHistoricalProjectEvents([{ ...doc, amount: "1.234,567" }], [], "2026-01-10"));
+});
