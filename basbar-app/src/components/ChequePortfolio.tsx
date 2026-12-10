@@ -99,10 +99,7 @@ export default function ChequePortfolio({ companyId }: { companyId: string }) {
 
         const [cheques, projects] = await Promise.all([
           db.from("project_cost_payments")
-            .select(
-              "id,company_id,project_id,reference,issue_date," +
-                "due_date,cleared_date,currency,amount",
-            )
+            .select("id,company_id,project_id,reference,issue_date,due_date,cleared_date,currency,amount")
             .eq("company_id", companyId).eq("kind", "cheque")
             .order("issue_date", { ascending: false }).limit(1000),
           db.from("construction_projects")
