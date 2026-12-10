@@ -1,4 +1,4 @@
-import { isValidIsoDate, parseTryCents } from "./tcmb-fx";
+import { isValidIsoDate, parseTryCents } from "./tcmb-fx.ts";
 
 export type ProjectCostDocument = {
   id: string;
