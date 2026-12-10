@@ -175,3 +175,14 @@ test("Farklı şirketlerde aynı ödeme ID'si yerel banka önerisini silemez", (
     assert.deepEqual(report.suggestions[0].bankRowIds, ["TR-BANK-1|bank-tx-1"]);
   }
 });
+
+test("Başka şirketin bozuk veya tekrarlanan satırları BAŞBAR raporunu durdurmaz", () => {
+  const malformedBank = { ...bank, companyId: "company-B",
+    id: "", currency: "BTC", signedAmount: "invalid" };
+  const malformedPayment = { ...cheque, companyId: "company-B",
+    id: "", kind: "invalid", amount: "invalid", issueDate: "wrong" };
+  const report = run([malformedPayment, cheque], [malformedBank, malformedBank, bank]);
+  assert.equal(report.suggestions.length, 1);
+  assert.equal(report.suggestions[0].status, "reference_match");
+  assert.deepEqual(report.suggestions[0].bankRowIds, ["TR-BANK-1|bank-tx-1"]);
+});
