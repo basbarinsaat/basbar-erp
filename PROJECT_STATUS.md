@@ -31,3 +31,7 @@ Banka ve Kasa ekranı hesap planındaki banka ve kasa tanımlarına göre bakiye
 Cari Hesaplar ekranı alıcı ve satıcı kartlarını muhasebe hesaplarına bağlar ve kesinleşmiş fişlerden mevcut bakiyeyi hesaplar. Fatura bazlı açık kalem, vade, mahsup ve mutabakat ayrı geliştirme kapsamındadır.
 
 Fatura ve Tahsilat ekranı harici faturayı kesinleşmiş cari fişe bağlar, açık bakiye ve vade durumunu gösterir ve aynı carinin banka veya kasa ödeme fişini kısmen mahsup eder. E-fatura düzenleme, dış sistem entegrasyonu ve banka ekstresi mutabakatı açık.
+
+## 10 Aralık 2026 — Tarihsel TCMB USD/EUR altyapısına başlangıç
+
+`abidin/historical-fx-foundation` dalında TCMB tarihsel arşiv XML sorgusu, yayın olmayan günlerde son geçerli iş gününe (en çok 10 gün) dönüş, kaynak/bülten tarihi doğrulaması ve kuruş hassasiyetini kayan nokta hatası olmadan koruyan hesaplama altyapısı eklendi. Analiz ve Raporlar içinde işlem tarihi, TL tutarı, TCMB alış/satış ve işlem bazlı USD/EUR karşılıklarını gösteren **geçici, salt okunur** analiz ekranı var. Bu araç yalnız oturum içinde örnek hareketleri hesaplar; henüz bir şirkete, cariye, projeye veya canlı veritabanına kayıt yazmaz. İlgili raporlama şartnameleri #17 ve #18. Ön izleme/otomatik test sonucu doğrulanmadan tamamlandı ilan edilmeyecek.
