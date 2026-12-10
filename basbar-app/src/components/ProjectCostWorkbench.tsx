@@ -232,6 +232,33 @@ export default function ProjectCostWorkbench({ companyId }: { companyId: string 
         )}
       </div>
 
+      <div className="rounded-lg border p-4">
+        <h3 className="font-semibold">Verilen çekler · Beklenen nakit çıkış takvimi</h3>
+        <p className="mt-1 text-xs text-slate-600">
+          Bunlar hâlâ açık çek yükümlülükleridir; gerçek banka çıkışı,
+          kesin ödeme veya ek proje maliyeti değildir.
+        </p>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {([
+            ["Vadesi geçmiş", summary.chequeOverdueCents],
+            ["Bugün – 7 gün", summary.chequeDue0to7Cents],
+            ["8 – 30 gün", summary.chequeDue8to30Cents],
+            ["31 – 60 gün", summary.chequeDue31to60Cents],
+            ["61 – 90 gün", summary.chequeDue61to90Cents],
+            ["90 günden sonra", summary.chequeDueAfter90Cents],
+          ] as const).map(([label, amount]) => (
+            <div key={label} className="rounded-lg border p-3">
+              <p className="text-xs text-slate-600">{label}</p>
+              <p className="mt-1 font-semibold">{money(amount)}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-xs text-slate-600">
+          Vade dilimleri yalnız verilen ve rapor tarihinde henüz kapanmamış
+          çekleri içerir. Aynı çek birden fazla dilime eklenmez.
+        </p>
+      </div>
+
       {error && <p role="alert" className="text-red-700">{error}</p>}
       {note && <p role="status" className="text-sm text-slate-600">{note}</p>}
       {summary.warnings.length > 0 && (
