@@ -156,9 +156,14 @@ export default function BankReconciliationRiskDashboard({
           return;
         }
 
+        if ((cheques.data ?? []).some((row) => row.due_date === null)) {
+          setSource("unavailable");
+          setError("Bazı çeklerin vade tarihi eksik. Eksik kayıtlardan banka/çek risk raporu oluşturulamaz.");
+          return;
+        }
+
         const data: Data = {
-          cheques: (cheques.data ?? []).filter((x) => x.due_date !== null)
-            .map((x) => ({
+          cheques: (cheques.data ?? []).map((x) => ({
               id: x.id, companyId: x.company_id, projectId: x.project_id,
               reference: x.reference, issueDate: x.issue_date,
               dueDate: x.due_date, clearedDate: x.cleared_date,
