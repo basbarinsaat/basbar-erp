@@ -137,8 +137,16 @@ export function suggestBankReconciliation(
 
   for (const payment of payments) {
     if (!payment.id.trim() || !payment.reference.trim() ||
-        !isValidIsoDate(payment.issueDate)) {
-      throw new Error("Ödeme satırında gerekli alan eksik.");
+        !isValidIsoDate(payment.issueDate) ||
+        !["bank", "cash", "cheque"].includes(payment.kind) ||
+        !["TRY", "USD", "EUR"].includes(payment.currency)) {
+      throw new Error("Ödeme satırında gerekli alan eksik veya geçersiz.");
+    }
+    if ((payment.dueDate && !isValidIsoDate(payment.dueDate)) ||
+        (payment.clearedDate &&
+          (!isValidIsoDate(payment.clearedDate) ||
+            payment.clearedDate < payment.issueDate))) {
+      throw new Error("Ödeme vade veya kapanış tarihi geçersiz.");
     }
     const unique = payment.companyId + "|" + payment.id;
     if (seenPaymentIds.has(unique)) {
