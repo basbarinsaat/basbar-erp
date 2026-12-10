@@ -70,7 +70,7 @@ test("Historical cost and cash have different totals and do not use one spot rat
   assert.equal(result.costEurCents, 2_000_000n);
   assert.equal(result.cashTryCents, 100_000_000n);
   assert.equal(result.cashUsdCents, 1_800_000n); // 8k + 10k
-  assert.equal(result.cashEurCents, 1_523_809n); // 6666.67 + 8571.43
+  assert.equal(result.cashEurCents, 1_523_810n); // 6666.67 + 8571.43
   assert.equal(result.rows.length, 3);
 });
 
