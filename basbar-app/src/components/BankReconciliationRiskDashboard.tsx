@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import {
   summarizeReconciliationRisk,
+  exportReconciliationRiskCsv,
   bankAuditIstanbulDate,
   type BankRiskCheque,
   type BankRiskRow,
@@ -222,6 +223,28 @@ function BankReconciliationRiskDashboardInner({
   const report = calculation.report;
   const isDemo = source === "demo";
 
+  function downloadRiskCsv() {
+    if (!report || (source !== "live" && source !== "demo")) return;
+    try {
+      const csv = exportReconciliationRiskCsv(report);
+      const url = URL.createObjectURL(
+        new Blob([csv], { type: "text/csv;charset=utf-8" }),
+      );
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = (source === "demo" ? "TEMSILI-" : "") +
+        "cek-banka-risk-" + asOf + ".csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setError("");
+    } catch (cause) {
+      setError(cause instanceof Error
+        ? cause.message : "Risk CSV raporu oluşturulamadı.");
+    }
+  }
+
   function loadDemo() {
     setRecords(syntheticScenario(companyId, asOf));
     setSource("demo");
@@ -246,6 +269,11 @@ function BankReconciliationRiskDashboardInner({
             value={asOf} max={today()}
             onChange={(e) => { if (e.target.value) setAsOf(e.target.value); }} />
         </label>
+        <button type="button" onClick={downloadRiskCsv}
+          disabled={!report || (source !== "live" && source !== "demo")}
+          className="rounded-lg border px-3 py-2 text-sm disabled:opacity-50">
+          Açık çek risk raporunu CSV indir
+        </button>
         <button type="button" onClick={loadDemo} disabled={source === "loading"}
           className="rounded-lg border px-3 py-2 text-sm">
           Temsili risk senaryosunu göster
@@ -271,6 +299,8 @@ function BankReconciliationRiskDashboardInner({
       {source === "unavailable" && <p role="status" className="text-sm text-slate-600">
         {error} İsterseniz temsili senaryoyla hesaplama yöntemini inceleyebilirsiniz.
       </p>}
+      {error && (source === "live" || source === "demo") &&
+        <p role="alert" className="text-sm text-red-700">{error}</p>}
       {calculation.error && source !== "loading" &&
         <p role="alert" className="text-sm text-red-700">{calculation.error}</p>}
 
