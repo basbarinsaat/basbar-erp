@@ -208,6 +208,11 @@ export function summarizeReconciliationRisk(
     }
     if (seenReviewIds.has(match.id)) throw new Error("Tekrarlanan inceleme kaydı.");
     seenReviewIds.add(match.id);
+    if (match.status !== "pending" && match.status !== "reviewed_unverified" &&
+        match.status !== "rejected") {
+      warnings.push("Mutabakatın durumu tanımsız: " + match.id);
+      continue;
+    }
     validDate(match.proposedDate, "Öneri");
     if (match.reviewedDate) validDate(match.reviewedDate, "İnceleme");
     if ((match.status === "pending" && match.reviewedDate) ||
@@ -231,7 +236,9 @@ export function summarizeReconciliationRisk(
     }
     if (cheque.currency !== bank.currency ||
         bank.cents !== -cheque.cents ||
-        bank.transactionDate < cheque.issueDate) {
+        bank.transactionDate < cheque.issueDate ||
+        // A proposal cannot predate the very bank movement it claims to match.
+        match.proposedDate < bank.transactionDate) {
       warnings.push("Çek/banka eşleştirme içeriği uyumsuz: " + match.id);
       continue;
     }
