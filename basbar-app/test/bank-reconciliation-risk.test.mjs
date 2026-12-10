@@ -200,3 +200,17 @@ test("Eksik veya geriye dönük inceleme kararı borcu yanlışlıkla teyit etme
   assert.equal(report.chequeRows[0].reviewStatus, "none");
   assert.equal(report.totals.TRY.outstandingCents, 100000n);
 });
+
+test("Farklı banka hesaplarında aynı satır kimliği rapor toplamını sessizce ezemez", () => {
+  const first = bank("shared-row", "-100.00", "TRY", { bankAccountCode: "102-A" });
+  const second = bank("shared-row", "-200.00", "TRY", { bankAccountCode: "102-B" });
+  assert.throws(
+    () => summarizeReconciliationRisk(companyId, [], [first, second], [], asOf),
+    /Tekrarlanan banka hareket kimliği/,
+  );
+  const separate = summarizeReconciliationRisk(companyId, [], [
+    first, { ...second, id: "separate-row" },
+  ], [], asOf);
+  assert.equal(separate.unmatchedBankOutflowCount, 2);
+  assert.equal(separate.totals.TRY.unmatchedBankOutflowCents, 30000n);
+});
