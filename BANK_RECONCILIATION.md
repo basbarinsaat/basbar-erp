@@ -40,3 +40,10 @@ tarih;hesap;islem_no;aciklama;tutar;para_birimi
 **Banka ve Kasa** menüsüne \`BankStatementImportPanel\` geldi. Kullanıcı, mevcut şirket hesap planında \`bank\` olarak tanımlanmış hesabı seçer. CSV'de \`hesap\` sütunundaki değer **seçilen muhasebe hesap kodu** olmalıdır (örneğin 102). Her dosya tek hesap ve tek para birimindedir, en fazla 1MB/1000 satırdır. CSV browser'da SHA-256 ile kimliklendirilir; açık onaydan önce hiçbiri sunucuya aktarılmaz. Kaydet onaylandığında CSV'nin kendisi değil, normalize edilmiş işlem satırları ve hash/etiket Supabase'e RLS ile aktarılır.
 
 Şirket değiştiğinde bu panel yeniden oluşturulur. Erişim/migration yoksa ekranda **kurulu değil** uyarısı çıkar ve dosya seçilemez. Ekstreler **unverified** (banka teyidi olmayan arşiv girdileri) olarak saklanır. Bu aşama bankadan çek ödeme teyidi değildir; muhasebe fişi veya proje nakdi oluşturmaz. Resmî banka teyidi, hesap sahipliği ve iki aşamalı mutabakat geliştirilene kadar manuel referansla çek kapatma RPC'si de devre dışı bırakılmalıdır. Gerçek ekstreleri açık GitHub deposuna kesinlikle göndermeyin.
+
+
+## İki kişilik inceleme kuyruğu — doğrulanmamış banka arşivi (10.12.2026)
+
+\`Proje ve İnşaat → Kalıcı Proje Kayıtları → Çek ve Banka Mutabakat İnceleme Kuyruğu\` ekranından bir yetkili, aynı şirkette ve aynı para biriminde bankadan çıkmış göründüğü arşiv satırı için öneri açar. Başka bir yetkili **İncelendi · Banka teyidi yok** veya **Eşleşmeyi reddet** kaydı oluşturabilir. Her ikisi audit log'a yazılır; belirsizlik, tekrar ve şirket yetkisi arka uçta kontrol edilir.
+
+Bu modül gerçek banka ekstresinin doğrulaması değildir. Kayıtlar yalnızca \`unverified\` kaynaktan geldiğinden hiçbiri bankada gerçekten ödenmiş kabul edilmez. **Teklif veya inceleme finansal mutasyon değildir**; çek kapatma ve muhasebe fişi yaratma yetkileri eklenmedi. Kapatma API'si gerçek banka kaynağına bağlanmadan ve hukuk/muhasebe onayı oluşturulmadan açılamaz.
