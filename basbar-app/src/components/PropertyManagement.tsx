@@ -169,7 +169,12 @@ setSelectedStatusProperty(null);
 setSelectedFinancialProperty(null);
 
       try {
-        
+        const identity = await supabase.auth.getUser();
+        const userId = identity.data.user?.id;
+        if (identity.error || !userId) {
+          throw new Error("Taşınmaz yetkisi için oturum doğrulanamadı.");
+        }
+
 const [
   propertyRows,
   permissionResult,
@@ -198,6 +203,7 @@ const [
   supabase.from("company_memberships")
     .select("role")
     .eq("company_id", companyId)
+    .eq("user_id", userId)
     .eq("is_active", true)
     .maybeSingle(),
 ]);
