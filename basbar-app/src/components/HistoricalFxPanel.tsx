@@ -5,6 +5,7 @@ import {
   formatCents,
   parseTryCents,
   toForeignCents,
+  validateTcmbRates,
   type TcmbRates,
 } from "../lib/tcmb-fx";
 
@@ -48,11 +49,14 @@ export default function HistoricalFxPanel() {
       const response = await fetch("/api/tcmb-rates?date=" + encodeURIComponent(date), {
         cache: "no-store",
       });
-      const data = await response.json() as TcmbRates & { error?: string };
-      if (!response.ok || !data.currencies?.USD || !data.currencies?.EUR) {
-        setError(data.error ?? "TCMB kuru alınamadı.");
+      const raw: unknown = await response.json();
+      if (!response.ok) {
+        const apiError = raw && typeof raw === "object" && "error" in raw &&
+          typeof raw.error === "string" ? raw.error : "TCMB kuru alınamadı.";
+        setError(apiError);
         return;
       }
+      const data = validateTcmbRates(raw, date);
       setRows((items) => [...items, {
         ...data,
         transactionDate: date,
@@ -61,7 +65,7 @@ export default function HistoricalFxPanel() {
       }]);
       setAmount("");
     } catch {
-      setError("TCMB kur servisine bağlanılamadı.");
+      setError("TCMB kur verisi doğrulanamadı veya servise bağlanılamadı.");
     } finally {
       setBusy(false);
     }
