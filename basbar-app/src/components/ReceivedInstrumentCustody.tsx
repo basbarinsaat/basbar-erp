@@ -15,6 +15,14 @@ const today = () => new Intl.DateTimeFormat("sv-SE", {
   timeZone: "Europe/Istanbul",
 }).format(new Date());
 
+type CustodyEvent = {
+  id: string;
+  company_id: string;
+  instrument_id: string;
+  event_kind: "registered" | "custody_note" | "dispute_noted";
+  event_note: string;
+  occurred_at: string;
+};
 type Stored = {
   id: string;
   company_id: string;
@@ -39,6 +47,9 @@ function CustodyInner({ companyId }: { companyId: string }) {
   const [status, setStatus] = useState<"loading" | "unavailable" | "ready">("loading");
   const [canWrite, setCanWrite] = useState(false);
   const [rows, setRows] = useState<ReceivedInstrument[]>([]);
+  const [events, setEvents] = useState<CustodyEvent[]>([]);
+  const [noteInstrument, setNoteInstrument] = useState("");
+  const [noteKind, setNoteKind] = useState<"custody_note" | "dispute_noted">("custody_note");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [saving, setSaving] = useState(false);
@@ -51,6 +62,7 @@ function CustodyInner({ companyId }: { companyId: string }) {
     async function load() {
       setStatus("loading");
       setRows([]);
+      setEvents([]);
       setError("");
       setNotice("");
       try {
@@ -69,21 +81,41 @@ function CustodyInner({ companyId }: { companyId: string }) {
         if (write.error) throw write.error;
         setCanWrite(write.data === true);
 
-        const records = await loadCompleteFinanceRows<Stored>(
-          (from, to) => db.from("finance_received_instruments")
-            .select(
-              "id,company_id,kind,reference,counterparty,issue_date,due_date,currency,nominal_amount,custody_status",
-              { count: "exact" },
-            )
-            .eq("company_id", companyId)
-            .order("due_date").order("id").range(from, to),
-          20000,
-        );
+        const [records, auditRows] = await Promise.all([
+          loadCompleteFinanceRows<Stored>(
+            (from, to) => db.from("finance_received_instruments")
+              .select(
+                "id,company_id,kind,reference,counterparty,issue_date,due_date,currency,nominal_amount,custody_status",
+                { count: "exact" },
+              )
+              .eq("company_id", companyId)
+              .order("due_date").order("id").range(from, to),
+            20000,
+          ),
+          loadCompleteFinanceRows<CustodyEvent>(
+            (from, to) => db.from("finance_received_instrument_events")
+              .select(
+                "id,company_id,instrument_id,event_kind,event_note,occurred_at",
+                { count: "exact" },
+              )
+              .eq("company_id", companyId)
+              .order("occurred_at", { ascending: false })
+              .order("id").range(from, to),
+            20000,
+          ),
+        ]);
         if (!active) return;
         if (records.some((item) =>
           item.company_id !== companyId ||
           item.custody_status !== "unverified")) {
           throw new Error("Şirket kapsamı veya belge teyit durumu hatalı.");
+        }
+        const recordIds = new Set(records.map((item) => item.id));
+        if (auditRows.some((event) =>
+          event.company_id !== companyId ||
+          !recordIds.has(event.instrument_id) ||
+          !["registered", "custody_note", "dispute_noted"].includes(event.event_kind))) {
+          throw new Error("Alınan belge olaylarında şirket/bağlantı tutarsızlığı.");
         }
         const converted: ReceivedInstrument[] = records.map((item) => ({
           id: item.id, companyId,
@@ -97,10 +129,12 @@ function CustodyInner({ companyId }: { companyId: string }) {
         // the independent offline JSON draft stays limited to 500 records.
         summarizeReceivedInstruments(companyId, converted, today(), 20000);
         setRows(converted);
+        setEvents(auditRows);
         setStatus("ready");
       } catch (cause) {
         if (!active) return;
         setRows([]);
+        setEvents([]);
         setStatus("unavailable");
         setError(cause instanceof Error ? cause.message :
           "Kalıcı çek/senet defterine erişilemiyor.");
@@ -172,6 +206,42 @@ function CustodyInner({ companyId }: { companyId: string }) {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message :
         "Kalıcı çek/senet kaydı oluşturulamadı.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function addCustodyNote(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canWrite || status !== "ready" || saving ||
+        !rows.some((record) => record.id === noteInstrument)) return;
+    const form = event.currentTarget;
+    const text = String(new FormData(form).get("note") ?? "").trim();
+    if (text.length < 10 || text.length > 500) {
+      setError("Olay açıklaması 10 ile 500 karakter arasında olmalı.");
+      return;
+    }
+    if (!window.confirm(
+      "Bu olay açıklaması kalıcı denetim günlüğüne eklenecek. " +
+      "Banka teyidi, tahsilat veya çek kapatma değildir. Onaylıyor musunuz?",
+    )) return;
+    setSaving(true);
+    setError("");
+    try {
+      const result = await db.rpc("note_received_instrument", {
+        p_company_id: companyId,
+        p_instrument_id: noteInstrument,
+        p_kind: noteKind,
+        p_note: text,
+      });
+      if (result.error) throw result.error;
+      form.reset();
+      setNoteInstrument("");
+      setNotice("Olay notu denetim günlüğüne eklendi; mali durum değişmedi.");
+      setRefresh((count) => count + 1);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message :
+        "Belge olay günlüğüne kayıt yapılamadı.");
     } finally {
       setSaving(false);
     }
@@ -257,6 +327,68 @@ function CustodyInner({ companyId }: { companyId: string }) {
               </button>
             </form>
           )}
+          {canWrite && rows.length > 0 && (
+            <form onSubmit={(event) => { void addCustodyNote(event); }}
+              className="grid gap-3 rounded-lg border p-3 sm:grid-cols-2">
+              <h4 className="sm:col-span-2 font-semibold">
+                Fiziksel belge hareketi / itiraz notu (tahsilat değil)
+              </h4>
+              <label className="grid gap-1 text-sm">İlgili belge
+                <select className={inputClass} value={noteInstrument}
+                  onChange={(e) => setNoteInstrument(e.target.value)} required>
+                  <option value="">Belge seçin</option>
+                  {rows.map((row) => <option key={row.id} value={row.id}>
+                    {row.reference} · {labels[row.kind]}
+                  </option>)}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">Olay türü
+                <select className={inputClass} value={noteKind}
+                  onChange={(e) => setNoteKind(
+                    e.target.value as "custody_note" | "dispute_noted",
+                  )}>
+                  <option value="custody_note">Teslim / muhafaza notu</option>
+                  <option value="dispute_noted">İtiraz notu</option>
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm sm:col-span-2">Açıklama
+                <textarea name="note" className={inputClass}
+                  minLength={10} maxLength={500} required />
+              </label>
+              <button type="submit" disabled={saving || !noteInstrument}
+                className="rounded-lg bg-slate-900 px-3 py-2 text-white disabled:opacity-50">
+                Olayı denetim günlüğüne ekle
+              </button>
+            </form>
+          )}
+          <section className="space-y-2">
+            <h4 className="font-semibold">Belge olay günlüğü</h4>
+            {events.length === 0 ? (
+              <p className="text-sm text-slate-600">Henüz olay kaydı yok.</p>
+            ) : (
+              <div className="max-h-72 overflow-auto rounded-lg border">
+                <table className="w-full min-w-[36rem] text-left text-xs">
+                  <thead><tr>
+                    {["Kayıt zamanı","Belge","Olay türü","Açıklama"].map(
+                      (value) => <th key={value} className="p-2">{value}</th>,
+                    )}
+                  </tr></thead>
+                  <tbody>
+                    {events.map((event) => (
+                      <tr key={event.id} className="border-t">
+                        <td className="p-2">{event.occurred_at}</td>
+                        <td className="p-2">
+                          {rows.find((row) => row.id === event.instrument_id)?.reference}
+                        </td>
+                        <td className="p-2">{event.event_kind}</td>
+                        <td className="p-2">{event.event_note}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[42rem] text-left text-sm">
               <thead><tr>
