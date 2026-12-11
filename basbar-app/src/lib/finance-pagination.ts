@@ -19,7 +19,7 @@ export async function loadCompleteFinanceRows<T extends object>(
   fetchPage: (from: number, to: number) => PromiseLike<FinancePageResult<T>>,
   maxRows = FINANCE_MAX_ROWS,
   identify: (row: T) => unknown = (row) =>
-    "id" in row ? row.id : undefined,
+    ("id" in row ? row.id : undefined),
 ): Promise<T[]> {
   if (!Number.isSafeInteger(maxRows) || maxRows < FINANCE_PAGE_SIZE) {
     throw new Error("Finansal liste satır limiti geçersiz.");
