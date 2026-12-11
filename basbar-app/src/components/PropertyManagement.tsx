@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import { summarizePropertyInventoryMoney } from "../lib/property-inventory-summary";
@@ -140,6 +140,7 @@ const [selectedStatusProperty, setSelectedStatusProperty] =
 const [selectedFinancialProperty, setSelectedFinancialProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const writeBusy = useRef(false);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [message, setMessage] = useState("");
@@ -346,7 +347,7 @@ setIsOwner(ownerResult.data?.role === "owner");
   }
 
   async function saveProperty() {
-    if (!canManage || saving || loading) return;
+    if (writeBusy.current || !canManage || saving || loading) return;
 
     setFormError("");
 
@@ -408,6 +409,7 @@ setIsOwner(ownerResult.data?.role === "owner");
     payload.address = form.address?.trim() || null;
     payload.notes = form.notes?.trim() || null;
 
+    writeBusy.current = true;
     setSaving(true);
 
     try {
@@ -442,6 +444,11 @@ setIsOwner(ownerResult.data?.role === "owner");
         return;
       }
 
+      if (!result.data || typeof result.data.id !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.data.id) ||
+          (editingId && result.data.id !== editingId)) {
+        throw new Error("Kayıt kimliği sunucuyla doğrulanamadı.");
+      }
       setMessage(
         editingId
           ? "Taşınmaz başarıyla güncellendi."
@@ -456,6 +463,7 @@ setIsOwner(ownerResult.data?.role === "owner");
     } catch {
       setFormError("Bağlantı sırasında hata oluştu.");
     } finally {
+      writeBusy.current = false;
       setSaving(false);
     }
   }
