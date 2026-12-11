@@ -6,6 +6,7 @@ import HistoricalFxPanel from "./HistoricalFxPanel";
 import { createClient } from "../lib/supabase/client";
 import {
   validateManagementReport,
+  validateManagementReportSource,
   type ManagementFinancial,
   type ManagementSummary,
   type ManagementTenantRisk,
@@ -23,6 +24,15 @@ const financialMetrics = [
 ] as const;
 
 type CompanyOption = { id: string; name: string };
+
+function todayIstanbul(): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
 
 function CompanyComparison({
   companyName,
@@ -55,6 +65,7 @@ function CompanyComparison({
           );
           return;
         }
+        validateManagementReportSource(result.data, candidate.id, todayIstanbul());
         setSummary(validateManagementReport(result.data, []).summary);
       } catch {
         if (active) setError("Karşılaştırılan şirketin raporu yüklenemedi.");
@@ -123,6 +134,7 @@ function ManagementReportingInner({
   const [report, setReport] = useState<{
     summary: Summary;
     risks: Risk[];
+    reportDate: string;
   } | null>(null);
   const [error, setError] = useState("");
   const [currency, setCurrency] = useState("TRY");
@@ -162,7 +174,13 @@ function ManagementReportingInner({
           );
           return;
         }
-        setReport(validateManagementReport(summary.data, riskResult.data));
+        const reportDate = validateManagementReportSource(
+          summary.data, companyId, todayIstanbul(),
+        );
+        setReport({
+          ...validateManagementReport(summary.data, riskResult.data),
+          reportDate,
+        });
       } catch {
         if (active) setError("Yönetici raporu yüklenemedi.");
       }
@@ -191,6 +209,7 @@ function ManagementReportingInner({
           <h2 className="text-xl font-semibold">Analiz ve Raporlar</h2>
           <p className="text-sm text-slate-600">
             {companyName} · Gayrimenkul ve kira göstergeleri
+            {report && " · Rapor tarihi: " + report.reportDate + " (İstanbul)"}
           </p>
         </div>
         <select
