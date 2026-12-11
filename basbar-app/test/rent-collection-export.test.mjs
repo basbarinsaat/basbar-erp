@@ -67,3 +67,11 @@ test("Hatalı mahsubun, bozuk tutarın ve kayıp referansın CSV üretmesi engel
   assert.throws(() => exportRentCollectionRegisterCsv(rows, [], [],
     false, "2026-02-30"));
 });
+
+test("Gelecekteki veya geçersiz tahsilat tarihi geçmiş CSV'de normal işlem gibi görünmez", () => {
+  for (const date of ["2026-12-12", "2026-02-30", "not-date"]) {
+    assert.throws(() => exportRentCollectionRegisterCsv([
+      row("future", { collection_date: date }),
+    ], [], [allocation("future", 0, "1200.25")], true, asOf));
+  }
+});
