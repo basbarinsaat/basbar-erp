@@ -59,3 +59,17 @@ test("Ondalık kuruş korunur, negatif iade ve para birimi birimi işlenir", () 
   assert.equal(toForeignCents(10000n, "200", 100), 5000n);
   assert.throws(() => toForeignCents(100n, "0"));
 });
+
+
+test("TCMB alış kuru satıştan yüksek olamaz; hatalı bülten finansal rapora alınmaz", () => {
+  const reversed = sampleXml.replace(
+    "<ForexBuying>49.9000</ForexBuying>",
+    "<ForexBuying>50.1000</ForexBuying>",
+  );
+  assert.throws(() => parseTcmbXml(reversed, "2026-12-09"), /USD kur bilgisi geçersiz/);
+  const equal = sampleXml.replace(
+    "<ForexBuying>49.9000</ForexBuying>",
+    "<ForexBuying>50.0000</ForexBuying>",
+  );
+  assert.equal(parseTcmbXml(equal, "2026-12-09").USD.buying, "50.0000");
+});
