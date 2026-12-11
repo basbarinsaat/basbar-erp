@@ -301,3 +301,17 @@ Kullanıcının kararıyla yeni departman/modül başlatılması durduruldu. Kap
 - `management-rent-validation.test.mjs` sentetik regresyon testleri TRY/USD birimleri, aynı kiracı için ayrı para birimleri, mükerrer kaydı, negatif alacağı, NaN/Infinity ve geçersiz kura/kuruş biçimini kapsıyor.
 - Son işlevsel commit `2bd2edc69fe35b1d5566e681b922236af1bceb3a`; iki GitHub Actions koşusu `48742706350` ve `48742713063` **success**. `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` geçti.
 - Canlı Supabase kayıtları, RLS politikaları, çek kapatma, banka teyidi ve `main` dalı değiştirilmedi. Gerçek oturumlu karşılaştırma ve izin kabul testi hâlâ açık.
+
+## 11 Aralık 2026 — İzole Supabase'de alınan çek/senet ve fatura genişleme testleri
+
+**Üretim değil, yalnız `basbar-erp-test` test Supabase projesi kullanıldı.**
+
+**Alınan çek/senet:** `20261211190000_add_received_instrument_custody_unverified.sql` test şemasına uygulandı. Önce migration `BEGIN/ROLLBACK` ile doğrulandı. Test sahibi oturumunda `register_received_instrument` RPC kaydı, kayıtla birlikte denetim olayı, `note_received_instrument` olay notu, şirket bazlı SELECT, diğer şirket için kayıt reddi, doğrudan UPDATE reddi, mükerrer referans (büyük/küçük harf) reddi ve `settled` olay türü reddi gerçek PostgreSQL ile sınandı. BNK viewer kullanıcısında okuma erişimi açık, yazma kapalı. Test sırasında eklenen sentetik belgeler ve olaylar **ROLLBACK** ile geri alındı. `anon` role `register_received_instrument` EXECUTE yetkisi bulunmadığı ayrıca denetlendi. Supabase Security Advisor mevcut public SECURITY DEFINER RPC'leri için genel uyarı gösterir; bağımsız güvenlik incelemesi üretim onay şartıdır.
+
+**Fatura:** `20261211193000_expand_existing_finance_invoice_overview.sql` test projesine uygulandı. Eski `LIMIT 100` üç ayrı kaynaktan kaldırılıp `LIMIT 20000` getirildi. Gerçek PostgreSQL test işleminde sentetik 101 adet uygun şirket/cari/journal/fatura satırı `BEGIN` içinde yazılıp yetkili şirket oturumundan RPC çağrıldı; **101/101 satır döndü**. Sonrasında tüm sentetik satırlar `ROLLBACK` ile geri alındı. Üretimde migration uygulanmadı.
+
+**Node/React kontrolü:** `received-instrument-custody-sql.test.mjs`, `received-instruments.test.mjs`, `finance-invoice-validation.test.mjs`, `finance-cash-report-validation.test.mjs` regresyonları eklendi/güncellendi. Fatura veri kaynağı 20.000 sınırına gelirse eksik mali kaynakla kullanıcı kaydı veya ödeme mahsup işlemi yaptırılmaz. Banka/kasa `get_finance_cash_accounts` raporunda geçersiz tutar, yanlış hesap, mükerrer kaynak/tarih veya bozuk kesinleşmiş mizan bilgisi varsa güvenilir bakiye gösterilmez.
+
+**CI:** `3c6e336cf726e27ff4b4ef2956b1b7385b75f528` işlevsel fatura genişleme sürümü için GitHub Actions `48744417291` ve `48744424131` **success** (`npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`). Daha önce `c8d9d7d` sürümünde TypeScript union-field hatası görülmüş, `f082f939` sürümünde giderilmiştir; `3c6e336c` sonrasında kontroller yeşildir.
+
+**Tam kabul edilmeyenler:** Üretim migration geçişi/rollback onayı, iki şirket arasında gerçek kullanıcılı tarayıcı E2E, gerçek banka teyit kaynağı, iki kişi onaylı tahsilat kapama ve 20.000 üzeri sayfalı mali kayıt testi. Bu adımlar olmadan mevcut modüller tümüyle bitti sayılamaz.
