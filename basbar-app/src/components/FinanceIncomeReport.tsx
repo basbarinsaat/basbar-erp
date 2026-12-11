@@ -5,6 +5,7 @@ import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
 import {
   validateIncomeReport,
+  exportIncomeReportCsv,
   type IncomeReportSnapshot,
 } from "../lib/finance-income-validation";
 
@@ -68,6 +69,27 @@ export default function FinanceIncomeReport({
     formatDecimalCurrency(amount, currency);
   const incomplete = !!report?.unclassified.length;
 
+  function downloadIncomeCsv() {
+    if (!report || !report.entry_count) return;
+    try {
+      const csv = exportIncomeReportCsv(report, currency, start, end);
+      const url = URL.createObjectURL(new Blob([csv], {
+        type: "text/csv;charset=utf-8",
+      }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "TASLAK-donem-gelir-gider-" + currency +
+        "-" + start + "-" + end + ".csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message :
+        "Dönem gelir/gider CSV verisi doğrulanamadı.");
+    }
+  }
+
   return (
     <section className="space-y-3 border-t pt-4">
       <h3 className="font-semibold">Dönem gelir ve gideri</h3>
@@ -79,6 +101,15 @@ export default function FinanceIncomeReport({
         <p>Bu dönem ve para biriminde kesinleşmiş fiş bulunmuyor.</p>
       ) : (
         <>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs text-slate-600">
+              Sistem içinde kesinleşmiş mali fişler; resmi vergi veya bilanço beyanı değildir.
+            </p>
+            <button type="button" className="rounded-lg border px-3 py-2 text-sm"
+              onClick={downloadIncomeCsv}>
+              Gelir/gider CSV indir
+            </button>
+          </div>
           <dl className="grid gap-3 sm:grid-cols-3">
             {[
               ["Sınıflandırılmış gelir", report.revenue],
