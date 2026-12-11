@@ -9,6 +9,7 @@ import {
 } from "react";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import { requireFinanceWriteReceipt } from "../lib/financial-write-receipt";
 import { validateFinanceInvoiceOverview } from "../lib/finance-invoice-validation";
 import { parseTryCents } from "../lib/tcmb-fx";
 
@@ -343,6 +344,7 @@ function InvoiceReport({
         );
         return;
       }
+      requireFinanceWriteReceipt(result.data);
       refresh("Fatura takip kaydı oluşturuldu.");
     } catch {
       setFeedback("Fatura takip kaydı oluşturulamadı. Tekrar deneyin.");
@@ -416,6 +418,7 @@ function InvoiceReport({
         );
         return;
       }
+      requireFinanceWriteReceipt(result.data);
       pendingRequests.current.delete(requestKey);
       refresh("Ödeme faturaya bağlandı.");
     } catch {
