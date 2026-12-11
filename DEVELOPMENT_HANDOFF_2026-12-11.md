@@ -50,3 +50,15 @@ Kira tarafındaki işlevsel güvenlik kontrollerinden sonra şirket ve para biri
 **Son işlevsel commit:** `becfd4e290b29df2e4789dce652554784e3ce628`. CI sonucu için GitHub Actions `48735085528` ve `48735093849` koşularını doğrula. Önceki `f93f8c09a` commit'inin `48735063880` ve `48735070560` testleri başarılıydı. Bu devir dosyasının kendi commit'i de ayrıca CI tetikler.
 
 Bir sonraki iş: gerçek Supabase izinli oturumla kira ve muhasebe CSV ekranlarının tarayıcı E2E doğrulaması, bankada teyitli ödeme kanıtı şeması ve RLS izolasyon testleri; **üretime otomatik migration veya çek kapatma yok**.
+
+## 11 Aralık 2026 — Kira tahsilatlarında 1.000 kayıt kısıtı ve şirket geçişi
+
+- Geliştirme dalı `abidin/historical-fx-foundation`; temel sürüm `e3d45b5a19f4c5451219e48abb861cc65fe2de45`. Bu turda ilgili dosyalar `finance-pagination.ts`, `finance-pagination.test.mjs` ve `RentCollectionManagement.tsx` oldu.
+- **Çözülen risk:** Supabase/PostgREST istemcisi varsayılan 1.000 satır üstünde kayıtları sessiz eksik döndürebilir. Kira tahsilatları, kira sözleşmeleri, taşınmazlar, kiracılar ve yetki varsa `get_rent_accrual_balances`, `get_rent_collection_balances` RPC sonuçları artık sabit ve şirket kapsamlı sıralamada **500 kayıtlık sayfalara ayrılarak** toplanır.
+- **Güvenlik:** Sorgular her sayfada `company_id` filtresini korur veya şirket kapsamlı RPC yetkisine bağlıdır. `count: exact` istenir; eksik/bozuk/mükerrer ID, sayfa sayısı değişikliği, eksik exact-count, 20.000 satır limiti veya yetki hatasında **kısmi finansal toplam yerine hata** döner. Kaynağın eksik olduğu sırada finansal işlem yapılmaz.
+- **Şirket geçişi:** `RentCollectionManagementInner` artık dış bileşende şirket kimliği anahtarıyla yeniden oluşturulur; önceki şirketin kiracı listesi, onay yetkileri, geçici form verisi veya tahsilat bakiyeleri diğer şirkete taşınmaz.
+- **Testler:** 1.201 tahsilat, tam 500 ve 1.001 sayfa, mükerrer kimlik, RPC `accrual_id` anahtarı, eksik exact count, eşzamanlı değişen tablo sayısı, 20.000 üst limit, yetki hatası ve beklenmedik sayfa boyutu. Tüm kontroller sentetik Node testidir, gerçek yetkili tarayıcı testi değildir.
+- **Son işlevsel commit:** `2f378d70cad83572b66f690fbe25c8d1b10d679d`. Yeni CI `npm ci`, test, TypeScript, lint ve build sonuçlarını GitHub Actions üzerinden yeniden kontrol et. Önceki `7043aed6376631efbe418cea2db251fba37380d7` için her iki CI kontrolü başarılıydı.
+- **Üretim güvenliği:** Yeni migration, kredi tahsilatı, banka fişi, gerçek mali hareket veya canlı Supabase verisi değiştirilmedi. Yetkisiz tablo okumasına kapı açılmadı. Gerçek uygulama testini ve üretim rollback doğrulamasını ayrıca yap.
+
+**Kalan kritik eksikler:** Kalıcı alınan çek/senet RLS defteri; gerçek banka kaynağı doğrulaması; şirketler arası mutabakat ve konsolidasyon; her kritik RPC için oturumlu yetki ve E2E testleri; büyük datasetlerde performans/indeks tasarımı. Bu çalışma yalnız kira tahsilatındaki sessiz veri eksilmesi riskini ele aldı.
