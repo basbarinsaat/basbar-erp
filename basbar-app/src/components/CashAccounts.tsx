@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import { validateFinanceCashReport } from "../lib/finance-cash-report-validation";
 import BankStatementImportPanel from "./BankStatementImportPanel";
 import BankReconciliationRiskDashboard from "./BankReconciliationRiskDashboard";
 import FinanceCashFirstRun from "./FinanceCashFirstRun";
@@ -49,6 +50,8 @@ function CashAccountReport({
     let active = true;
 
     async function load() {
+      setReport(null);
+      setError("");
       try {
         const result = await createClient().rpc("get_finance_cash_accounts", {
           p_company_id: companyId,
@@ -64,10 +67,14 @@ function CashAccountReport({
           );
           return;
         }
-        setReport(result.data as Report);
+        setReport(validateFinanceCashReport(result.data) as Report);
         setError("");
-      } catch {
-        if (active) setError("Banka ve kasa bilgileri yüklenemedi.");
+      } catch (cause) {
+        if (active) {
+          setReport(null);
+          setError(cause instanceof Error ? cause.message :
+            "Banka ve kasa bilgileri doğrulanamadı.");
+        }
       }
     }
 
