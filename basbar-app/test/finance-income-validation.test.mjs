@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateIncomeReport } from "../src/lib/finance-income-validation.ts";
+import {
+  validateIncomeReport,
+  exportIncomeReportCsv,
+} from "../src/lib/finance-income-validation.ts";
 
 const args = ["TRY", "2026-12-01", "2026-12-11"];
 const normal = () => ({
@@ -66,4 +69,26 @@ test("Boş dönem gelir veya kâr uydurmaz", () => {
   assert.equal(validateIncomeReport(noRecords, ...args).result, null);
   noRecords.result = "0";
   assert.throws(() => validateIncomeReport(noRecords, ...args));
+});
+
+test("Dönem gelir/gider CSV'si tehlikeli hesap isimlerini formül olarak çalıştırmaz", () => {
+  const report = normal();
+  report.rows[0].name = '=HYPERLINK("https://example.invalid","x")';
+  const csv = exportIncomeReportCsv(report, ...args);
+  assert.ok(csv.startsWith("\uFEFF"));
+  assert.match(csv, /"'=HYPERLINK\(""https:\/\/example\.invalid"",""x""\)"/);
+  assert.match(csv, /"DÖNEM SONUCU";"799\.50";"MALİ FİŞLERDEN"/);
+  assert.equal(csv.split("\r\n").filter(Boolean).length, 6);
+});
+
+test("Sınıflandırılmamış fişler CSV'de sahte kâr yaratmaz", () => {
+  const report = normal();
+  report.unclassified = ["999"];
+  report.result = null;
+  const csv = exportIncomeReportCsv(report, ...args);
+  assert.match(csv, /DÖNEM SONUCU HESAPLANAMAZ/);
+  assert.match(csv, /"BELİRLENEMEDİ";"KESİN SONUÇ YOK"/);
+  assert.equal(csv.split("\r\n").filter(Boolean).length, 7);
+  report.result = "799.50";
+  assert.throws(() => exportIncomeReportCsv(report, ...args));
 });
