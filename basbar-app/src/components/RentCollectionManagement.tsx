@@ -114,6 +114,12 @@ function RentCollectionManagementInner({
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const operationBusy = useRef(false);
+  // Rent creation and allocation RPCs do not take an idempotency key.
+  // An interrupted response may mean the write succeeded. Fail closed
+  // until the authorized register is reloaded and explicitly reviewed.
+  const unknownWrite = useRef(false);
+  const [needsWriteReview, setNeedsWriteReview] = useState(false);
+  const [readBackReady, setReadBackReady] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -260,6 +266,7 @@ function RentCollectionManagementInner({
         setCanManage(manageResult.data === true);
         setCanPost(postResult.data === true);
         setCanReadBalances(readBalances);
+        if (unknownWrite.current) setReadBackReady(true);
 
       } catch (e) {
         if (!cancelled) {
@@ -356,6 +363,10 @@ function RentCollectionManagementInner({
     }>,
     success: string
   ) {
+    if (unknownWrite.current) {
+      setError("Önce tahsilat kayıtlarını yenileyip önceki işlemi inceleyin.");
+      return;
+    }
     if (operationBusy.current || loading || loadError || collectionCalculation.error) return;
     operationBusy.current = true;
     setSaving(true);
@@ -375,7 +386,10 @@ function RentCollectionManagementInner({
       setReload((r) => r + 1);
 
     } catch {
-      setError("İşlem sonucu doğrulanamadı. Tekrar işlem yapmadan önce kayıtları yenileyiniz.");
+      unknownWrite.current = true;
+      setNeedsWriteReview(true);
+      setReadBackReady(false);
+      setError("İşlem yanıtı doğrulanamadı. Aynı tahsilatı veya mahsubu yeniden göndermeyin; kayıtları yenileyerek kontrol edin.");
     } finally {
       operationBusy.current = false;
       setSaving(false);
@@ -525,10 +539,30 @@ function RentCollectionManagementInner({
       </div>
 
       {(error || loadError) && (
-        <div className="bg-red-900/30 text-red-300 p-4 rounded-lg">
+        <div role="alert" className="bg-red-900/30 text-red-300 p-4 rounded-lg">
           {loadError || error}
         </div>
       )}
+      {needsWriteReview && (
+        <div role="alert" className="space-y-2 rounded-lg border border-amber-500 p-3 text-sm text-amber-100">
+          <p>Önceki tahsilat/mahsup işleminin sonucu belirsiz. Aynı işlemi tekrarlamak mükerrer tahsilat veya mahsup doğurabilir.</p>
+          <button type="button" className={buttonClass} disabled={loading || saving}
+            onClick={() => { setReadBackReady(false); setReload((r) => r + 1); }}>
+            Tahsilat kayıtlarını yeniden yükle
+          </button>
+          {readBackReady && !loadError && !loading && (
+            <button type="button" className="ml-2 rounded-lg border border-amber-400 px-3 py-2"
+              onClick={() => {
+                unknownWrite.current = false;
+                setNeedsWriteReview(false);
+                setReadBackReady(false);
+                setError("");
+              }}>
+              Yenilenen kayıtları kontrol ettim
+            </button>
+          )}
+        </div>
+      )
 
       {message && (
         <div className="bg-green-900/30 text-green-300 p-4 rounded-lg">
