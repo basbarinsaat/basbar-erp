@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import RentalReportingHistory from "./RentalReportingHistory";
 import HistoricalFxPanel from "./HistoricalFxPanel";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 
 type Financial = {
   currency: string;
@@ -151,19 +152,24 @@ function ManagementReportingInner({
         const args = { p_company_id: companyId };
         const [summary, risks] = await Promise.all([
           db.rpc("get_rent_report_summary", args),
-          db.rpc("get_rent_tenant_risk_report", args),
+          loadCompleteFinanceRows<Risk>(
+            (from, to) => db.rpc(
+              "get_rent_tenant_risk_report", args, { count: "exact" },
+            ).order("tenant_id").order("currency").range(from, to),
+            20000,
+            (row) => row.tenant_id + "|" + row.currency,
+          ),
         ]);
         if (!active) return;
-        const failure = summary.error ?? risks.error;
-        if (failure || !summary.data || !Array.isArray(risks.data)) {
+        if (summary.error || !summary.data) {
           setError(
-            failure?.code === "42501"
+            summary.error?.code === "42501"
               ? "Bu şirketin kira göstergelerini görüntüleme yetkiniz yok."
               : "Yönetici raporu yüklenemedi.",
           );
           return;
         }
-        setReport({ summary: summary.data, risks: risks.data });
+        setReport({ summary: summary.data as Summary, risks });
       } catch {
         if (active) setError("Yönetici raporu yüklenemedi.");
       }
