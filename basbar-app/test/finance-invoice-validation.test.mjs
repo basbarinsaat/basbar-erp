@@ -67,7 +67,7 @@ test("Ters kayıtta kalan sıfır ama muhasebe alacağı otomatik tahsil edilmi�
     .invoices[0].status, "reversed");
 });
 
-test("Kaynak sınırındaki 100 satırın tamamlandığı varsayılmaz", () => {
+test("100 kayıt artık tam görülebilir, 20000 üst sınırında eksik rapor engellenir", () => {
   for (const key of ["invoices", "invoice_sources", "payment_sources"]) {
     const report = overview();
     report[key] = Array.from({ length: 100 }, (_, i) =>
@@ -75,7 +75,13 @@ test("Kaynak sınırındaki 100 satırın tamamlandığı varsayılmaz", () => {
       key === "payment_sources" ? paymentSource(String(i)) : {
         ...paymentSource(String(i)), amount: "100.25",
       });
-    assert.throws(() => validateFinanceInvoiceOverview(report), /100 kayıt sınırına/);
+    assert.equal(validateFinanceInvoiceOverview(report)[key].length, 100);
+    report[key] = Array.from({ length: 20000 }, (_, i) =>
+      key === "invoices" ? invoice(String(i)) :
+      key === "payment_sources" ? paymentSource(String(i)) : {
+        ...paymentSource(String(i)), amount: "100.25",
+      });
+    assert.throws(() => validateFinanceInvoiceOverview(report), /20000 kayıt sınırına/);
   }
 });
 
