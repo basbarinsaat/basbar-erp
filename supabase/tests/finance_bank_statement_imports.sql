@@ -1,31 +1,33 @@
+-- SAFE REPEATABLE TEST: everything is rolled back even on success.
+BEGIN;
 -- Isolated project only. Use inside one BEGIN + base project ledger migration
 -- + bank-import migration + this fixture, followed by ROLLBACK.
 INSERT INTO auth.users(id,email) VALUES
- ('e1000000-0000-4000-8000-000000000001','bankimport-owner-a@example.test'),
- ('e1000000-0000-4000-8000-000000000002','bankimport-viewer-a@example.test'),
- ('e1000000-0000-4000-8000-000000000003','bankimport-owner-b@example.test'),
- ('e1000000-0000-4000-8000-000000000004','bankimport-bnk-manager@example.test'),
- ('e1000000-0000-4000-8000-000000000005','bankimport-bnk-viewer@example.test');
+ ('f8100000-0000-4000-8000-000000000001','bankimport-owner-a-v2@example.test'),
+ ('f8100000-0000-4000-8000-000000000002','bankimport-viewer-a-v2@example.test'),
+ ('f8100000-0000-4000-8000-000000000003','bankimport-owner-b-v2@example.test'),
+ ('f8100000-0000-4000-8000-000000000004','bankimport-bnk-manager-v2@example.test'),
+ ('f8100000-0000-4000-8000-000000000005','bankimport-bnk-viewer-v2@example.test');
 INSERT INTO public.companies(id,code,name) VALUES
- ('e2000000-0000-4000-8000-000000000001','BANKIMP-A','Banka import test A'),
- ('e2000000-0000-4000-8000-000000000002','BANKIMP-B','Banka import test B');
+ ('f8200000-0000-4000-8000-000000000001','BIMPX2-A','Banka import test A'),
+ ('f8200000-0000-4000-8000-000000000002','BIMPX2-B','Banka import test B');
 INSERT INTO public.company_memberships(company_id,user_id,role) VALUES
- ('e2000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000001','owner'),
- ('e2000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000002','viewer'),
- ('e2000000-0000-4000-8000-000000000002','e1000000-0000-4000-8000-000000000003','owner'),
- ('e2000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000004','viewer'),
- ('e2000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000005','viewer');
+ ('f8200000-0000-4000-8000-000000000001','f8100000-0000-4000-8000-000000000001','owner'),
+ ('f8200000-0000-4000-8000-000000000001','f8100000-0000-4000-8000-000000000002','viewer'),
+ ('f8200000-0000-4000-8000-000000000002','f8100000-0000-4000-8000-000000000003','owner'),
+ ('f8200000-0000-4000-8000-000000000001','f8100000-0000-4000-8000-000000000004','viewer'),
+ ('f8200000-0000-4000-8000-000000000001','f8100000-0000-4000-8000-000000000005','viewer');
 INSERT INTO public.departments(id,company_id,code,name) VALUES
- ('e3000000-0000-4000-8000-000000000001','e2000000-0000-4000-8000-000000000001','BNK','Banka departmanı');
+ ('f8300000-0000-4000-8000-000000000001','f8200000-0000-4000-8000-000000000001','BNK','Banka departmanı');
 INSERT INTO public.department_memberships(company_id,department_id,user_id,role) VALUES
- ('e2000000-0000-4000-8000-000000000001','e3000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000004','manager'),
- ('e2000000-0000-4000-8000-000000000001','e3000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000005','viewer');
+ ('f8200000-0000-4000-8000-000000000001','f8300000-0000-4000-8000-000000000001','f8100000-0000-4000-8000-000000000004','manager'),
+ ('f8200000-0000-4000-8000-000000000001','f8300000-0000-4000-8000-000000000001','f8100000-0000-4000-8000-000000000005','viewer');
 
 SET LOCAL ROLE authenticated;
 DO $test$
 DECLARE
- ca uuid := 'e2000000-0000-4000-8000-000000000001';
- cb uuid := 'e2000000-0000-4000-8000-000000000002';
+ ca uuid := 'f8200000-0000-4000-8000-000000000001';
+ cb uuid := 'f8200000-0000-4000-8000-000000000002';
  today date := (now() AT TIME ZONE 'Europe/Istanbul')::date;
  base_rows jsonb;
  changed_rows jsonb;
@@ -33,7 +35,7 @@ DECLARE
  original_id uuid;
  denied boolean;
 BEGIN
- PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000001',true);
+ PERFORM set_config('request.jwt.claim.sub','f8100000-0000-4000-8000-000000000001',true);
  PERFORM public.save_finance_account(ca,'102','Banka A','asset',true);
  PERFORM public.save_finance_account(ca,'103','Diğer banka A','asset',true);
  PERFORM public.set_finance_cash_account(ca,'102','bank');
@@ -132,7 +134,7 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'Tek dosyada mükerrer banka hareketi kabul edildi'; END IF;
 
  -- Viewer without FIN/BNK privileges must not see or import A's bank files.
- PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000002',true);
+ PERFORM set_config('request.jwt.claim.sub','f8100000-0000-4000-8000-000000000002',true);
  IF EXISTS(SELECT 1 FROM public.finance_bank_statement_rows WHERE company_id=ca)
  THEN RAISE EXCEPTION 'Yetkisiz şirket üyesi ekstreyi gördü'; END IF;
  denied:=false;
@@ -144,7 +146,7 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'Viewer banka ekstresi yükledi'; END IF;
 
  -- BNK department manager may import, but BNK viewer may only read.
- PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000004',true);
+ PERFORM set_config('request.jwt.claim.sub','f8100000-0000-4000-8000-000000000004',true);
  IF NOT EXISTS (SELECT 1 FROM public.finance_bank_statement_rows WHERE company_id=ca)
  THEN RAISE EXCEPTION 'BNK müdürü banka hareketlerini göremedi'; END IF;
  response:=public.import_finance_bank_statement(
@@ -155,7 +157,7 @@ BEGIN
  IF (response->>'inserted')::int<>1
  THEN RAISE EXCEPTION 'BNK müdürü geçerli ekstre kaydedemedi'; END IF;
 
- PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000005',true);
+ PERFORM set_config('request.jwt.claim.sub','f8100000-0000-4000-8000-000000000005',true);
  IF NOT EXISTS (SELECT 1 FROM public.finance_bank_statement_rows WHERE company_id=ca)
  THEN RAISE EXCEPTION 'BNK gözlemcisi kendi şirketinin ekstresini göremedi'; END IF;
  denied:=false;
@@ -167,7 +169,7 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'BNK gözlemcisi banka ekstresi yazdı'; END IF;
 
  -- Another company's owner must not read or import A's bank file.
- PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000003',true);
+ PERFORM set_config('request.jwt.claim.sub','f8100000-0000-4000-8000-000000000003',true);
  IF EXISTS(SELECT 1 FROM public.finance_bank_statement_imports WHERE company_id=ca)
    OR EXISTS(SELECT 1 FROM public.finance_bank_statement_rows WHERE company_id=ca)
  THEN RAISE EXCEPTION 'Şirketler arası banka verisi sızdı'; END IF;
@@ -185,3 +187,7 @@ BEGIN
  THEN RAISE EXCEPTION 'Manuel referanslı çek kapatma hâlâ açık'; END IF;
 END
 $test$;
+
+RESET ROLE;
+ROLLBACK;
+SELECT 'Bank statement ingestion isolated rollback acceptance PASS' AS result;
