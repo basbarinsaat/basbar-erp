@@ -29,10 +29,20 @@ export default function ProjectHistoricalFxReport({
     totals: HistoricalProjectFxTotals;
   } | null>(null);
 
-  const events = useMemo(
-    () => collectHistoricalProjectEvents(documents, payments, asOf),
-    [documents, payments, asOf],
-  );
+  const eventResult = useMemo(() => {
+    try {
+      return {
+        events: collectHistoricalProjectEvents(documents, payments, asOf),
+        error: "",
+      };
+    } catch (error) {
+      return {
+        events: [] as ReturnType<typeof collectHistoricalProjectEvents>,
+        error: error instanceof Error ? error.message : "Proje kaynak kayıtları geçersiz.",
+      };
+    }
+  }, [documents, payments, asOf]);
+  const { events } = eventResult;
   const key = useMemo(
     () => JSON.stringify(events.map((event) => [
       event.id, event.date, event.amountCents.toString(),
@@ -42,7 +52,7 @@ export default function ProjectHistoricalFxReport({
   const totals = result?.key === key ? result.totals : null;
 
   async function calculate() {
-    if (!events.length || loading) return;
+    if (!events.length || eventResult.error || loading) return;
     const uniqueDays = [...new Set(events.map((event) => event.date))];
     if (uniqueDays.length > 90) {
       setMessage("90 farklı işlem gününden fazlası için dönem veya proje seçimini daraltın.");
@@ -116,7 +126,7 @@ export default function ProjectHistoricalFxReport({
         </label>
         <button
           type="button"
-          disabled={loading || events.length === 0}
+          disabled={loading || !!eventResult.error || events.length === 0}
           onClick={() => { void calculate(); }}
           className="rounded-lg bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-50"
         >
@@ -129,8 +139,9 @@ export default function ProjectHistoricalFxReport({
         </span>
       </div>
 
+      {eventResult.error && <p role="alert" className="text-sm text-red-700">{eventResult.error}</p>}
       {message && <p role="alert" className="text-sm text-amber-900">{message}</p>}
-      {!events.length && <p className="text-sm text-slate-600">Bu rapor tarihinde TL hareketi bulunmuyor.</p>}
+      {!events.length && !eventResult.error && <p className="text-sm text-slate-600">Bu rapor tarihinde TL hareketi bulunmuyor.</p>}
       {events.length > 0 && !totals && !loading && (
         <p className="text-sm text-slate-600">
           Hesaplamayı başlatın. İşlemler değişirse yeniden hesaplamak gerekir.
