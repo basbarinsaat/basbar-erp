@@ -18,7 +18,7 @@ function toCents(value: unknown): bigint {
   // PostgreSQL numeric::text is a decimal string. Never round unknown
   // precision or coerce a missing value to zero in a financial report.
   if (typeof value !== "string" ||
-      !/^-?(?:0|[1-9]\\d{0,20})(?:\\.\\d{1,2})?$/.test(value)) {
+      !/^-?(?:0|[1-9]\d{0,20})(?:\.\d{1,2})?$/.test(value)) {
     throw new Error("Kira geçmişinde eksik veya geçersiz mali tutar.");
   }
   const negative = value.startsWith("-");
@@ -59,7 +59,7 @@ export function validateRentalReportingHistory(
   raw: unknown,
   referenceMonth = currentMonthIstanbul(),
 ): RentalHistory {
-  if (!/^\\d{4}-\\d{2}$/.test(referenceMonth) ||
+  if (!/^\d{4}-\d{2}$/.test(referenceMonth) ||
       !isValidIsoDate(referenceMonth + "-01") ||
       !isRecord(raw) || !Array.isArray(raw.months) ||
       raw.months.length !== 12) {
