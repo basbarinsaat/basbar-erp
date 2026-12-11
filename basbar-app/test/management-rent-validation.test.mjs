@@ -88,3 +88,17 @@ test("Boş rapor geçerli olabilir; yanlış biçimlendirilmiş RPC gövdesi ola
   assert.throws(() => validateManagementReport(null, []));
   assert.throws(() => validateManagementReport(summary(), null));
 });
+
+test("Kiracı riski şirketin genel gecikmiş alacağını aşamaz", () => {
+  const broken = summary();
+  broken.financials[0].overdue_receivable = 500.00;
+  assert.throws(() => validateManagementReport(broken, risks()), /şirket gecikmiş alacak/);
+
+  const missing = summary();
+  missing.financials = missing.financials.filter((item) => item.currency !== "USD");
+  assert.throws(() => validateManagementReport(missing, risks()), /şirket gecikmiş alacak/);
+
+  const valid = summary();
+  valid.financials[0].overdue_receivable = 1000.25;
+  assert.equal(validateManagementReport(valid, risks()).risks.length, 2);
+});
