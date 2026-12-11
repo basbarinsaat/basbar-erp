@@ -8,7 +8,7 @@ import {
   type ProjectFxDocument,
   type ProjectFxPayment,
 } from "../lib/project-historical-fx";
-import { formatCents, type TcmbRates } from "../lib/tcmb-fx";
+import { formatCents, validateTcmbRates, type TcmbRates } from "../lib/tcmb-fx";
 
 type RateSide = "selling" | "buying";
 
@@ -68,7 +68,7 @@ export default function ProjectHistoricalFxReport({
               response.status + ").");
           }
           const parsed: unknown = await response.json();
-          rates[date] = parsed as TcmbRates;
+          rates[date] = validateTcmbRates(parsed, date);
         }
       }
       await Promise.all(
