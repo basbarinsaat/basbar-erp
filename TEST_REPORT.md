@@ -356,3 +356,19 @@ Başarılı SQL kabul dosyaları ve kapsamı:
 **Son işlevsel kod commit'i:** `6324c0582b4ff193e5348d7b239b673424f69600` — faturalar 50'lik kullanıcı görünüm sayfalamasına alındı ve mahsup RPC'sinden önce hem kalan fatura bakiyesi hem kullanılabilir ödeme tutarı **BigInt kuruş** olarak kontrol edildi. Bu commit'in iki GitHub Actions koşusu `48745237832` ve `48745230493` **success** (Node test, typecheck, lint, build). Son SQL test commit'i `81fbaa09cdaaa637772061474ee4fef2794a51f0` için de `48745751413` ve `48745748409` **success**.
 
 **Migration farkı:** Test projesinde `add_received_instrument_custody_unverified`, `expand_existing_finance_invoice_overview`, `version_invoice_overview_source_limit` migration'ları uygulanmış ve doğrulanmıştır. Üretim Supabase projesinde **bu üç migration yoktur**; üretim şeması ve gerçek mali kayıtlar değişmedi. Bu testler doğrulanmamış gerçek banka ekstresini finansal kanıt veya bağımsız banka entegrasyonu yerine geçirmez.
+
+
+## 11 Aralık 2026 — İlave mevcut-modül güvenlik ve tekrarlama kapanışı
+
+**Kapsam:** Yeni modül yok. Banka ekstresi, mali fiş ve alınan çek/senet modüllerinin mevcut kullanıcı iş akışları güçlendirildi.
+
+- `bank-statement-import-validation.ts`: Banka CSV'si kaydedilmeden önce veritabanı RPC'sinin gerçek 1–1000 satır, banka hesabı kodu, 6–120 karakter işlem numarası, tarih, para birimi, şirket ve numeric(18,2) sınırlarına göre yeniden doğrulanır. Sunucu `import_id`, `inserted`, `reused` ve `already_imported` yanıtı dosya satır sayısıyla tutarlı değilse başarı mesajı üretilmez. Eklenen test: `bank-statement-import-validation.test.mjs`.
+- `finance-journal-request.ts`: Bağlantı kesintisinden sonra **değişmemiş** mali fiş aynı request UUID ile yeniden denenir. Şirket, tarih, tutar, hesap, açıklama veya kaynak değişirse eski idempotency anahtarı yeniden kullanılmaz. Hatalı imza biçimi güvenle reddedilir. Test: `finance-journal-request.test.mjs`.
+- `BankStatementPreview.tsx`: Yeni CSV seçilirken eski ekstre ve olası eşleşmeleri derhal temizlenir; input, asenkron okuma öncesinde sıfırlanır. Temsili örnek kurulamazsa gerçek CSV satırları görünür kalmaz.
+- `received-instrument-receipt.ts`: Alınan çek/senet kalıcı kaydı ve append-only olay notu, sunucunun geçerli UUID kimliği dönmesiyle teyit edilir. Hatalı/boş RPC yanıtı başarı ilan edilmez; banka teyidi veya gerçek nakit girişi yine varsayılmaz. Test: `received-instrument-receipt.test.mjs`.
+
+**Otomatik doğrulama:** Son işlevsel kod commit'i `9ffd88a5ca7ab5e1bbebc508cad488e3843de44f` için GitHub Actions koşuları `48784166681` ve `48784157258` **success**. `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`, oturumsuz /login, ana sayfa yönlendirmesi ve TCMB API HTTP smoke kontrolleri çalıştı. Vercel önizlemesi `READY`: `basbar-7zdhghd0u-ba-s-bar.vercel.app`.
+
+**İzole PostgreSQL tekrar kabulü:** `finance_bank_statement_imports.sql`, `received_instrument_custody.sql`, `finance_journal.sql` gerçek SQL testleri ayrı ayrı başarılı; `BEGIN/ROLLBACK` ile çalıştı.
+
+**Devam eden canlı kabul sınırı:** Üretim Supabase migration'ları, yetkili tarayıcı E2E, banka kaynak/hesap sahipliği ve iki kişi teyidi yapılmadı. Üretimdeki 37 maddelik ön kontrol bir önceki incelemede 22/37 idi. `main` ve canlı finans kayıtları değiştirilmedi. 
