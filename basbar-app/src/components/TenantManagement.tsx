@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import {
@@ -51,6 +51,7 @@ export default function TenantManagement({
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const writeBusy = useRef(false);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [message, setMessage] = useState("");
@@ -170,7 +171,7 @@ export default function TenantManagement({
   }
 
   async function saveTenant() {
-    if (!canManage || saving || loading) return;
+    if (writeBusy.current || !canManage || saving || loading) return;
 
     setFormError("");
 
@@ -208,6 +209,7 @@ export default function TenantManagement({
       payload[field.key] = form[field.key]?.trim() || null;
     });
 
+    writeBusy.current = true;
     setSaving(true);
 
     try {
@@ -237,6 +239,11 @@ export default function TenantManagement({
         return;
       }
 
+      if (!result.data || typeof result.data.id !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.data.id) ||
+          (editingId && result.data.id !== editingId)) {
+        throw new Error("Kayıt kimliği sunucuyla doğrulanamadı.");
+      }
       setMessage("Kiracı başarıyla kaydedildi.");
       setShowForm(false);
       setForm({});
@@ -245,6 +252,7 @@ export default function TenantManagement({
     } catch {
       setFormError("Kayıt sırasında hata oluştu.");
     } finally {
+      writeBusy.current = false;
       setSaving(false);
     }
   }
