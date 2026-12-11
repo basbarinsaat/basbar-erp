@@ -323,3 +323,36 @@ Kullanıcının kararıyla yeni departman/modül başlatılması durduruldu. Kap
 - `finance-invoice-validation.test.mjs` içine eski/yenilenmiş RPC kapasite regresyonu eklendi. İlk `02395e066` commit'indeki yeni sınır testi eski fixture'da sürüm alanı olmadığından başarısız oldu. `0bcb8be955442789b98e57b493a48023ab011efa` düzeltmesiyle iki kapasite senaryosu ayrıldı.
 - Son işlevsel commit `0bcb8be955442789b98e57b493a48023ab011efa` için `48744701508` GitHub Actions koşusu **success**; ikinci koşu `48744694435` henüz ayrıca son durumuyla doğrulanmalıdır. Vercel ilgili commit'in önizlemesini **READY** olarak derledi.
 - Gerçek şirket üretim Supabase şemasında migration **uygulanmadı**. Fatura mutabakatı, yasal belge doğrulaması ve gerçek tarayıcı kabulü tamamlandı iddiası yoktur.
+
+## 11 Aralık 2026 — Mevcut modüller için kapsamlı SQL kabul koşusu
+
+**Çalışma alanı:** yalnız `basbar-erp-test` izole Supabase projesi. Aşağıdaki her senaryo `BEGIN/ROLLBACK` ile yürütüldü, gerçek kullanıcı/şirket verisi veya üretim finans kayıtları değiştirilmedi.
+
+Başarılı SQL kabul dosyaları ve kapsamı:
+
+1. `supabase/tests/received_instrument_custody.sql` — şirket bazlı RLS, owner/viewer, nakit olmayan nominal belge, olay günlüğü, mükerrer referans ve yetkisiz tahsilat engeli.
+2. `supabase/tests/finance_invoices.sql` — fatura kaydı, kısmi mahsup, tekrarlama güvenliği, ters kayıt, tarih/kur ve FAT rol sınırı.
+3. `supabase/tests/finance_journal.sql` — çift taraflı fişler, keskin kuruş, idempotence, denetim ve rol sınırı.
+4. `supabase/tests/finance_cash_accounts.sql` — banka/kasa kontrol hesabı, bakiye, ters kayıt, farklı para birimleri.
+5. `supabase/tests/finance_counterparties.sql` — cari hesap sınıfı, bakiye yönü, rol ve audit.
+6. `supabase/tests/construction_project_cost_ledger.sql` — proje maliyetinin şirket sınırı ve yazma yetkisi.
+7. `supabase/tests/finance_bank_statement_imports.sql` — ekstre kaynak ve mükerrer koruması, şirket rol ayrımı ve teyitsiz çek kapatma engeli.
+8. `supabase/tests/project_cheque_match_reviews.sql` — iki kişi incelemesi, şirket izolasyonu, çakışan çek/banka satırı ve yorum/audit.
+9. `supabase/tests/rental_company_isolation.sql` — iki şirket ve yetkili/yetkisiz kira RPC.
+10. `supabase/tests/rental_table_access.sql` — 48 tablo görünürlüğü ve 9 mali kontrol.
+11. `supabase/tests/rent_cash_flow_projection.sql` — kira nakit akış projeksiyonu, KDV, artış, tarih/para birimi.
+12. `supabase/tests/rent_reporting_history.sql` — geçmiş dönem, yıllık toplam, taslak ayrımı.
+13. `supabase/tests/finance_account_plan.sql` — hesap sınıfları, pasif hesaba kayıt engeli ve audit.
+14. `supabase/tests/finance_income_report.sql` — gelir gider, ters kayıt, mali tarih ve izinler.
+15. `supabase/tests/finance_trial_balance.sql` — açılış/hareket/kapanış, para birimi ve şirket.
+16. `supabase/tests/finance_journal_reversals.sql` — ters kayıt, mükerrer ters işlem, kaynak koruma.
+17. `supabase/tests/property_investment_report.sql` — yatırım tutarları, bilinmeyen tutarlar, para birimleri.
+18. `supabase/tests/finance_cash_control_atomic.sql` — atomik kasa/banka kontrol hesabı açılışı, tekrar ve rollback.
+
+**Ek gerçek PostgreSQL testi:** 101 adet sentetik şirket/cari/fiş/fatura kaydı `BEGIN/ROLLBACK` içinde oluşturuldu ve `get_finance_invoice_overview` fonksiyonu 101/101 döndürdü. 200,05 TRY kısmi mahsup, aynı talep ID'sinin yinelenmesi, fazla mahsup reddi, 800,20 TRY kalan bakiye, ödeme fişi ters kaydından sonra 1.000,25 TRY bakiye ve tek audit kontrol edildi.
+
+**Kalıcı fixture engeli düzeltmesi:** Eski `finance_bank_statement_imports.sql` ve `project_cheque_match_reviews.sql` dosyaları çevresinde işlem başlangıcı/geri alma gerektiriyordu. Artık test dosyalarının kendi içinde `BEGIN/RESET ROLE/ROLLBACK` var; yeni çakışmasız sentetik şirket/kimliklerle **aynen kaynak koddan** iki test tekrar çalıştırıldı ve başarılı oldu.
+
+**Son işlevsel kod commit'i:** `6324c0582b4ff193e5348d7b239b673424f69600` — faturalar 50'lik kullanıcı görünüm sayfalamasına alındı ve mahsup RPC'sinden önce hem kalan fatura bakiyesi hem kullanılabilir ödeme tutarı **BigInt kuruş** olarak kontrol edildi. Bu commit'in iki GitHub Actions koşusu `48745237832` ve `48745230493` **success** (Node test, typecheck, lint, build). Son SQL test commit'i `81fbaa09cdaaa637772061474ee4fef2794a51f0` için de `48745751413` ve `48745748409` **success**.
+
+**Migration farkı:** Test projesinde `add_received_instrument_custody_unverified`, `expand_existing_finance_invoice_overview`, `version_invoice_overview_source_limit` migration'ları uygulanmış ve doğrulanmıştır. Üretim Supabase projesinde **bu üç migration yoktur**; üretim şeması ve gerçek mali kayıtlar değişmedi. Bu testler doğrulanmamış gerçek banka ekstresini finansal kanıt veya bağımsız banka entegrasyonu yerine geçirmez.
