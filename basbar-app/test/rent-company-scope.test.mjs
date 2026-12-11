@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  assertRentCompanyRecords, assertRentBalanceBindings,
+  assertRentCompanyRecords, assertRentBalanceBindings, assertRentLeaseRelations,
 } from "../src/lib/rent-company-scope.ts";
 
 const companyId = "basbar";
@@ -50,4 +50,14 @@ test("Yabancı sözleşme, taslak tahsilat ve sahipsiz tahakkuk bakiye toplamın
   assert.throws(() => assertRentBalanceBindings(
     leases, [collection], [], [balance, balance],
   ), /onaylı/);
+});
+
+test("Sözleşme, kiracı ve taşınmaz aynı şirkette bulunmalı", () => {
+  const validLease = [{ id: "lease-a", property_id: "property-a", tenant_id: "tenant-a" }];
+  const properties = [{ id: "property-a" }];
+  const tenants = [{ id: "tenant-a" }];
+  assert.doesNotThrow(() => assertRentLeaseRelations(validLease, properties, tenants));
+  assert.throws(() => assertRentLeaseRelations(validLease, [], tenants), /taşınmazı/);
+  assert.throws(() => assertRentLeaseRelations(validLease, properties, []), /kiracısı/);
+  assert.doesNotThrow(() => assertRentLeaseRelations([], properties, tenants));
 });
