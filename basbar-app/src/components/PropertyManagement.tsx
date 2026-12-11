@@ -976,9 +976,10 @@ setIsOwner(ownerResult.data?.role === "owner");
           </div>
 
           <p className="mt-5 text-xs text-slate-500">
-            Mali değerler yalnızca yetkili kullanıcılar tarafından düzenlenebilir. Taşınmaz durumları henüz düzenlenemez. Bilinmeyen değerler sıfır olarak kabul edilmez. bu ekranda
-            değiştirilemez. Bilinmeyen değerler sıfır olarak
-            kabul edilmez.
+            Taşınmazın mali bilgileri ve kullanım durumu yalnız yetkili
+            kişilerce, işlem geçmişi tutularak güncellenebilir. Bilinmeyen
+            değerler sıfır sayılmaz; mali özetler şirket ve para birimi
+            ayrımı korunarak hesaplanır.
           </p>
 
         </>
