@@ -89,3 +89,48 @@ export function validateIncomeReport(
   }
   return report;
 }
+
+const csvCell = (value: string) => {
+  const safe = /^[\s\u0000-\u001f]*[=+\-@]/u.test(value)
+    ? "'" + value : value;
+  return '"' + safe.replaceAll('"', '""') + '"';
+};
+
+/** Read-only, formula-safe journal classification export. */
+export function exportIncomeReportCsv(
+  report: IncomeReportSnapshot,
+  currency: string,
+  start: string,
+  end: string,
+): string {
+  validateIncomeReport(report, currency, start, end);
+  const lines = [[
+    "Dönem Başlangıcı", "Dönem Bitişi", "Para Birimi",
+    "Hesap Kodu", "Hesap Adı", "Sınıf",
+    "Tutar", "Sınıflandırma / Hesaplama Durumu",
+  ].map(csvCell).join(";")];
+  for (const row of report.rows) {
+    lines.push([
+      start, end, currency, row.code, row.name,
+      row.kind === "revenue" ? "GELİR" : "GİDER",
+      row.amount, "SINIFLANDIRILDI",
+    ].map(csvCell).join(";"));
+  }
+  for (const code of report.unclassified) {
+    lines.push([
+      start, end, currency, code, "HESAP PLANI TANIMI EKSİK",
+      "SINIFLANDIRILMAMIŞ", "", "DÖNEM SONUCU HESAPLANAMAZ",
+    ].map(csvCell).join(";"));
+  }
+  for (const [label, value] of [
+    ["SINIFLANDIRILMIŞ GELİR", report.revenue],
+    ["SINIFLANDIRILMIŞ GİDER", report.expense],
+    ["DÖNEM SONUCU", report.result ?? "BELİRLENEMEDİ"],
+  ]) {
+    lines.push([
+      start, end, currency, "", "", label, value,
+      report.result === null ? "KESİN SONUÇ YOK" : "MALİ FİŞLERDEN",
+    ].map(csvCell).join(";"));
+  }
+  return "\uFEFF" + lines.join("\r\n") + "\r\n";
+}
