@@ -3,6 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import PropertyFinancials from "./PropertyFinancials";
 import PropertyStatus from "./PropertyStatus";
 import {
@@ -167,32 +168,31 @@ setSelectedFinancialProperty(null);
       try {
         
 const [
-  propertyResult,
+  propertyRows,
   permissionResult,
   financialPermissionResult,
   statusResult,
-  ownerResult
+  ownerResult,
 ] = await Promise.all([
-  supabase
-    .from("properties")
-    .select("*")
-    .eq("company_id", companyId)
-    .order("property_code"),
-
+  loadCompleteFinanceRows<Property>(
+    (from, to) => supabase
+      .from("properties")
+      .select("*", { count: "exact" })
+      .eq("company_id", companyId)
+      .order("property_code")
+      .order("id")
+      .range(from, to),
+  ),
   supabase.rpc("can_manage_properties", {
     p_company_id: companyId,
   }),
-
   supabase.rpc("can_manage_property_financials", {
     p_company_id: companyId,
   }),
-
   supabase.rpc("can_manage_property_status", {
     p_company_id: companyId,
   }),
-
-  supabase
-    .from("company_memberships")
+  supabase.from("company_memberships")
     .select("role")
     .eq("company_id", companyId)
     .eq("is_active", true)
@@ -200,26 +200,16 @@ const [
 ]);
 
 if (cancelled) return;
-
-if (
-  propertyResult.error ||
-  permissionResult.error ||
-  financialPermissionResult.error
-) {
-  setError("Taşınmaz bilgileri veya yetkiler yüklenemedi.");
-  return;
+if (propertyRows.some((p) => p.company_id !== companyId) ||
+    permissionResult.error || financialPermissionResult.error ||
+    statusResult.error || ownerResult.error) {
+  throw new Error("Taşınmaz bilgileri veya yetkiler doğrulanamadı.");
 }
-
-setProperties(propertyResult.data ?? []);
+setProperties(propertyRows);
 setCanManage(permissionResult.data === true);
 setCanManageFinancials(financialPermissionResult.data === true);
-setCanManageStatus(
-  !statusResult.error && statusResult.data === true
-);
-
-setIsOwner(
-  !ownerResult.error && ownerResult.data?.role === "owner"
-);
+setCanManageStatus(statusResult.data === true);
+setIsOwner(ownerResult.data?.role === "owner");
 
 
       } catch {
