@@ -229,3 +229,22 @@ Son işlevsel commit `e00590df802ef23acffa69684dd713776a0f056e` için GitHub Act
 - `exportReceivedInstrumentFollowupCsv` fonksiyonu vadesi geçmiş ve rapor tarihinden itibaren 0–7 gün içinde vadesi gelen alınan çek/senetler için **manuel arama/takip planlama listesi** üretir. Tam raporu yeniden doğruladıktan sonra seçili belgeleri, nominal para birimlerini ve vade farkını güvenli UTF-8 CSV'de yazar; dosya kaynakları bankaca doğrulanmamıştır.
 - Test senaryoları gecikmiş/vade günü/7 gün/8 gün sınırlarını, Excel formülü içeren belge referanslarını, değiştirilen toplamların reddini ve takip edilecek belge olmamasını kapsar.
 - Liste mail, SMS, bildirim veya tahsilat işlemi **göndermez**. Kaynak veriler yalnız tarayıcı taslağından gelir; üretim Supabase şemasına/finans kayıtlarına yazma yapılmadı.
+
+## 11 Aralık 2026 — Kira takibi, tahsilat ve muhasebe kontrol/CSV testleri
+
+Çalışma dalı: `abidin/historical-fx-foundation`. Kaynak baz sürümü `bcd0c115991a7ffb14c08d33b99c3f2edc9cdd83`. Yeni işlevsel son kod `becfd4e290b29df2e4789dce652554784e3ce628`.
+
+**Kesinleştirilmiş CI:** `f93f8c09af0ba99e0c43e63d6e9a888137750f67` için `48735063880` ve `48735070560` GitHub Actions koşuları `success`. Aynı iş akışının Node `npm test`, TypeScript `npm run typecheck`, `npm run lint`, Next.js `npm run build` ve `npm ci` adımları çalışır. Son `becfd4e` için `48735085528` ve `48735093849` koşularının son durumu ayrıca kontrol edilmelidir; sonuç önceden başarılı varsayılmaz.
+
+**Eklenen kontroller / testler:**
+- `rent-collection-followup.test.mjs`: Kesinleşmiş açık kira alacaklarının gecikmiş/7/30/60/90/365 gün sınırları, nominal kuruş toplamları, şirketin yetki kontrolünden geçmiş RPC kaynak ayrımı, para birimleri, mükerrer kayıt, bozuk tutar, formula-safe manuel takip ve bütün alacak vade envanteri CSV'si.
+- `rent-cash-flow-validation.test.mjs`: Tahakkuk edilmemiş kira projeksiyonunda RPC `report_date`, 30/60/90/365 birikimli dönem ve `net + KDV = brüt` doğrulaması. Kesinleşmiş alacaklar projeksiyon toplamına eklenmez.
+- `rent-receivable-horizons.test.mjs`: geçersiz rapor tarihi/para birimi reddi, birikimli vade ve hatalı satırların eksik sonuç uyarısı.
+- `rent-collection-summary.test.mjs`: Kesinleşmiş tahsilatlarla taslak/iptali ayırma, TL/USD ayrımı, `allocated + available = collected` eşitliği, onaysız mahsup ve mükerrer kimlik reddi, yetkisiz alacak/bakiye toplamını `null` tutma.
+- `rent-collection-export.test.mjs`: CSV'de geriye tarih, durum, banka teyitsizliği, kuruş, mahsup, spreadsheet-formula enjeksiyonu ve gelecekteki tahsilat/nesne-prototip ödeme yöntemi reddi.
+- `finance-trial-balance.test.mjs`: Finans mizan hesap bakiyeleri, devir borç/alacak, toplam eşitliği, ters alacak bakiyeleri, CSV formül enjeksiyonu, tarih/para birimi doğrulaması.
+- `finance-income-validation.test.mjs`: Dönem gelir eksi gider, ters hareketler, mükerrer hesap kodları, `unclassified` varsa kesin sonucun boş kalması ve uyarılı CSV.
+
+**Üretim güvenlik sınırları:** Gerçek finans satırları, banka hesapları, şirket kullanıcı izinleri, Supabase üretim şeması, çeklerin kapanışları ve `main` değişmedi. Kaynak CSV'leri yalnız mevcut şirket yetkili RPC/RLS sonucu ile üretilir. E-posta/SMS, hukuki takip ve otomatik tahsilat başlatılmaz. Gerçek kullanıcı oturumlu tarayıcı E2E bu testlerin kapsamına girmez.
+
+Teknik sonraki iş listesi `DEVELOPMENT_HANDOFF_2026-12-11.md` ve `RENT_FOLLOWUP_OPERATIONS.md` belgelerinde tutulur.
