@@ -4,6 +4,8 @@
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { summarizePropertyInventoryMoney } from "../lib/property-inventory-summary";
+import { formatRentReceivable } from "../lib/rent-receivable-horizons";
 import PropertyFinancials from "./PropertyFinancials";
 import PropertyStatus from "./PropertyStatus";
 import {
@@ -249,36 +251,25 @@ setIsOwner(ownerResult.data?.role === "owner");
     (p) => p.gross_area !== null
   ).length;
 
-  function moneySummary(
-    key: "book_value" | "market_value"
-  ) {
-    const known = activeProperties.filter(
-      (p) => p[key] !== null
-    );
-
-    if (known.length === 0) {
+  function moneySummary(key: "book_value" | "market_value") {
+    try {
+      const result = summarizePropertyInventoryMoney(activeProperties, key);
+      if (result.known === 0) {
+        return { value: "—", detail: "Değer bilgisi girilmedi" };
+      }
+      return {
+        value: Object.entries(result.totals)
+          .map(([currency, cents]) =>
+            formatRentReceivable(cents, currency))
+          .join(" / "),
+        detail: `${result.known}/${result.total} taşınmazın değeri biliniyor`,
+      };
+    } catch {
       return {
         value: "—",
-        detail: "Değer bilgisi girilmedi",
+        detail: "Mali kaynak veya kuruş doğrulanamadı; toplam gizlendi.",
       };
     }
-
-    const totals: Record<string, number> = {};
-
-    known.forEach((p) => {
-      totals[p.currency] =
-        (totals[p.currency] ?? 0) + Number(p[key]);
-    });
-
-    return {
-      value: Object.entries(totals)
-        .map(([currency, total]) =>
-          formatMoney(total, currency)
-        )
-        .join(" / "),
-      detail:
-        `${known.length}/${activeProperties.length} taşınmazın değeri biliniyor`,
-    };
   }
 
   const bookSummary = moneySummary("book_value");
