@@ -69,3 +69,43 @@ test("Sunucu sayfa limitine uymayıp fazla kayıt yollarsa durdurur", async () =
       data: page(0, 501), error: null,
     })), /beklenen biçimde/);
 });
+
+test("Eksik ama başarılı görünen sayfa, exact count ile kısmi rapor üretmez", async () => {
+  await assert.rejects(() =>
+    loadCompleteFinanceRows(async () => ({
+      data: page(0, 100),
+      count: 1200,
+      error: null,
+    })), /bazı satırları/);
+});
+
+test("Sayfalama sırasında değişen tablo toplamı finansal raporu durdurur", async () => {
+  await assert.rejects(() =>
+    loadCompleteFinanceRows(async (from) => ({
+      data: page(from, from === 0 ? 500 : 1),
+      count: from === 0 ? 501 : 502,
+      error: null,
+    })), /kaynak sayısı değişti/);
+});
+
+test("Exact sayfa toplamı tam eşitse güvenli veri döner", async () => {
+  const rows = await loadCompleteFinanceRows(async (from) => ({
+    data: page(from, Math.min(500, Math.max(0, 1001 - from))),
+    count: 1001,
+    error: null,
+  }));
+  assert.equal(rows.length, 1001);
+});
+
+test("RPC bakiyeleri accrual_id veya collection_id ile tekil okunabilir", async () => {
+  const rows = await loadCompleteFinanceRows(async () => ({
+    data: [{ accrual_id: "a" }, { accrual_id: "b" }],
+    count: 2,
+    error: null,
+  }), 20000, (r) => r.accrual_id);
+  assert.equal(rows.length, 2);
+  await assert.rejects(() => loadCompleteFinanceRows(async () => ({
+    data: [{ accrual_id: "a" }, { accrual_id: "a" }],
+    error: null,
+  }), 20000, (r) => r.accrual_id), /yinelenen/);
+});
