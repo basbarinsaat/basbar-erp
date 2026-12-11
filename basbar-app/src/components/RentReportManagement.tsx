@@ -9,6 +9,7 @@ import {
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import { validateCompleteJsonbReportRows } from "../lib/jsonb-report-rows";
+import { assertRentReportReconciliation } from "../lib/rent-report-reconciliation";
 
 type Financial = {
   currency: string;
@@ -70,6 +71,9 @@ const money = (v: number | null, currency: string) =>
   v === null
     ? "Belirlenmedi"
     : new Intl.NumberFormat("tr-TR", { style: "currency", currency }).format(v);
+const todayIstanbul = () => new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Istanbul",
+}).format(new Date());
 const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
   dateStyle: "short",
   timeZone: "Europe/Istanbul",
@@ -272,6 +276,10 @@ function RentReportManagementInner({
           (row) => typeof row.tenant_id === "string" &&
             typeof row.currency === "string"
             ? row.tenant_id + "|" + row.currency : undefined,
+        );
+        assertRentReportReconciliation(
+          summaryResult.data, agingResult.data,
+          allReceivables, allRisks, companyId, todayIstanbul(),
         );
         setSummary(summaryResult.data as Summary);
         setAging(agingResult.data as Aging[]);
