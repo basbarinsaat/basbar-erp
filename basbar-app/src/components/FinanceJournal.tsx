@@ -6,6 +6,7 @@ import FinanceTrialBalance from "./FinanceTrialBalance";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
 import { requireFinanceWriteReceipt } from "../lib/financial-write-receipt";
+import { validateFinanceJournalRows } from "../lib/finance-journal-validation";
 import {
   journalPostingKey, resolveJournalRequest,
   type PendingJournalRequest,
@@ -77,11 +78,11 @@ function JournalEntries({
         }
         setLoadingError("");
         setJournal({
-          entries: entries.data,
+          entries: validateFinanceJournalRows(entries.data, localDay()),
           canPost: permission.data === true,
         });
       } catch {
-        if (active) setLoadingError("Mali fişler yüklenemedi.");
+        if (active) setLoadingError("Mali fiş kaynağı yüklenemedi veya kayıtlar doğrulanamadı.");
       }
     }
     void load();
