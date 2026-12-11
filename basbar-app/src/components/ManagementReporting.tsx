@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import RentalReportingHistory from "./RentalReportingHistory";
 import HistoricalFxPanel from "./HistoricalFxPanel";
 import { createClient } from "../lib/supabase/client";
-import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import {
   validateManagementReport,
   type ManagementFinancial,
@@ -138,15 +137,13 @@ function ManagementReportingInner({
       try {
         const db = createClient();
         const args = { p_company_id: companyId };
-        const [summary, risks] = await Promise.all([
+        // This RPC returns one JSONB value containing the complete tenant
+        // risk array, not SETOF rows. PostgREST .order()/.range() modifiers
+        // cannot paginate the nested JSONB array and may reject the query.
+        // Validate the entire server result, including the 20k safety limit.
+        const [summary, riskResult] = await Promise.all([
           db.rpc("get_rent_report_summary", args),
-          loadCompleteFinanceRows<Risk>(
-            (from, to) => db.rpc(
-              "get_rent_tenant_risk_report", args, { count: "exact" },
-            ).order("tenant_id").order("currency").range(from, to),
-            20000,
-            (row) => row.tenant_id + "|" + row.currency,
-          ),
+          db.rpc("get_rent_tenant_risk_report", args),
         ]);
         if (!active) return;
         if (summary.error || !summary.data) {
@@ -157,7 +154,15 @@ function ManagementReportingInner({
           );
           return;
         }
-        setReport(validateManagementReport(summary.data, risks));
+        if (riskResult.error || !Array.isArray(riskResult.data)) {
+          setError(
+            riskResult.error?.code === "42501"
+              ? "Bu şirketin kiracı risk raporunu görüntüleme yetkiniz yok."
+              : "Kiracı risk raporu eksik veya yüklenemedi.",
+          );
+          return;
+        }
+        setReport(validateManagementReport(summary.data, riskResult.data));
       } catch {
         if (active) setError("Yönetici raporu yüklenemedi.");
       }
