@@ -42,3 +42,34 @@ jobs:
         env:
           NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
           NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_example
+      - name: Smoke test actual Next.js HTTP routes
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_example
+        run: |
+          set -euo pipefail
+          npm run start -- -p 3000 > /tmp/basbar-erp-smoke.log 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            status=$(curl --max-time 2 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/login || true)
+            if [ "$status" = "200" ]; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then
+            cat /tmp/basbar-erp-smoke.log
+            echo "Login route never became ready" >&2
+            exit 1
+          fi
+          redirect=$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)
+          if [ "$redirect" != "307" ] && [ "$redirect" != "302" ]; then
+            echo "Unauthenticated home unexpectedly returned HTTP $redirect" >&2
+            exit 1
+          fi
+          bad_fx=$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:3000/api/tcmb-rates?date=invalid')
+          if [ "$bad_fx" != "400" ]; then
+            echo "Malformed FX date unexpectedly returned HTTP $bad_fx" >&2
+            exit 1
+          fi
+          echo "HTTP smoke passed: login 200, anonymous home redirect $redirect, invalid TCMB date 400"
