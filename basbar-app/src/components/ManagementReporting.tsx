@@ -123,7 +123,7 @@ function CompanyComparison({
   );
 }
 
-export default function ManagementReporting({
+function ManagementReportingInner({
   companyId,
   companyName,
   comparisonCompanies,
@@ -295,4 +295,16 @@ export default function ManagementReporting({
       )}
     </section>
   );
+}
+
+/**
+ * Remounting by company discards previous-company financials, tenant risk
+ * records and selected comparison. Authorization stays with each RPC.
+ */
+export default function ManagementReporting(props: {
+  companyId: string;
+  companyName: string;
+  comparisonCompanies: CompanyOption[];
+}) {
+  return <ManagementReportingInner key={props.companyId} {...props} />;
 }
