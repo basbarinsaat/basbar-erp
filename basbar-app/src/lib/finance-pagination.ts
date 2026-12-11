@@ -15,9 +15,11 @@ export type FinancePageResult<T> = {
  * helper provides no permissions; it fails closed on errors, duplicate IDs,
  * missing arrays, over-limit results and malformed page sizes.
  */
-export async function loadCompleteFinanceRows<T extends { id: string }>(
+export async function loadCompleteFinanceRows<T extends object>(
   fetchPage: (from: number, to: number) => PromiseLike<FinancePageResult<T>>,
   maxRows = FINANCE_MAX_ROWS,
+  identify: (row: T) => unknown = (row) =>
+    "id" in row ? row.id : undefined,
 ): Promise<T[]> {
   if (!Number.isSafeInteger(maxRows) || maxRows < FINANCE_PAGE_SIZE) {
     throw new Error("Finansal liste satır limiti geçersiz.");
@@ -32,11 +34,14 @@ export async function loadCompleteFinanceRows<T extends { id: string }>(
       throw new Error("Finansal liste sayfası beklenen biçimde değil.");
     }
     for (const row of result.data) {
-      if (!row || typeof row.id !== "string" || !row.id.trim() ||
-          seen.has(row.id)) {
+      if (!row || typeof row !== "object") {
+        throw new Error("Finansal listede bozuk kayıt var.");
+      }
+      const key = identify(row);
+      if (typeof key !== "string" || !key.trim() || seen.has(key)) {
         throw new Error("Finansal listede yinelenen veya bozuk kayıt kimliği.");
       }
-      seen.add(row.id);
+      seen.add(key);
       rows.push(row);
       if (rows.length > maxRows) {
         throw new Error("Finansal rapor güvenli satır sınırını aşıyor; eksik toplam gösterilmez.");
