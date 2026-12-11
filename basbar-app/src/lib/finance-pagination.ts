@@ -37,7 +37,8 @@ export async function loadCompleteFinanceRows<T extends object>(
     }
     // An otherwise successful truncated RPC response without exact count
     // must never pass for a complete cash or receivables ledger.
-    if (!Number.isSafeInteger(result.count) || result.count < 0) {
+    if (typeof result.count !== "number" ||
+        !Number.isSafeInteger(result.count) || result.count < 0) {
       throw new Error("Finansal listenin kesin sayfa toplamı sağlanmadı.");
     }
     if (expectedCount !== null && expectedCount !== result.count) {
