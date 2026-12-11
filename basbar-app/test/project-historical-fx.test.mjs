@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   collectHistoricalProjectEvents,
+  historicalProjectFxSignature,
   summarizeHistoricalProjectFx,
 } from "../src/lib/project-historical-fx.ts";
 
@@ -169,4 +170,18 @@ test("Tarihsel kur hesaplamasında bozuk veya mükerrer olaylar reddedilir", () 
   assert.throws(() => summarizeHistoricalProjectFx([{ ...events[0], type: "unknown" }], rates, "buying"));
   assert.throws(() => summarizeHistoricalProjectFx(events, rates, "middle"));
   assert.equal(summarizeHistoricalProjectFx(events, rates, "buying").rows.length, 1);
+});
+
+
+test("Aynı tutarda referans değişikliği eski tarihsel raporu geçersiz kılar", () => {
+  const events = collectHistoricalProjectEvents([doc], [bank], "2026-01-06");
+  const original = historicalProjectFxSignature(events, "selling");
+  assert.notEqual(
+    historicalProjectFxSignature(events.map((row) =>
+      row.type === "cost" ? { ...row, reference: "F-2" } : row), "selling"),
+    original,
+  );
+  assert.notEqual(historicalProjectFxSignature(events, "buying"), original);
+  assert.notEqual(historicalProjectFxSignature(events.slice(0, 1), "selling"), original);
+  assert.throws(() => historicalProjectFxSignature(events, "invalid"), /kur yönü/);
 });
