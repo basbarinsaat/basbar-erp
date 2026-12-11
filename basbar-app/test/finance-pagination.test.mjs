@@ -13,7 +13,7 @@ test("Finansal liste 1000 kayıt üstünde bütün sayfaları eksiksiz okur", as
   const result = await loadCompleteFinanceRows(async (from, to) => {
     calls.push([from, to]);
     const count = Math.min(FINANCE_PAGE_SIZE, Math.max(0, 1201 - from));
-    return { data: page(from, count), error: null };
+    return { data: page(from, count), count: 1201, error: null };
   });
   assert.equal(result.length, 1201);
   assert.deepEqual(calls, [
@@ -26,7 +26,7 @@ test("Tam sayfa alındığında sonraki boş sayfa kontrol edilir", async () => 
   const calls = [];
   const rows = await loadCompleteFinanceRows(async (from, to) => {
     calls.push([from, to]);
-    return { data: from === 0 ? page(0, 500) : [], error: null };
+    return { data: from === 0 ? page(0, 500) : [], count: 500, error: null };
   });
   assert.equal(rows.length, 500);
   assert.deepEqual(calls, [[0, 499], [500, 999]]);
@@ -34,7 +34,7 @@ test("Tam sayfa alındığında sonraki boş sayfa kontrol edilir", async () => 
 
 test("Eksik sayfa, HTTP hata veya mükerrer mali kayıt tahsilatı bloke eder", async () => {
   await assert.rejects(() =>
-    loadCompleteFinanceRows(async () => ({ data: null, error: null })),
+    loadCompleteFinanceRows(async () => ({ data: null, count: 0, error: null })),
     /beklenen biçimde/,
   );
   await assert.rejects(() =>
@@ -44,18 +44,18 @@ test("Eksik sayfa, HTTP hata veya mükerrer mali kayıt tahsilatı bloke eder", 
   await assert.rejects(() =>
     loadCompleteFinanceRows(async (from) => ({
       data: from === 0 ? page(0, 500) : [{ id: "collection-0" }],
-      error: null,
+      count: 501, error: null,
     })), /yinelenen/);
   await assert.rejects(() =>
     loadCompleteFinanceRows(async () => ({
-      data: [{ id: "" }], error: null,
+      data: [{ id: "" }], count: 1, error: null,
     })), /bozuk/);
 });
 
 test("Güvenli limitin üzerindeki veri kısmi rapor üretmez", async () => {
   await assert.rejects(() =>
     loadCompleteFinanceRows(async (from) => ({
-      data: page(from, 500), error: null,
+      data: page(from, 500), count: 1500, error: null,
     }), 1000), /sınırını aşıyor/);
   await assert.rejects(() =>
     loadCompleteFinanceRows(async () => ({
@@ -66,7 +66,7 @@ test("Güvenli limitin üzerindeki veri kısmi rapor üretmez", async () => {
 test("Sunucu sayfa limitine uymayıp fazla kayıt yollarsa durdurur", async () => {
   await assert.rejects(() =>
     loadCompleteFinanceRows(async () => ({
-      data: page(0, 501), error: null,
+      data: page(0, 501), count: 501, error: null,
     })), /beklenen biçimde/);
 });
 
@@ -106,6 +106,13 @@ test("RPC bakiyeleri accrual_id veya collection_id ile tekil okunabilir", async 
   assert.equal(rows.length, 2);
   await assert.rejects(() => loadCompleteFinanceRows(async () => ({
     data: [{ accrual_id: "a" }, { accrual_id: "a" }],
-    error: null,
+    count: 2, error: null,
   }), 20000, (r) => r.accrual_id), /yinelenen/);
+});
+
+test("Eksik exact count ile 100 kayıtlık eksik liste güvenilir sayılmaz", async () => {
+  await assert.rejects(() =>
+    loadCompleteFinanceRows(async () => ({
+      data: page(0, 100), count: null, error: null,
+    })), /kesin sayfa toplamı/);
 });
