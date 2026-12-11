@@ -573,7 +573,7 @@ function RentCollectionManagementInner({
             </button>
           )}
         </div>
-      )
+      )}
 
       {message && (
         <div className="bg-green-900/30 text-green-300 p-4 rounded-lg">
