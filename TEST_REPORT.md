@@ -283,3 +283,13 @@ Bu testler gerçek Supabase test şirketleriyle tarayıcı uçtan uca doğrulama
 - `545c08e4` commit'inde tüm Node testleri başarılı ancak TypeScript `due_date: string | null` uyarısı verdi. Tüm satırları reddeden vade kontrolü korunarak, tip daraltma `7d5d30289bc8f264288cc4289b465faab85821b5` commit'inde düzeltildi.
 - `7d5d3028` sürümü için GitHub Actions `48739865174` **success**; `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` geçti. Diğer koşu `48739870503` nihai durumu ayrıca kontrol edilebilir.
 - Üretim veritabanı, banka/muhasebe/çek kayıtları, kullanıcı RLS politikaları ve `main` değiştirilmedi. Bu testler gerçek Supabase oturumu üzerinde uçtan uca banka/çek raporu erişim doğrulaması değildir.
+
+## 11 Aralık 2026 — Mevcut modülleri bitirme odağında ilk kapatılan eksikler
+
+Kullanıcının kararıyla yeni departman/modül başlatılması durduruldu. Kapsam ve kabul ölçütleri `CURRENT_MODULES_CLOSEOUT.md` içindedir.
+
+- `785d3fec52b5d23aa30e2a2aa2fa72fe3e134d01`: Kira raporlarında yaklaşan onaylı kira artışlarının 50 satırın ötesi artık exact-count kontrollü 500'lük sayfa okumasıyla erişilir; 50'şerli "sonrakini göster" butonu eklendi. CI `48742349350` ve `48742355008` **success**.
+- `1536df1f00ca969dadf94153f7a05afb41f95534`: Şirket bazlı kira açık alacak ve kiracı risk RPC satırları 1.000 kayıtta kesilmeden tamamı exact-count ile yüklenir. CI `48742448739` ve `48742456190` **success**.
+- `c949d1c8972fd1be31beb6147be756cfe27cb500`: Analiz ve Raporlar ekranındaki kiracı risk verileri de güvenli tam sayfalamaya geçirildi. CI `48742467884` ve `48742476224` **success**.
+- `e34016570881545cb74a9dd9fcbaa2b348672f25`: Aynı kiracının farklı para birimlerinde bulunmasını kabul eden, aynı kiracı/para birimi tekrarını reddeden sentetik regresyon testi.
+- **Sınır:** Bu CI sonuçları üretim veritabanı yetkilendirmesi ve gerçek kullanıcı E2E kabulü değildir. Kalıcı alınan çek/senet ve banka kaynağı teyit akışları bitmeden mevcut modüller tümüyle tamamlandı sayılmaz.
