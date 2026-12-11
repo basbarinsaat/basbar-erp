@@ -248,3 +248,13 @@ Son işlevsel commit `e00590df802ef23acffa69684dd713776a0f056e` için GitHub Act
 **Üretim güvenlik sınırları:** Gerçek finans satırları, banka hesapları, şirket kullanıcı izinleri, Supabase üretim şeması, çeklerin kapanışları ve `main` değişmedi. Kaynak CSV'leri yalnız mevcut şirket yetkili RPC/RLS sonucu ile üretilir. E-posta/SMS, hukuki takip ve otomatik tahsilat başlatılmaz. Gerçek kullanıcı oturumlu tarayıcı E2E bu testlerin kapsamına girmez.
 
 Teknik sonraki iş listesi `DEVELOPMENT_HANDOFF_2026-12-11.md` ve `RENT_FOLLOWUP_OPERATIONS.md` belgelerinde tutulur.
+
+## 11 Aralık 2026 — Kira tahsilatları için tam sayfalama regresyonu
+
+- Geliştirme dalında `RentCollectionManagement` şirket filtreli `rent_collections`, `lease_contracts`, `properties`, `tenants` tabloları ile `get_rent_accrual_balances`, `get_rent_collection_balances` şirket yetkili RPC sonuçlarını varsayılan PostgREST 1.000 satır sınırının üzerinde de **500'er sayfalık exact-count** listeyle okur.
+- Yeni `finance-pagination.test.mjs` sentetik senaryoları 1.201/1.001 satır, 500'ün tam katı, boş son sayfa, mükerrer/boş kimlik, izin hatası, farklı `accrual_id` anahtarı, eksik exact count, iki sayfa arasında değişen toplam ve 20.000 satır üstü bloke etme durumlarını kapsar.
+- Şirket değişince önceki şirketin yerel bileşen durumu anahtarlı bileşen yeniden oluşturularak kaldırılır; sunucu RLS devam eder.
+- İlk CI `07de897` sırasında Node TypeScript derleyicisinin varsayılan arrow fonksiyondaki `in` ayrıştırması düzeltildi. Exact-count zorunluluğu getirildiği ara commit `8f00d7` testleri yeni metadata'yı göndermediği için başarısız oldu; `ae7d6b9` regresyonları güncellendi, `7043aed` sürümü her iki GitHub Actions koşusunda `success` verdi.
+- Son sayfalama limit iyileştirmesi `2f378d70cad83572b66f690fbe25c8d1b10d679d`; yeni koşuların nihai sonucunu ayrıca kontrol etmeden başarılı kabul etme.
+
+**Sınır:** Node testleri ve GitHub CI gerçek Supabase üzerinde 20.000 kayıt ve iki şirket kullanıcı oturumlu UI testinin yerine geçmez. Gerçek tahsilat veya canlı mali veritabanı kaydı değiştirilmedi.
