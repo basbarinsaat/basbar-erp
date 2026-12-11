@@ -93,15 +93,9 @@ function CustodyInner({ companyId }: { companyId: string }) {
           currency: item.currency,
           amount: String(item.nominal_amount),
         }));
-        // The existing local draft calculator has a 500-document cap.
-        // Do not silently truncate a real ledger exceeding that limit.
-        if (converted.length > 500) {
-          throw new Error(
-            "Kalıcı defter 500 kaydı aştı. Sunucu sayfalaması çalıştı ancak " +
-            "taslak raporlama limitini aşan kayıtlarla toplam hesaplanamaz.",
-          );
-        }
-        summarizeReceivedInstruments(companyId, converted, today());
+        // Server custody can contain up to the full bounded page count;
+        // the independent offline JSON draft stays limited to 500 records.
+        summarizeReceivedInstruments(companyId, converted, today(), 20000);
         setRows(converted);
         setStatus("ready");
       } catch (cause) {
@@ -119,7 +113,7 @@ function CustodyInner({ companyId }: { companyId: string }) {
   const reportResult = useMemo(() => {
     try {
       return {
-        report: summarizeReceivedInstruments(companyId, rows, today()),
+        report: summarizeReceivedInstruments(companyId, rows, today(), 20000),
         error: "",
       };
     } catch (cause) {
