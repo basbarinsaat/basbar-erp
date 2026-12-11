@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   buildRentFollowupReport,
   exportRentFollowupCsv,
+  exportRentMaturityCsv,
 } from "../src/lib/rent-collection-followup.ts";
 
 const asOf = "2026-12-11";
@@ -105,4 +106,27 @@ test("CSV dışa aktarmada değiştirilmiş gün, vade, bakiye ve toplam reddedi
     edit(r);
     assert.throws(() => exportRentFollowupCsv(r));
   }
+});
+
+test("Tüm açık kira tahakkuklarının vade envanteri 30/60/90/365 dilimlerini CSV'ye aktarır", () => {
+  const rows = [
+    item("late", "2026-12-10", { tenant_name: '=1+2' }),
+    item("today", "2026-12-11"),
+    item("day8", "2026-12-19"),
+    item("day31", "2027-01-11"),
+    item("day61", "2027-02-10"),
+    item("day91", "2027-03-12"),
+    item("day366", "2027-12-12"),
+  ];
+  const report = buildRentFollowupReport(rows, asOf, "TRY");
+  const csv = exportRentMaturityCsv(report);
+  assert.equal(csv.split("\r\n").filter(Boolean).length, 8);
+  for (const row of rows) assert.ok(csv.includes('"' + row.accrual_id + '"'));
+  assert.match(csv, /"'=1\+2"/);
+  assert.match(csv, /"91 – 365 gün"/);
+  assert.match(csv, /"365 günden sonra"/);
+  assert.match(csv, /"MANUEL İNCELEME"/);
+  assert.match(csv, /BANKA TEYİDİ YOK/);
+  report.totalCents += 1n;
+  assert.throws(() => exportRentMaturityCsv(report), /uyuşmuyor/);
 });
