@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { assertProjectScope } from "../lib/project-ledger-scope";
 import { formatCents, isValidIsoDate } from "../lib/tcmb-fx";
 import {
   exportIssuedChequeCsv,
@@ -38,7 +39,7 @@ type ChequeRecord = {
   reference: string; issue_date: string; due_date: string | null;
   cleared_date: string | null; currency: string; amount: number | string;
 };
-type ProjectRecord = { id: string; name: string };
+type ProjectRecord = { id: string; company_id: string; name: string };
 
 type PortfolioData = {
   cheques: IssuedCheque[];
@@ -115,13 +116,19 @@ function ChequePortfolioInner({ companyId }: { companyId: string }) {
           ),
           loadCompleteFinanceRows<ProjectRecord>((from, to) =>
             db.from("construction_projects")
-              .select("id,name", { count: "exact" })
+              .select("id,company_id,name", { count: "exact" })
               .eq("company_id", companyId)
               .order("name").order("id")
               .range(from, to),
           ),
         ]);
         if (!active) return;
+        assertProjectScope(cheques, { companyId });
+        assertProjectScope(projects, { companyId });
+        const knownProjects = new Set(projects.map((p) => p.id));
+        if (cheques.some((row) => !knownProjects.has(row.project_id))) {
+          throw new Error("Çekin proje bağlantısı eksik veya başka şirkete ait.");
+        }
         if ((cheques).some((row) => !row.due_date)) {
           setSource("unavailable");
           setError(
