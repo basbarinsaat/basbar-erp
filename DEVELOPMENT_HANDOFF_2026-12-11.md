@@ -82,3 +82,10 @@ Bir sonraki iş: gerçek Supabase izinli oturumla kira ve muhasebe CSV ekranlar�
 - Tüm korumalar ön yüz izolesi niteliğindedir. Kaynak erişimi yalnız sunucu RLS / şirket bazlı RPC tarafından yetkilendirilir.
 
 Son güvenlik commit'leri: `33f9e18e3140d1bb8f827c1bd296b152eea224d4`, `a870626db72a792e693c8d4cf9c85915cc8167d5`. Her iki commit için GitHub Actions test sonuçları kontrol edilmeli. Üretim DB değişmedi.
+
+## 11 Aralık — Verilen çek portföyü 1.000 satır sınırı
+
+- `ChequePortfolio.tsx` şirketin `project_cost_payments` içindeki `kind=cheque` satırlarını ve `construction_projects` proje adlarını artık 500'er kayıtlık `exact count` kontrollü, şirket filtreli ve `tarih/id` istikrarlı sıralama üzerinden eksiksiz okur.
+- Önceden açık `.limit(1000)` sınırına varınca modül kapatılıyordu; yeni yöntemle 1.001+ kayıt desteklenirken eksik/tekrarlı ID, değişen sayım veya yetki hatasında kullanıcıya güvenilir olmayan çek toplamı gösterilmez.
+- Veri yine yalnız şirketin yetkili proje finans kayıtlarını gösterir. Çeklerin `cleared_date` alanı bankadan bağımsız teyit yerine geçmez. Alınan senet/çeklerin kalıcı banka tahsilatı bu geliştirmeyle açılmadı.
+- Son kod commit'i `93e2248f9f52f53c73f9b436431363c6b7993bf7`; GitHub Actions test/tip/lint/build sonucunu doğrulamadan sürüm geçildi iddiasında bulunma. Canlı Supabase, gerçek banka kaydı ve `main` değiştirilmedi.
