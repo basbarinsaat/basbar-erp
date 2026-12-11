@@ -242,27 +242,39 @@ function RentReportManagementInner({
       setRisks([]);
       try {
         const args = { p_company_id: companyId };
-        const results = await Promise.all(
-          [
-            "get_rent_report_summary",
-            "get_rent_receivable_aging",
-            "get_rent_open_receivables",
-            "get_rent_tenant_risk_report",
-          ].map((name) => db.rpc(name, args)),
-        );
+        const [summaryResult, agingResult, allReceivables, allRisks] =
+          await Promise.all([
+            db.rpc("get_rent_report_summary", args),
+            db.rpc("get_rent_receivable_aging", args),
+            loadCompleteFinanceRows<Receivable>(
+              (from, to) => db.rpc(
+                "get_rent_open_receivables", args, { count: "exact" },
+              ).order("accrual_id").range(from, to),
+              20000,
+              (row) => row.accrual_id,
+            ),
+            loadCompleteFinanceRows<Risk>(
+              (from, to) => db.rpc(
+                "get_rent_tenant_risk_report", args, { count: "exact" },
+              ).order("tenant_id").order("currency").range(from, to),
+              20000,
+              (row) => row.tenant_id + "|" + row.currency,
+            ),
+          ]);
         if (!active) return;
-        const failed = results.find((r) => r.error);
-        if (failed?.error)
-          throw new Error(
-            failed.error.code === "42501"
-              ? "Bu şirketin kira raporlarını görüntüleme yetkiniz yok."
-              : "Kira raporları yüklenemedi. Tekrar deneyiniz.",
-          );
-        if (!results[0].data) throw new Error("Rapor verisi bulunamadı.");
-        setSummary(results[0].data as Summary);
-        setAging((results[1].data as Aging[]) || []);
-        setReceivables((results[2].data as Receivable[]) || []);
-        setRisks((results[3].data as Risk[]) || []);
+        const failed = summaryResult.error ?? agingResult.error;
+        if (failed) throw new Error(
+          failed.code === "42501"
+            ? "Bu şirketin kira raporlarını görüntüleme yetkiniz yok."
+            : "Kira raporları yüklenemedi. Tekrar deneyiniz.",
+        );
+        if (!summaryResult.data || !Array.isArray(agingResult.data)) {
+          throw new Error("Kira raporlarının kaynak veri biçimi geçersiz.");
+        }
+        setSummary(summaryResult.data as Summary);
+        setAging(agingResult.data as Aging[]);
+        setReceivables(allReceivables);
+        setRisks(allRisks);
       } catch (e) {
         if (active)
           setError(e instanceof Error ? e.message : "Rapor yüklenemedi.");
