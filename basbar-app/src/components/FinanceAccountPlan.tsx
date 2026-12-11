@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 
 const accountKinds = {
   asset: "Varlık",
@@ -17,6 +18,7 @@ const cashKinds = {
 } as const;
 
 type Account = {
+  company_id: string;
   code: string;
   name: string;
   kind: keyof typeof accountKinds;
@@ -63,16 +65,23 @@ export default function FinanceAccountPlan({
           return;
         }
 
-        const result = await db
-          .from("finance_accounts")
-          .select("code,name,kind,is_active,cash_kind")
-          .eq("company_id", companyId)
-          .order("code");
+        const rows = await loadCompleteFinanceRows<Account>(
+          (from, to) => db
+            .from("finance_accounts")
+            .select("company_id,code,name,kind,is_active,cash_kind", { count: "exact" })
+            .eq("company_id", companyId)
+            .order("code")
+            .range(from, to),
+          20000,
+          (row) => row.code,
+        );
         if (!active) return;
-        if (result.error || !result.data) throw new Error();
+        if (rows.some((row) => row.company_id !== companyId)) {
+          throw new Error("Başka şirket hesap planı verisi geldi.");
+        }
         setLoadingError("");
         setCanEdit(editPermission.data === true);
-        setAccounts(result.data as Account[]);
+        setAccounts(rows);
       } catch {
         if (active) setLoadingError("Hesap planı yüklenemedi.");
       }
