@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import { requireFinanceAccountReceipt } from "../lib/financial-write-receipt";
@@ -41,6 +41,7 @@ export default function FinanceAccountPlan({
   const [cashEditing, setCashEditing] = useState<Account | null>(null);
   const [cashFeedback, setCashFeedback] = useState("");
   const [saving, setSaving] = useState(false);
+  const pendingWrite = useRef(false);
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
@@ -95,10 +96,11 @@ export default function FinanceAccountPlan({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canEdit || saving) return;
+    if (pendingWrite.current || !canEdit || saving) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     const expectedCode = String(editing?.code ?? fields.get("code") ?? "");
+    pendingWrite.current = true;
     setSaving(true);
     setFeedback("");
     try {
@@ -125,13 +127,14 @@ export default function FinanceAccountPlan({
     } catch {
       setFeedback("Hesap kaydedilemedi. Tekrar deneyin.");
     } finally {
+      pendingWrite.current = false;
       setSaving(false);
     }
   }
 
   async function saveCashKind(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canEdit || saving || !cashEditing) return;
+    if (pendingWrite.current || !canEdit || saving || !cashEditing) return;
 
     const value = new FormData(event.currentTarget).get("cash_kind");
     const cashKind = value === "bank" || value === "cash" ? value : null;
@@ -140,6 +143,7 @@ export default function FinanceAccountPlan({
       return;
     }
 
+    pendingWrite.current = true;
     setSaving(true);
     setCashFeedback("");
     try {
@@ -165,6 +169,7 @@ export default function FinanceAccountPlan({
     } catch {
       setCashFeedback("Banka ve kasa türü kaydedilemedi. Tekrar deneyin.");
     } finally {
+      pendingWrite.current = false;
       setSaving(false);
     }
   }
