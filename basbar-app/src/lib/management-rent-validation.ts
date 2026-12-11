@@ -1,0 +1,120 @@
+export type ManagementFinancial = {
+  currency: string;
+  month_gross_accrual: number;
+  month_collections: number;
+  total_receivable: number;
+  overdue_receivable: number;
+};
+export type ManagementSummary = {
+  properties: { total: number; rented: number; vacant: number };
+  contracts: { ending_30_days: number };
+  financials: ManagementFinancial[];
+};
+export type ManagementTenantRisk = {
+  tenant_id: string;
+  tenant_name: string;
+  currency: string;
+  overdue_receivable: number;
+  max_overdue_days: number;
+};
+
+const currencies = new Set(["TRY", "USD", "EUR"]);
+const fields = [
+  "month_gross_accrual", "month_collections",
+  "total_receivable", "overdue_receivable",
+] as const;
+const obj = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+const integer = (v: unknown): v is number =>
+  typeof v === "number" && Number.isSafeInteger(v) && v >= 0;
+const money = (v: unknown): v is number =>
+  typeof v === "number" && Number.isFinite(v) &&
+  Number.isSafeInteger(Math.round(v * 100)) &&
+  Math.abs(v * 100 - Math.round(v * 100)) < 0.000001;
+const safeString = (v: unknown) => typeof v === "string" &&
+  v.length > 0 && v.length <= 200 && !!v.trim() &&
+  !/[\u0000-\u001f\u007f]/u.test(v);
+
+/**
+ * Fail closed on malformed management RPC numbers. These are company
+ * separately-authorized reports, NOT consolidated company financials.
+ */
+export function validateManagementReport(
+  rawSummary: unknown,
+  rawRisks: unknown,
+): { summary: ManagementSummary; risks: ManagementTenantRisk[] } {
+  if (!obj(rawSummary) || !obj(rawSummary.properties) ||
+      !obj(rawSummary.contracts) ||
+      !integer(rawSummary.properties.total) ||
+      !integer(rawSummary.properties.rented) ||
+      !integer(rawSummary.properties.vacant) ||
+      rawSummary.properties.rented + rawSummary.properties.vacant >
+        rawSummary.properties.total ||
+      !integer(rawSummary.contracts.ending_30_days) ||
+      !Array.isArray(rawSummary.financials) ||
+      rawSummary.financials.length > 3 ||
+      !Array.isArray(rawRisks) || rawRisks.length > 20000) {
+    throw new Error("Yönetici kira raporu kaynağı eksik veya geçersiz.");
+  }
+  const seenFinancial = new Set<string>();
+  const summaryFinancials: ManagementFinancial[] = [];
+  for (const row of rawSummary.financials) {
+    if (!obj(row) || !currencies.has(row.currency as string) ||
+        seenFinancial.has(row.currency as string) ||
+        fields.some((f) => !money(row[f])) ||
+        (row.total_receivable as number) < 0 ||
+        (row.overdue_receivable as number) < 0 ||
+        (row.overdue_receivable as number) >
+          (row.total_receivable as number) + 0.000001) {
+      throw new Error("Yönetici raporunun para birimi veya finansal tutarı geçersiz.");
+    }
+    const currency = row.currency as string;
+    seenFinancial.add(currency);
+    summaryFinancials.push({
+      currency,
+      month_gross_accrual: row.month_gross_accrual as number,
+      month_collections: row.month_collections as number,
+      total_receivable: row.total_receivable as number,
+      overdue_receivable: row.overdue_receivable as number,
+    });
+  }
+  const seenRisk = new Set<string>();
+  const risks: ManagementTenantRisk[] = [];
+  for (const row of rawRisks) {
+    if (!obj(row) || !safeString(row.tenant_id) ||
+        !safeString(row.tenant_name) ||
+        !currencies.has(row.currency as string) ||
+        !money(row.overdue_receivable) ||
+        (row.overdue_receivable as number) < 0 ||
+        !integer(row.max_overdue_days)) {
+      throw new Error("Kiracı risk raporu kimliği, para birimi veya tutarı geçersiz.");
+    }
+    const currency = row.currency as string;
+    const key = row.tenant_id + "|" + currency;
+    if (seenRisk.has(key)) {
+      throw new Error("Kiracı risk raporunda mükerrer kiracı ve para birimi.");
+    }
+    seenRisk.add(key);
+    risks.push({
+      tenant_id: row.tenant_id as string,
+      tenant_name: row.tenant_name as string,
+      currency,
+      overdue_receivable: row.overdue_receivable as number,
+      max_overdue_days: row.max_overdue_days as number,
+    });
+  }
+  return {
+    summary: {
+      properties: {
+        total: rawSummary.properties.total,
+        rented: rawSummary.properties.rented,
+        vacant: rawSummary.properties.vacant,
+      },
+      contracts: {
+        ending_30_days: rawSummary.contracts.ending_30_days,
+      },
+      financials: summaryFinancials,
+    },
+    risks,
+  };
+}
