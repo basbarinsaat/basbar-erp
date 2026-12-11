@@ -2,9 +2,12 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { assertRentCompanyRecords, assertRentLeaseRelations } from "../lib/rent-company-scope";
 
 type Accrual = {
   id: string;
+  company_id: string;
   lease_id: string;
   accrual_code: string;
   period_start: string;
@@ -20,6 +23,7 @@ type Accrual = {
 
 type Lease = {
   id: string;
+  company_id: string;
   contract_code: string;
   property_id: string;
   tenant_id: string;
@@ -30,6 +34,7 @@ type Lease = {
 
 type NamedRecord = {
   id: string;
+  company_id: string;
   name: string;
 };
 
@@ -113,57 +118,54 @@ export default function RentAccrualManagement({
       setCancelId(null);
 
       try {
-        const results = await Promise.all([
-          supabase
+        const [
+          accrualRows, leaseRows, propertyRows, tenantRows,
+          managePermission, postPermission,
+        ] = await Promise.all([
+          loadCompleteFinanceRows<Accrual>((from, to) => supabase
             .from("rent_accruals")
-            .select(
-              "id,lease_id,accrual_code,period_start,period_end,accrual_date,due_date,currency,net_amount,vat_amount,gross_amount,status"
-            )
+            .select("id,company_id,lease_id,accrual_code,period_start,period_end,accrual_date,due_date,currency,net_amount,vat_amount,gross_amount,status", { count: "exact" })
             .eq("company_id", companyId)
-            .order("period_start", { ascending: false }),
-
-          supabase
+            .order("period_start", { ascending: false })
+            .order("id").range(from, to)),
+          loadCompleteFinanceRows<Lease>((from, to) => supabase
             .from("lease_contracts")
-            .select(
-              "id,contract_code,property_id,tenant_id,monthly_rent,currency,status"
-            )
+            .select("id,company_id,contract_code,property_id,tenant_id,monthly_rent,currency,status", { count: "exact" })
             .eq("company_id", companyId)
-            .order("contract_code"),
-
-          supabase
+            .order("contract_code").order("id").range(from, to)),
+          loadCompleteFinanceRows<NamedRecord>((from, to) => supabase
             .from("properties")
-            .select("id,name")
-            .eq("company_id", companyId),
-
-          supabase
+            .select("id,company_id,name", { count: "exact" })
+            .eq("company_id", companyId).order("id").range(from, to)),
+          loadCompleteFinanceRows<NamedRecord>((from, to) => supabase
             .from("tenants")
-            .select("id,name")
-            .eq("company_id", companyId),
-
-          supabase.rpc("can_manage_rent_accruals", {
-            p_company_id: companyId,
-          }),
-
-          supabase.rpc("can_post_rent_accruals", {
-            p_company_id: companyId,
-          }),
+            .select("id,company_id,name", { count: "exact" })
+            .eq("company_id", companyId).order("id").range(from, to)),
+          supabase.rpc("can_manage_rent_accruals", { p_company_id: companyId }),
+          supabase.rpc("can_post_rent_accruals", { p_company_id: companyId }),
         ]);
 
         if (cancelled) return;
-
-        const failed = results.find((r) => r.error);
-
-        if (failed?.error) {
-          setError(failed.error.message);
-          return;
+        if (managePermission.error || postPermission.error) {
+          throw new Error("Kira tahakkuk yetkileri doğrulanamadı.");
         }
-
-        setAccruals(results[0].data || []);
-        setLeases(results[1].data || []);
-        setProperties(results[2].data || []);
-        setTenants(results[3].data || []);
-        setCanManage(results[4].data === true);
-        setCanPost(results[5].data === true);
+        assertRentCompanyRecords(accrualRows, companyId);
+        assertRentCompanyRecords(leaseRows, companyId);
+        assertRentCompanyRecords(propertyRows, companyId);
+        assertRentCompanyRecords(tenantRows, companyId);
+        assertRentLeaseRelations(leaseRows, propertyRows, tenantRows);
+        const leaseMap = new Map(leaseRows.map((row) => [row.id, row]));
+        if (accrualRows.some((row) =>
+          !leaseMap.has(row.lease_id) ||
+          leaseMap.get(row.lease_id)?.currency !== row.currency)) {
+          throw new Error("Kira tahakkukunun sözleşme veya para birimi doğrulanamadı.");
+        }
+        setAccruals(accrualRows);
+        setLeases(leaseRows);
+        setProperties(propertyRows);
+        setTenants(tenantRows);
+        setCanManage(managePermission.data === true);
+        setCanPost(postPermission.data === true);
 
       } catch {
         if (!cancelled) {
