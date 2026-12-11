@@ -52,10 +52,14 @@ function BankStatementPreviewInner({
 
   async function importCsv(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
+    // Reset the file input synchronously; currentTarget is not guaranteed
+    // to remain available after an asynchronous file read.
+    event.currentTarget.value = "";
     const currentSelection = ++selectionId.current;
-    if (!file) return;
+    setRows([]);
     setError("");
     setMessage("");
+    if (!file) return;
     try {
       if (file.size > 1_000_000) {
         throw new Error("Dosya 1 MB sınırını aşıyor; küçük bir dönem seçin.");
@@ -71,8 +75,6 @@ function BankStatementPreviewInner({
       if (currentSelection !== selectionId.current) return;
       setRows([]);
       setError(e instanceof Error ? e.message : "Ekstre dosyası okunamadı.");
-    } finally {
-      event.currentTarget.value = "";
     }
   }
 
