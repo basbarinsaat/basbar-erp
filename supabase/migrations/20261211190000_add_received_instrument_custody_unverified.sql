@@ -24,6 +24,11 @@ CREATE TABLE public.finance_received_instruments (
   CHECK (due_date >= issue_date)
 );
 
+-- Reject case-only duplicate physical references within each company/type.
+-- Keep the original reference for faithful presentation and audit.
+CREATE UNIQUE INDEX finance_received_instruments_ref_normalized_uq
+  ON public.finance_received_instruments(company_id,kind,lower(btrim(reference)));
+
 CREATE INDEX finance_received_instruments_due_idx
   ON public.finance_received_instruments(company_id,currency,due_date,id);
 
