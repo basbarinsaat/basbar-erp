@@ -5,6 +5,7 @@ import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import { assertRentCompanyRecords, assertRentLeaseRelations } from "../lib/rent-company-scope";
 import { requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
+import { validateRentalAccrualRows } from "../lib/rental-ledger-validation";
 
 type Accrual = {
   id: string;
@@ -155,6 +156,7 @@ export default function RentAccrualManagement({
           throw new Error("Kira tahakkuk yetkileri doğrulanamadı.");
         }
         assertRentCompanyRecords(accrualRows, companyId);
+        validateRentalAccrualRows(accrualRows);
         assertRentCompanyRecords(leaseRows, companyId);
         assertRentCompanyRecords(propertyRows, companyId);
         assertRentCompanyRecords(tenantRows, companyId);
