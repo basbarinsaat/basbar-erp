@@ -63,6 +63,7 @@ export function exportRentCollectionRegisterCsv(
     if (!c.collection_code?.trim() || c.collection_code.length > 128 ||
         !c.lease_label?.trim() || c.lease_label.length > 400 ||
         !isValidIsoDate(c.collection_date) ||
+        c.collection_date > asOf ||
         !(c.payment_method in methodNames)) {
       throw new Error("Kira tahsilat CSV kaynak açıklaması geçersiz.");
     }
