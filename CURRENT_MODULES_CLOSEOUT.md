@@ -48,3 +48,19 @@ Bu plan mevcut tamamlanma durumunu olduğundan ileri göstermemek içindir. CI b
 - `e34016570881545cb74a9dd9fcbaa2b348672f25`: Aynı kiracı/farklı para birimi ve mükerrer kiracı–para birimi için otomatik regresyon testi eklendi.
 - Bu kod değişiklikleri mevcut kira/analiz modüllerinin tamamlanma eksiklerini giderir; **yeni departman açmaz**.
 - Test koşularının sonuçları `TEST_REPORT.md` içine yalnızca GitHub Actions sonlandıktan sonra yazılacak. Gerçek Supabase iki şirketli oturum testleri açık kaldıkça bu modüller henüz tam kabul edilmiş sayılmaz.
+
+## 11 Aralık 2026 — Kalıcı alınan çek/senet muhafazası: ilk uçtan uca veri katmanı
+
+Mevcut `Çek ve Senet` modülünde, yeni departman açılmadan, **kalıcı fiziksel belge muhafazası** için aşağıdaki çalışma tamamlandı:
+
+- Migration `20261211190000_add_received_instrument_custody_unverified.sql` ile `finance_received_instruments` ve değiştirilemez `finance_received_instrument_events` kaynak tabloları, şirket bazlı RLS, güvenli referans tekilliği, atomik kayıt/audit ve yetki kontrollü iki RPC eklendi.
+- Migration **yalnız `basbar-erp-test` izole Supabase ortamına uygulandı**. Üretim projesine uygulanmadı; gerçek şirket tahsilatları veya finans kayıtları değiştirilmedi.
+- `ReceivedInstrumentCustody` mevcut `Çek ve Senet` ekranına eklendi. Şirket/FIN-BNK yetkisi doğrulanır; yeni kalıcı belge kaydı ve olay notu ancak açık kullanıcı onayıyla açılır. RLS veya şema mevcut değilse güvenli biçimde kayıt işlemi kapalıdır.
+- Kayıt edilen belgeler daima `unverified`; yalnız `registered`, `custody_note`, `dispute_noted` olayları yazılabilir. Bankaca teyit edildi, tahsil edildi, ciro, senet protestosu, çek kapandı veya muhasebe fişi üretildi gibi yetkiler **bilerek kapalıdır**.
+- Kalıcı kayıt/olay listesi `count: exact` ve şirket filtresiyle 500'er sayfada okunur. 20.000 satır güvenlik sınırı; yerel JSON taslak 500 kayıt limitini korur.
+- İzole test projesindeki gerçek PostgreSQL RLS/RPC testleri sentetik yetkili, salt-okunur BNK viewer, başka şirket, yanlış olay türü, mükerrer referans, UPDATE yetkisizliği ve atomik audit kayıtları için başarılı. Test sırasında oluşturulan sentetik kayıtlar `ROLLBACK` ile geri alındı.
+- GitHub otomatik Node doğrulaması `received-instrument-custody-sql.test.mjs` ile migration sözleşmesini kontrol eder.
+
+**Henüz kabul edilmeyen kritik kısmı:** Üretim migration/rollback onayı, gerçek oturumlu tarayıcı E2E, bankadan gerçek doğrulanmış kanıt, kısmi tahsilat, bağımsız ikinci onay, tam vade uzatma/ciro/protesto ve cari/fiş muhasebe mahsupları. Bu açık işler kapanmadan çek/senet modülünü tamamen bitti olarak işaretleme.
+
+İlgili teknik doküman `RECEIVED_INSTRUMENTS_DESIGN.md` güncellendi.
