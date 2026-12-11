@@ -32,16 +32,32 @@ DO $checks$
 DECLARE
  a constant uuid := 'a2000000-0000-4000-8000-000000000001';
  b constant uuid := 'a2000000-0000-4000-8000-000000000002';
- s jsonb; risks jsonb; hist jsonb; cur text; fin jsonb; risk jsonb;
+ s jsonb; risks jsonb; hist jsonb; aging jsonb; receivables jsonb; cur text; fin jsonb; risk jsonb; age jsonb; receivable jsonb;
 BEGIN
  s := public.get_rent_report_summary(a);
  risks := public.get_rent_tenant_risk_report(a);
+ aging := public.get_rent_receivable_aging(a);
+ receivables := public.get_rent_open_receivables(a);
+ IF jsonb_array_length(aging) <> 3 OR jsonb_array_length(receivables) <> 3 THEN
+   RAISE EXCEPTION 'Rental aging or receivable JSONB unexpectedly incomplete';
+ END IF;
  IF jsonb_typeof(risks) <> 'array' OR jsonb_array_length(risks) <> 3 THEN
    RAISE EXCEPTION 'Risk JSONB contract invalid';
  END IF;
  FOREACH cur IN ARRAY ARRAY['TRY','USD','EUR'] LOOP
    SELECT x INTO STRICT fin FROM jsonb_array_elements(s->'financials') x WHERE x->>'currency'=cur;
    SELECT x INTO STRICT risk FROM jsonb_array_elements(risks) x WHERE x->>'currency'=cur;
+   SELECT x INTO STRICT age FROM jsonb_array_elements(aging) x WHERE x->>'currency'=cur;
+   SELECT x INTO STRICT receivable FROM jsonb_array_elements(receivables) x WHERE x->>'currency'=cur;
+   IF (age->>'total_receivable')::numeric IS DISTINCT FROM 100
+      OR (age->>'total_overdue')::numeric IS DISTINCT FROM 100
+      OR (age->>'overdue_1_30')::numeric IS DISTINCT FROM 100
+      OR (age->>'open_accrual_count')::integer IS DISTINCT FROM 1
+      OR (receivable->>'remaining_amount')::numeric IS DISTINCT FROM 100
+      OR (receivable->>'is_overdue')::boolean IS DISTINCT FROM true
+      OR (receivable->>'overdue_days')::integer < 1 THEN
+      RAISE EXCEPTION 'Aging and open accrual mismatch for %', cur;
+   END IF;
    IF (fin->>'total_receivable')::numeric IS DISTINCT FROM 100
       OR (fin->>'overdue_receivable')::numeric IS DISTINCT FROM 100
       OR (risk->>'overdue_receivable')::numeric IS DISTINCT FROM 100
