@@ -1,6 +1,6 @@
 import {
   isValidIsoDate,
-  historicalXmlUrl,
+  validateTcmbRates,
   parseTryCents,
   toForeignCents,
   type TcmbRates,
@@ -187,17 +187,12 @@ export function summarizeHistoricalProjectFx(
     if (seenEventIds.has(event.id)) throw new Error("Mükerrer tarihsel proje işlemi.");
     seenEventIds.add(event.id);
     validateDate(event.date);
-    const publication = rates[event.date];
-    if (!publication ||
-      publication.source !== "TCMB" ||
-      publication.requestedDate !== event.date ||
-      !isValidIsoDate(publication.rateDate) ||
-      publication.rateDate > event.date ||
-      (Date.parse(event.date + "T00:00:00Z") -
-        Date.parse(publication.rateDate + "T00:00:00Z")) / 86_400_000 > 10 ||
-      !publication.currencies?.USD ||
-      !publication.currencies?.EUR ||
-      publication.url !== historicalXmlUrl(publication.rateDate)) {
+    // This helper can be called independently of the browser. Validate the
+    // full TCMB response here too, not just the URL and publication date.
+    let publication: TcmbRates;
+    try {
+      publication = validateTcmbRates(rates[event.date], event.date);
+    } catch {
       throw new Error(event.date + " için doğrulanmış TCMB bülteni bulunamadı.");
     }
 
