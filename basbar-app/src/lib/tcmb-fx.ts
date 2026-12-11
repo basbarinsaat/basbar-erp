@@ -73,6 +73,55 @@ export function parseTcmbXml(
   return rates;
 }
 
+/**
+ * Never trust browser JSON type assertions as proof of a published rate.
+ * Validate source provenance, bulletin date and both quoted sides before
+ * a rate can affect a financial management report.
+ */
+export function validateTcmbRates(raw: unknown, requestedDate: string): TcmbRates {
+  const record = (v: unknown): v is Record<string, unknown> =>
+    v !== null && typeof v === "object" && !Array.isArray(v);
+  const validRate = (v: unknown): v is string =>
+    typeof v === "string" &&
+    /^\\d+(?:\\.\\d{1,6})?$/.test(v) &&
+    Number.isFinite(Number(v)) && Number(v) > 0;
+
+  if (!isValidIsoDate(requestedDate) || !record(raw) ||
+      raw.source !== "TCMB" || raw.requestedDate !== requestedDate ||
+      typeof raw.rateDate !== "string" || !isValidIsoDate(raw.rateDate) ||
+      raw.rateDate > requestedDate ||
+      (Date.parse(requestedDate + "T00:00:00Z") -
+        Date.parse(raw.rateDate + "T00:00:00Z")) / 86_400_000 > 10 ||
+      raw.url !== historicalXmlUrl(raw.rateDate) ||
+      !record(raw.currencies)) {
+    throw new Error("TCMB bülteni kaynağı veya tarihi geçersiz.");
+  }
+
+  const currencies = {} as Record<CurrencyCode, TcmbRate>;
+  for (const code of ["USD", "EUR"] as const) {
+    const value = raw.currencies[code];
+    if (!record(value) || !validRate(value.buying) ||
+        !validRate(value.selling) ||
+        Number(value.buying) > Number(value.selling) ||
+        typeof value.unit !== "number" ||
+        !Number.isInteger(value.unit) || value.unit < 1 || value.unit > 1000) {
+      throw new Error(code + " TCMB kuru eksik veya geçersiz.");
+    }
+    currencies[code] = {
+      buying: value.buying,
+      selling: value.selling,
+      unit: value.unit,
+    };
+  }
+  return {
+    requestedDate,
+    rateDate: raw.rateDate,
+    source: "TCMB",
+    url: raw.url as string,
+    currencies,
+  };
+}
+
 /** TRY tutarını kuruş cinsinden kesin tamsayıya çevirir. */
 export function parseTryCents(input: string): bigint | null {
   const text = input.trim();
