@@ -184,7 +184,7 @@ export default function RentCollectionManagement({
         ] = await Promise.all([
           loadCompleteFinanceRows<Collection>((from, to) =>
             supabase.from("rent_collections")
-              .select("id,lease_id,collection_code,collection_date,amount,currency,payment_method,status")
+              .select("id,lease_id,collection_code,collection_date,amount,currency,payment_method,status", { count: "exact" })
               .eq("company_id", companyId)
               .order("collection_date", { ascending: false })
               .order("id", { ascending: false })
@@ -192,21 +192,21 @@ export default function RentCollectionManagement({
           ),
           loadCompleteFinanceRows<Lease>((from, to) =>
             supabase.from("lease_contracts")
-              .select("id,contract_code,property_id,tenant_id,currency,status")
+              .select("id,contract_code,property_id,tenant_id,currency,status", { count: "exact" })
               .eq("company_id", companyId)
               .order("id", { ascending: true })
               .range(from, to)
           ),
           loadCompleteFinanceRows<NamedRecord>((from, to) =>
             supabase.from("properties")
-              .select("id,name")
+              .select("id,name", { count: "exact" })
               .eq("company_id", companyId)
               .order("id", { ascending: true })
               .range(from, to)
           ),
           loadCompleteFinanceRows<NamedRecord>((from, to) =>
             supabase.from("tenants")
-              .select("id,name")
+              .select("id,name", { count: "exact" })
               .eq("company_id", companyId)
               .order("id", { ascending: true })
               .range(from, to)
@@ -236,13 +236,13 @@ export default function RentCollectionManagement({
             loadCompleteFinanceRows<Balance>((from, to) =>
               supabase.rpc("get_rent_accrual_balances", {
                 p_company_id: companyId,
-              }).order("accrual_id", { ascending: true }).range(from, to),
+              }, { count: "exact" }).order("accrual_id", { ascending: true }).range(from, to),
               20000, (row) => row.accrual_id,
             ),
             loadCompleteFinanceRows<PaymentBalance>((from, to) =>
               supabase.rpc("get_rent_collection_balances", {
                 p_company_id: companyId,
-              }).order("collection_id", { ascending: true }).range(from, to),
+              }, { count: "exact" }).order("collection_id", { ascending: true }).range(from, to),
               20000, (row) => row.collection_id,
             ),
           ]);
