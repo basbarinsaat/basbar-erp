@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import { assertRentCompanyRecords, assertRentLeaseRelations } from "../lib/rent-company-scope";
@@ -124,6 +124,7 @@ export default function LeaseManagement({
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const writeBusy = useRef(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
@@ -281,7 +282,7 @@ export default function LeaseManagement({
   }
 
   async function saveLease() {
-    if (!canManage || saving || loading) return;
+    if (!canManage || saving || loading || writeBusy.current) return;
 
     setError("");
     setMessage("");
@@ -394,6 +395,7 @@ export default function LeaseManagement({
       source_reference: form.source_reference.trim() || null,
     };
 
+    writeBusy.current = true;
     setSaving(true);
 
     try {
@@ -420,18 +422,24 @@ export default function LeaseManagement({
         return;
       }
 
+      if (!result.data || typeof result.data.id !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.data.id) ||
+          (editingId && result.data.id !== editingId)) {
+        throw new Error("Sözleşme kayıt kimliği doğrulanamadı.");
+      }
       setMessage("Taslak sözleşme kaydedildi.");
       setShowForm(false);
       setReload((previous) => previous + 1);
     } catch {
       setError("Sözleşme kaydedilemedi.");
     } finally {
+      writeBusy.current = false;
       setSaving(false);
     }
   }
 
   async function activate(lease: Lease) {
-    if (!canManage || saving || lease.status !== "draft") return;
+    if (!canManage || saving || writeBusy.current || lease.status !== "draft") return;
 
     if (
       !window.confirm(
@@ -439,6 +447,7 @@ export default function LeaseManagement({
       )
     ) return;
 
+    writeBusy.current = true;
     setSaving(true);
     setError("");
     setMessage("");
@@ -460,6 +469,7 @@ export default function LeaseManagement({
     } catch {
       setError("Aktifleştirme yanıtı belirsiz. Aynı işlemi tekrarlamadan önce sözleşme durumunu yenileyin.");
     } finally {
+      writeBusy.current = false;
       setSaving(false);
     }
   }
@@ -483,7 +493,7 @@ export default function LeaseManagement({
   }
 
   async function closeLease() {
-    if (!closingLease || !canManage || saving) return;
+    if (!closingLease || !canManage || saving || writeBusy.current) return;
 
     if (closeReason.trim().length < 5) {
       setError("İşlem gerekçesi belirtilmelidir.");
@@ -497,6 +507,7 @@ export default function LeaseManagement({
 
     if (!window.confirm("Sözleşme kapatılsın mı?")) return;
 
+    writeBusy.current = true;
     setSaving(true);
     setError("");
     setMessage("");
@@ -522,6 +533,7 @@ export default function LeaseManagement({
     } catch {
       setError("Kapatma yanıtı belirsiz. Yeniden denemeden önce sözleşme durumunu kontrol edin.");
     } finally {
+      writeBusy.current = false;
       setSaving(false);
     }
   }
