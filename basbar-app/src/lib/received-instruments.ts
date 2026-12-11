@@ -70,6 +70,7 @@ export function summarizeReceivedInstruments(
   companyId: string,
   entries: ReceivedInstrument[],
   asOf: string,
+  maxRecords = 500,
 ): ReceivedInstrumentReport {
   if (!companyId.trim() || !isValidIsoDate(asOf)) {
     throw new Error("Şirket veya rapor tarihi geçersiz.");
@@ -79,8 +80,12 @@ export function summarizeReceivedInstruments(
   };
   // A limit is enforced per selected company, never on another tenant's
   // unrelated entries that a caller may include in a combined batch.
-  if (entries.filter((entry) => entry.companyId === companyId).length > 500) {
-    throw new Error("Alınan çek/senet taslağı en fazla 500 belge içerebilir.");
+  if (!Number.isSafeInteger(maxRecords) || maxRecords < 1 ||
+      maxRecords > 20000) {
+    throw new Error("Alınan çek/senet raporu kapasitesi geçersiz.");
+  }
+  if (entries.filter((entry) => entry.companyId === companyId).length > maxRecords) {
+    throw new Error("Alınan çek/senet kayıt sayısı güvenli sınırı aşıyor.");
   }
   const seen = new Set<string>();
   const seenReferences = new Set<string>();
