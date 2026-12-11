@@ -5,7 +5,8 @@
  */
 export function parseTurkishMoneyCents(value: string): bigint | null {
   const text = value.trim();
-  if (!/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{0,2})?$/.test(text)) return null;
+  if (text.length > 80 ||
+      !/^(?:\d+|\d{1,3}(?:\.\d{3})+)(?:,\d{0,2})?$/.test(text)) return null;
   const normalized = text.replaceAll(".", "").replace(",", ".");
   const [whole, fraction = ""] = normalized.split(".");
   if (!whole) return null;
