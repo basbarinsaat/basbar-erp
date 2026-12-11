@@ -50,3 +50,18 @@ export function assertRentBalanceBindings(
     seenBalances.add(row.collection_id);
   }
 }
+
+/** All visible leases must resolve to a property and tenant in THIS company. */
+export function assertRentLeaseRelations(
+  leases: readonly { id: string; property_id: string; tenant_id: string }[],
+  properties: readonly { id: string }[],
+  tenants: readonly { id: string }[],
+): void {
+  const propertyIds = new Set(properties.map((row) => row.id));
+  const tenantIds = new Set(tenants.map((row) => row.id));
+  for (const lease of leases) {
+    if (!propertyIds.has(lease.property_id) || !tenantIds.has(lease.tenant_id)) {
+      throw new Error("Kira sözleşmesinin taşınmazı veya kiracısı seçili şirkette doğrulanamadı.");
+    }
+  }
+}
