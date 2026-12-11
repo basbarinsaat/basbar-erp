@@ -2,10 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { assertRentCompanyRecords, assertRentLeaseRelations } from "../lib/rent-company-scope";
 import MoneyInput, { parseMoney } from "./MoneyInput";
 
 type Lease = {
   id: string;
+  company_id: string;
   contract_code: string;
   property_id: string;
   tenant_id: string;
@@ -17,6 +20,7 @@ type Lease = {
 
 type Increase = {
   id: string;
+  company_id: string;
   lease_id: string;
   increase_code: string;
   effective_date: string;
@@ -32,6 +36,7 @@ type Increase = {
 
 type NamedRecord = {
   id: string;
+  company_id: string;
   name: string;
 };
 
@@ -139,49 +144,54 @@ export default function RentIncreaseManagement({
       setCancelId(null);
 
       try {
-        const results = await Promise.all([
-
-          supabase.from("lease_contracts")
-            .select("id,contract_code,property_id,tenant_id,monthly_rent,currency,status,next_increase_date")
-            .eq("company_id", companyId),
-
-          supabase.from("rent_increases")
-            .select("id,lease_id,increase_code,effective_date,previous_rent,new_rent,increase_rate,currency,increase_type,reference_rate,next_increase_date,status")
+        const [
+          leaseRows, increaseRows, propertyRows, tenantRows,
+          managePermission, approvePermission,
+        ] = await Promise.all([
+          loadCompleteFinanceRows<Lease>((from, to) => supabase
+            .from("lease_contracts")
+            .select("id,company_id,contract_code,property_id,tenant_id,monthly_rent,currency,status,next_increase_date", { count: "exact" })
+            .eq("company_id", companyId).order("id").range(from, to)),
+          loadCompleteFinanceRows<Increase>((from, to) => supabase
+            .from("rent_increases")
+            .select("id,company_id,lease_id,increase_code,effective_date,previous_rent,new_rent,increase_rate,currency,increase_type,reference_rate,next_increase_date,status", { count: "exact" })
             .eq("company_id", companyId)
-            .order("effective_date", { ascending: false }),
-
-          supabase.from("properties")
-            .select("id,name")
-            .eq("company_id", companyId),
-
-          supabase.from("tenants")
-            .select("id,name")
-            .eq("company_id", companyId),
-
-          supabase.rpc("can_manage_rent_increases", {
-            p_company_id: companyId,
-          }),
-
-          supabase.rpc("can_approve_rent_increases", {
-            p_company_id: companyId,
-          }),
-
+            .order("effective_date", { ascending: false })
+            .order("id").range(from, to)),
+          loadCompleteFinanceRows<NamedRecord>((from, to) => supabase
+            .from("properties")
+            .select("id,company_id,name", { count: "exact" })
+            .eq("company_id", companyId).order("id").range(from, to)),
+          loadCompleteFinanceRows<NamedRecord>((from, to) => supabase
+            .from("tenants")
+            .select("id,company_id,name", { count: "exact" })
+            .eq("company_id", companyId).order("id").range(from, to)),
+          supabase.rpc("can_manage_rent_increases", { p_company_id: companyId }),
+          supabase.rpc("can_approve_rent_increases", { p_company_id: companyId }),
         ]);
 
         if (cancelled) return;
-
-        const failed = results.find((r) => r.error);
-
-        if (failed?.error) {
-          throw new Error(failed.error.message);
+        if (managePermission.error || approvePermission.error) {
+          throw new Error("Kira artış yetkileri doğrulanamadı.");
+        }
+        assertRentCompanyRecords(leaseRows, companyId);
+        assertRentCompanyRecords(increaseRows, companyId);
+        assertRentCompanyRecords(propertyRows, companyId);
+        assertRentCompanyRecords(tenantRows, companyId);
+        assertRentLeaseRelations(leaseRows, propertyRows, tenantRows);
+        const leaseMap = new Map(leaseRows.map((row) => [row.id, row]));
+        if (increaseRows.some((row) =>
+          !leaseMap.has(row.lease_id) ||
+          leaseMap.get(row.lease_id)?.currency !== row.currency)) {
+          throw new Error("Kira artışının sözleşme veya para birimi doğrulanamadı.");
         }
 
-        setLeases(results[0].data || []);
-        setIncreases(results[1].data || []);
-        setProperties(results[2].data || []);
-        setTenants(results[3].data || []);
-        setCanManage(results[4].data === true);
-        setCanApprove(results[5].data === true);
+        setLeases(leaseRows);
+        setIncreases(increaseRows);
+        setProperties(propertyRows);
+        setTenants(tenantRows);
+        setCanManage(managePermission.data === true);
+        setCanApprove(approvePermission.data === true);
 
       } catch (e) {
 
