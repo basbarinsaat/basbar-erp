@@ -22,10 +22,10 @@ const fixture = {
 test("Turkish form amount is normalized to exact SQL cents", () => {
   assert.equal(normalizeRentOperationMoney("1.234,56"), "1234.56");
   assert.equal(normalizeRentOperationMoney("0,01"), "0.01");
-  assert.equal(normalizeRentOperationMoney("9.999.999.999.999.999,99"),
-    "9999999999999999.99");
+  assert.equal(normalizeRentOperationMoney("9.999.999.999.999,99"),
+    "9999999999999.99");
   for (const invalid of ["", "0", "-1", "1,234", "NaN",
-    "9.999.999.999.999.999.999,99"]) {
+    "9.999.999.999.999.999,99"]) {
     assert.equal(normalizeRentOperationMoney(invalid), null);
   }
 });
