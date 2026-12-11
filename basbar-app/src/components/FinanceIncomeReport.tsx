@@ -3,20 +3,12 @@
 import { useEffect, useState } from "react";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import {
+  validateIncomeReport,
+  type IncomeReportSnapshot,
+} from "../lib/finance-income-validation";
 
-type Report = {
-  entry_count: number;
-  revenue: string;
-  expense: string;
-  result: string | null;
-  unclassified: string[];
-  rows: {
-    code: string;
-    name: string;
-    kind: "revenue" | "expense";
-    amount: string;
-  }[];
-};
+type Report = IncomeReportSnapshot;
 
 export default function FinanceIncomeReport({
   companyId,
@@ -56,9 +48,14 @@ export default function FinanceIncomeReport({
           );
           return;
         }
-        setReport(result.data as Report);
+        setReport(validateIncomeReport(
+          result.data as Report, currency, start, end,
+        ));
       } catch {
-        if (active) setError("Gelir ve gider raporu yüklenemedi.");
+        if (active) {
+          setReport(null);
+          setError("Gelir/gider raporu yüklenemedi veya toplamları tutarsız.");
+        }
       }
     }
     void load();
