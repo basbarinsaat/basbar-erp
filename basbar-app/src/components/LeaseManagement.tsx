@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import { assertRentCompanyRecords, assertRentLeaseRelations } from "../lib/rent-company-scope";
+import { requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
 import MoneyInput, {
   parseMoney,
   formatMoneyInput,
@@ -443,7 +444,7 @@ export default function LeaseManagement({
     setMessage("");
 
     try {
-      const { error } = await supabase.rpc("activate_lease", {
+      const { data, error } = await supabase.rpc("activate_lease", {
         p_company_id: companyId,
         p_lease_id: lease.id,
       });
@@ -453,10 +454,11 @@ export default function LeaseManagement({
         return;
       }
 
+      requireRentOperationReceipt(data);
       setMessage("Sözleşme aktifleştirildi.");
       setReload((previous) => previous + 1);
     } catch {
-      setError("Aktifleştirme başarısız.");
+      setError("Aktifleştirme yanıtı belirsiz. Aynı işlemi tekrarlamadan önce sözleşme durumunu yenileyin.");
     } finally {
       setSaving(false);
     }
@@ -500,7 +502,7 @@ export default function LeaseManagement({
     setMessage("");
 
     try {
-      const { error } = await supabase.rpc("close_lease", {
+      const { data, error } = await supabase.rpc("close_lease", {
         p_company_id: companyId,
         p_lease_id: closingLease.id,
         p_action: closeAction,
@@ -513,11 +515,12 @@ export default function LeaseManagement({
         return;
       }
 
+      requireRentOperationReceipt(data);
       setMessage("Sözleşme kapatıldı.");
       setClosingLease(null);
       setReload((previous) => previous + 1);
     } catch {
-      setError("Sözleşme kapatılamadı.");
+      setError("Kapatma yanıtı belirsiz. Yeniden denemeden önce sözleşme durumunu kontrol edin.");
     } finally {
       setSaving(false);
     }
