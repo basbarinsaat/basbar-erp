@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { requireFinanceAccountReceipt } from "../lib/financial-write-receipt";
 
 const accountKinds = {
   asset: "Varlık",
@@ -97,12 +98,13 @@ export default function FinanceAccountPlan({
     if (!canEdit || saving) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
+    const expectedCode = String(editing?.code ?? fields.get("code") ?? "");
     setSaving(true);
     setFeedback("");
     try {
       const result = await db.rpc("save_finance_account", {
         p_company_id: companyId,
-        p_code: editing?.code ?? fields.get("code"),
+        p_code: expectedCode,
         p_name: fields.get("name"),
         p_kind: editing?.kind ?? fields.get("kind"),
         p_is_active: fields.get("active") === "on",
@@ -115,6 +117,7 @@ export default function FinanceAccountPlan({
         setFeedback(messages[result.error.code] ?? "Hesap kaydedilemedi.");
         return;
       }
+      requireFinanceAccountReceipt(result.data, expectedCode);
       setFeedback("Hesap kaydedildi.");
       setEditing(null);
       form.reset();
@@ -155,6 +158,7 @@ export default function FinanceAccountPlan({
         );
         return;
       }
+      requireFinanceAccountReceipt(result.data, cashEditing.code);
       setCashFeedback("Banka ve kasa türü kaydedildi.");
       setCashEditing(null);
       setRevision((current) => current + 1);
