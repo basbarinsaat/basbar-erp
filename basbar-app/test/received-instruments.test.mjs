@@ -153,7 +153,10 @@ test("Alınan çek/senet taslağı 500 belgeyi aşarsa finans raporu durdurulur"
   const rows = Array.from({ length: 501 }, (_, i) => instrument(
     "entry-" + i, "2027-01-01", { reference: "CHQ-" + i },
   ));
-  assert.throws(() => summarizeReceivedInstruments(companyId, rows, asOf), /500/);
+  assert.throws(() => summarizeReceivedInstruments(companyId, rows, asOf), /sınırı/);
+  assert.equal(summarizeReceivedInstruments(
+    companyId, rows, asOf, 20000,
+  ).instrumentCount, 501);
   assert.equal(summarizeReceivedInstruments(
     companyId, rows.slice(0, 500), asOf,
   ).instrumentCount, 500);
