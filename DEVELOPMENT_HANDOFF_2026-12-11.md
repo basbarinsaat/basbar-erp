@@ -62,3 +62,14 @@ Bir sonraki iş: gerçek Supabase izinli oturumla kira ve muhasebe CSV ekranlar�
 - **Üretim güvenliği:** Yeni migration, kredi tahsilatı, banka fişi, gerçek mali hareket veya canlı Supabase verisi değiştirilmedi. Yetkisiz tablo okumasına kapı açılmadı. Gerçek uygulama testini ve üretim rollback doğrulamasını ayrıca yap.
 
 **Kalan kritik eksikler:** Kalıcı alınan çek/senet RLS defteri; gerçek banka kaynağı doğrulaması; şirketler arası mutabakat ve konsolidasyon; her kritik RPC için oturumlu yetki ve E2E testleri; büyük datasetlerde performans/indeks tasarımı. Bu çalışma yalnız kira tahsilatındaki sessiz veri eksilmesi riskini ele aldı.
+
+## 11 Aralık — Kalıcı proje maliyet defterindeki 1.000 kayıt sınırı da giderildi
+
+- `ProjectLedgerPanel.tsx` üzerinde eskiden `project_cost_documents` ve `project_cost_payments` için doğrudan `.limit(1000)` kullanılıyordu. Bu sınır aşılırsa eksik hareketlerle finansal toplam gösterilebiliyordu. Artık her iki şirket/proje/para birimi sorgusu `loadCompleteFinanceRows` ile **500'lük exact-count kontrollü sayfalarda** ve deterministik `tarih,id` sıralamasıyla okunuyor.
+- Şirketin proje listesi `construction_projects` de tam sayfa yükleniyor; yeni proje açıldıktan sonraki liste güncellemesi de aynı yöntemi kullanıyor.
+- Veri yükleme hatası, sayfa/ID tutarsızlığı veya 20.000 kayıt üst limiti durumunda `ledgerReady` false kalıyor ve proje raporu **sahte sıfır veya eski projeye ait toplam** göstermiyor.
+- `summarizeProjectCosts` artık hesaplama hatasını React ekranını çökertmeden açık uyarıyla raporluyor; geçersiz kayıt olduğunda özet tabloları gizleniyor.
+- `ProjectLedgerPanel` şirket anahtarıyla yeniden oluşturularak eski şirkete ait seçili proje, çek/ödeme satırı ve geçici form bilgilerinin yeni şirkete taşınması engelleniyor.
+- **Güvenlik sınırı:** Proje/çek yazma RPC veya veritabanı RLS değiştirilmedi; banka ekstresiyle gerçek ödeme teyidi, çek kapatma veya muhasebe fişi oluşturulmadı.
+
+**Son kod commit'i:** `328a4bd83e8106ce5ad7ac7484bb304b2d7776fa`. GitHub Actions sonuçlarını doğrula; Node testleri sayfalama yardımcı fonksiyonunu kapsar ancak gerçek Supabase/test hesabı üzerinde proje ekranı E2E henüz yapılmadı.
