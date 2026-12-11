@@ -275,3 +275,11 @@ Bu testler gerçek Supabase test şirketleriyle tarayıcı uçtan uca doğrulama
 - Genel `loadCompleteFinanceRows` Node testleri çek portföyü ve proje maliyet defteri gibi istemciler için 1.001/1.201 kayıt, tam 500 sayfa, eksik sayfa, beklenmedik count, 20.000 üstü kayıt, mükerrer ID ve yetki hatalarını kapsar.
 - `93e2248f9f52f53c73f9b436431363c6b7993bf7` işlevsel commit'i için GitHub Actions `48738655494` ve `48738661233` **success**. Bunlar `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` aşamalarını kapsar. Son devir dosyası commit'i için yeni CI koşuları ayrıca denetlenmeli.
 - Üretim Supabase üzerinde veri/RLS/migration değişikliği yapılmadı. Node testleri gerçek kullanıcı tarayıcısında banka teyidi veya şirketler arası RLS izolasyonu yerine geçmez.
+
+## 11 Aralık 2026 — Banka/çek riskinde eksiksiz kaynak sayfalaması
+
+- `BankReconciliationRiskDashboard` artık üç ayrı yetkili şirket kaynağını (verilen proje çekleri, banka ekstresi ön kayıtları ve iki kişi inceleme kayıtları) 500 kayıtlık **exact-count sayfalarda** yükler. Önce banka ve proje okuma RPC yetkileri denetlenir; başarısız/eksik/yinelenmiş kaynakta mali risk toplamı gösterilmez.
+- Önceden üç sorgunun da `.limit(1000)` sınırı vardı; bir şirket 1.000 satıra ulaştığında rapor kapanıyordu. Yeni yükleyici 1.001+ satırda tam veri kapsamını korur. Banka kaynağı hâlâ `unverified` etiketli, banka teyidi veya otomatik çek kapatma yoktur.
+- `545c08e4` commit'inde tüm Node testleri başarılı ancak TypeScript `due_date: string | null` uyarısı verdi. Tüm satırları reddeden vade kontrolü korunarak, tip daraltma `7d5d30289bc8f264288cc4289b465faab85821b5` commit'inde düzeltildi.
+- `7d5d3028` sürümü için GitHub Actions `48739865174` **success**; `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` geçti. Diğer koşu `48739870503` nihai durumu ayrıca kontrol edilebilir.
+- Üretim veritabanı, banka/muhasebe/çek kayıtları, kullanıcı RLS politikaları ve `main` değiştirilmedi. Bu testler gerçek Supabase oturumu üzerinde uçtan uca banka/çek raporu erişim doğrulaması değildir.
