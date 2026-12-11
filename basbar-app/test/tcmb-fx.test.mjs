@@ -8,6 +8,7 @@ import {
   previousIsoDay,
   toForeignCents,
   formatCents,
+  validateTcmbRates,
 } from "../src/lib/tcmb-fx.ts";
 
 const sampleXml = '<Tarih_Date Date="12/09/2026" Tarih="09.12.2026">' +
@@ -72,4 +73,29 @@ test("TCMB alış kuru satıştan yüksek olamaz; hatalı bülten finansal rapor
     "<ForexBuying>50.0000</ForexBuying>",
   );
   assert.equal(parseTcmbXml(equal, "2026-12-09").USD.buying, "50.0000");
+});
+
+
+test("TCMB API JSON doğrulaması kaynak, geçmiş tarih ve rakamsal kur tutarlılığını zorunlu kılar", () => {
+  const valid = {
+    requestedDate: "2026-12-09",
+    rateDate: "2026-12-09",
+    source: "TCMB",
+    url: historicalXmlUrl("2026-12-09"),
+    currencies: parseTcmbXml(sampleXml, "2026-12-09"),
+  };
+  assert.deepEqual(validateTcmbRates(valid, "2026-12-09"), valid);
+  const invalid = (patch) => ({ ...valid, ...patch });
+  assert.throws(() => validateTcmbRates(invalid({ source: "OTHER" }), "2026-12-09"), /kaynağı/);
+  assert.throws(() => validateTcmbRates(invalid({ url: "https://example.com" }), "2026-12-09"), /kaynağı/);
+  assert.throws(() => validateTcmbRates(invalid({ rateDate: "2026-12-10" }), "2026-12-09"), /kaynağı/);
+  assert.throws(() => validateTcmbRates(invalid({ requestedDate: "2026-12-10" }), "2026-12-09"), /kaynağı/);
+  assert.throws(() => validateTcmbRates(invalid({ currencies: { ...valid.currencies,
+    USD: { ...valid.currencies.USD, buying: "999" } } }), "2026-12-09"), /USD TCMB/);
+  assert.throws(() => validateTcmbRates(invalid({ currencies: { ...valid.currencies,
+    EUR: { ...valid.currencies.EUR, unit: "1" } } }), "2026-12-09"), /EUR TCMB/);
+  assert.throws(() => validateTcmbRates(null, "2026-12-09"), /kaynağı/);
+  const weekend = { ...valid, requestedDate: "2026-12-13",
+    rateDate: "2026-12-11", url: historicalXmlUrl("2026-12-11") };
+  assert.equal(validateTcmbRates(weekend, "2026-12-13").rateDate, "2026-12-11");
 });
