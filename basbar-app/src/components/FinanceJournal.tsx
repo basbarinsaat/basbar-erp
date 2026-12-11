@@ -8,7 +8,7 @@ import { createClient } from "../lib/supabase/client";
 import { requireFinanceWriteReceipt } from "../lib/financial-write-receipt";
 import { validateFinanceJournalRows } from "../lib/finance-journal-validation";
 import {
-  journalPostingKey, resolveJournalRequest,
+  journalPostingKey, resolveJournalRequest, journalReceiptIsReused,
   type PendingJournalRequest,
 } from "../lib/finance-journal-request";
 
@@ -149,11 +149,16 @@ function JournalEntries({
         if (result.error.code === "23505") requestId.current = null;
         return;
       }
-      requireFinanceWriteReceipt(result.data);
+      const returnedId = requireFinanceWriteReceipt(result.data);
+      const wasAlreadyRecorded = journalReceiptIsReused(
+        requestId.current.id, returnedId,
+      );
 
       requestId.current = null;
       form.reset();
-      setFeedback("Mali fiş kaydedildi.");
+      setFeedback(wasAlreadyRecorded
+        ? "Aynı kaynak ve tutardaki mali fiş zaten kayıtlı. Yeni fiş oluşturulmadı."
+        : "Mali fiş kaydedildi.");
       setRevision((value) => value + 1);
     } catch {
       setFeedback("Fiş yanıtı doğrulanamadı; aynı işlem kimliğiyle yeniden denemeden önce kayıtları kontrol edin.");
