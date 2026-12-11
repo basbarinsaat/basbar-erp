@@ -26,7 +26,7 @@ test("Kayan noktayla kuruş kaybeden işlemler legacy number API'de reddedilir",
 
 test("Yanlış ayraç, bilimsel gösterim ve negatif sayı kabul edilmez", () => {
   for(const input of ["1.23", "12.34,56", "-1,00", "1e10", "NaN",
-    "1,234", "1,,00", "", "1.234.56"]) {
+    "1,234", "1,,00", "", "1.234.56", "1".repeat(81)]) {
     assert.equal(parseTurkishMoneyCents(input), null);
   }
   assert.throws(() => formatTurkishMoneyCents(BigInt(-1)), /negatif/);
