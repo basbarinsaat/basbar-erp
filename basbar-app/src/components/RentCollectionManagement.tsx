@@ -6,6 +6,7 @@ import MoneyInput, { parseMoney } from "./MoneyInput";
 import { summarizeRentCollections } from "../lib/rent-collection-summary";
 import { formatRentReceivable } from "../lib/rent-receivable-horizons";
 import { exportRentCollectionRegisterCsv } from "../lib/rent-collection-export";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 
 type Collection = {
   id: string;
@@ -174,75 +175,88 @@ export default function RentCollectionManagement({
       setCancelId(null);
 
       try {
-        const results = await Promise.all([
-          supabase.from("rent_collections")
-            .select("id,lease_id,collection_code,collection_date,amount,currency,payment_method,status")
-            .eq("company_id", companyId)
-            .order("collection_date", { ascending: false }),
-
-          supabase.from("lease_contracts")
-            .select("id,contract_code,property_id,tenant_id,currency,status")
-            .eq("company_id", companyId),
-
-          supabase.from("properties")
-            .select("id,name")
-            .eq("company_id", companyId),
-
-          supabase.from("tenants")
-            .select("id,name")
-            .eq("company_id", companyId),
-
+        // Fetch every authorized company-scoped page. Supabase commonly
+        // caps select/RPC results at 1,000 rows; stopping there can understate
+        // collections and open debts or make an export look complete.
+        const [
+          collectionRows, leaseRows, propertyRows, tenantRows,
+          manageResult, postResult, readResult,
+        ] = await Promise.all([
+          loadCompleteFinanceRows<Collection>((from, to) =>
+            supabase.from("rent_collections")
+              .select("id,lease_id,collection_code,collection_date,amount,currency,payment_method,status")
+              .eq("company_id", companyId)
+              .order("collection_date", { ascending: false })
+              .order("id", { ascending: false })
+              .range(from, to)
+          ),
+          loadCompleteFinanceRows<Lease>((from, to) =>
+            supabase.from("lease_contracts")
+              .select("id,contract_code,property_id,tenant_id,currency,status")
+              .eq("company_id", companyId)
+              .order("id", { ascending: true })
+              .range(from, to)
+          ),
+          loadCompleteFinanceRows<NamedRecord>((from, to) =>
+            supabase.from("properties")
+              .select("id,name")
+              .eq("company_id", companyId)
+              .order("id", { ascending: true })
+              .range(from, to)
+          ),
+          loadCompleteFinanceRows<NamedRecord>((from, to) =>
+            supabase.from("tenants")
+              .select("id,name")
+              .eq("company_id", companyId)
+              .order("id", { ascending: true })
+              .range(from, to)
+          ),
           supabase.rpc("can_manage_rent_collections", {
             p_company_id: companyId,
           }),
-
           supabase.rpc("can_post_rent_collections", {
             p_company_id: companyId,
           }),
-
           supabase.rpc("can_read_rent_balances", {
             p_company_id: companyId,
           }),
         ]);
 
         if (cancelled) return;
+        const failed = [manageResult, postResult, readResult]
+          .find((result) => result.error);
+        if (failed?.error) throw new Error(failed.error.message);
 
-        const failed = results.find((r) => r.error);
-
-        if (failed?.error) {
-          throw new Error(failed.error.message);
-        }
-
-        const readBalances = results[6].data === true;
+        const readBalances = readResult.data === true;
+        let accrualRows: Balance[] = [];
+        let collectionBalances: PaymentBalance[] = [];
 
         if (readBalances) {
-          const [a, p] = await Promise.all([
-            supabase.rpc("get_rent_accrual_balances", {
-              p_company_id: companyId,
-            }),
-            supabase.rpc("get_rent_collection_balances", {
-              p_company_id: companyId,
-            }),
+          [accrualRows, collectionBalances] = await Promise.all([
+            loadCompleteFinanceRows<Balance>((from, to) =>
+              supabase.rpc("get_rent_accrual_balances", {
+                p_company_id: companyId,
+              }).order("accrual_id", { ascending: true }).range(from, to),
+              20000, (row) => row.accrual_id,
+            ),
+            loadCompleteFinanceRows<PaymentBalance>((from, to) =>
+              supabase.rpc("get_rent_collection_balances", {
+                p_company_id: companyId,
+              }).order("collection_id", { ascending: true }).range(from, to),
+              20000, (row) => row.collection_id,
+            ),
           ]);
-
-          if (cancelled) return;
-
-          if (a.error || p.error) {
-            throw new Error(
-              a.error?.message || p.error?.message
-            );
-          }
-
-          setBalances(a.data || []);
-          setPaymentBalances(p.data || []);
         }
 
-        setCollections(results[0].data || []);
-        setLeases(results[1].data || []);
-        setProperties(results[2].data || []);
-        setTenants(results[3].data || []);
-        setCanManage(results[4].data === true);
-        setCanPost(results[5].data === true);
+        if (cancelled) return;
+        setCollections(collectionRows);
+        setLeases(leaseRows);
+        setProperties(propertyRows);
+        setTenants(tenantRows);
+        setBalances(accrualRows);
+        setPaymentBalances(collectionBalances);
+        setCanManage(manageResult.data === true);
+        setCanPost(postResult.data === true);
         setCanReadBalances(readBalances);
 
       } catch (e) {
