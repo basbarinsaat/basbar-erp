@@ -7,6 +7,7 @@ import {
   summarizeRentReceivables,
 } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 
 type Financial = {
   currency: string;
@@ -115,6 +116,7 @@ function ApprovedIncreaseSchedule({
   const [schedule, setSchedule] = useState<IncreaseSchedule>({
     status: "loading",
   });
+  const [visibleCount, setVisibleCount] = useState(increasePageSize);
 
   useEffect(() => {
     let active = true;
@@ -131,19 +133,25 @@ function ApprovedIncreaseSchedule({
           return;
         }
 
-        const result = await db
-          .from("rent_increases")
-          .select("id, increase_code, effective_date, previous_rent, new_rent")
-          .eq("company_id", companyId)
-          .eq("currency", currency)
-          .eq("status", "approved")
-          .gte("effective_date", date)
-          .order("effective_date")
-          .order("id")
-          .limit(increasePageSize + 1);
-
-        if (result.error) throw result.error;
-        if (active) setSchedule({ status: "ready", rows: result.data ?? [] });
+        const rows = await loadCompleteFinanceRows<ApprovedIncrease>(
+          (from, to) =>
+            db.from("rent_increases")
+              .select(
+                "id,increase_code,effective_date,previous_rent,new_rent",
+                { count: "exact" },
+              )
+              .eq("company_id", companyId)
+              .eq("currency", currency)
+              .eq("status", "approved")
+              .gte("effective_date", date)
+              .order("effective_date")
+              .order("id")
+              .range(from, to),
+        );
+        if (active) {
+          setVisibleCount(increasePageSize);
+          setSchedule({ status: "ready", rows });
+        }
       } catch {
         if (active) setSchedule({ status: "error" });
       }
@@ -180,7 +188,7 @@ function ApprovedIncreaseSchedule({
                 </tr>
               </thead>
               <tbody>
-                {schedule.rows.slice(0, increasePageSize).map((row) => (
+                {schedule.rows.slice(0, visibleCount).map((row) => (
                   <tr key={row.id} className="border-t border-gray-700">
                     <td className="p-2">{row.increase_code}</td>
                     <td>{formatDate(row.effective_date)}</td>
@@ -190,8 +198,17 @@ function ApprovedIncreaseSchedule({
                 ))}
               </tbody>
             </table>
-            {schedule.rows.length > increasePageSize && (
-              <p className="mt-2">İlk {increasePageSize} artış gösteriliyor.</p>
+            <p className="mt-2 text-xs text-gray-300">
+              {Math.min(visibleCount, schedule.rows.length)} / {schedule.rows.length}
+              {" "}onaylı artış gösteriliyor.
+            </p>
+            {visibleCount < schedule.rows.length && (
+              <button type="button"
+                onClick={() => setVisibleCount((count) => count + increasePageSize)}
+                className="mt-2 rounded-lg border border-gray-500 px-3 py-2 text-sm">
+                Sonraki {Math.min(increasePageSize, schedule.rows.length - visibleCount)}
+                {" "}artışı göster
+              </button>
             )}
           </div>
         ) : (
