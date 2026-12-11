@@ -185,3 +185,23 @@ test("Aynı tutarda referans değişikliği eski tarihsel raporu geçersiz kıla
   assert.notEqual(historicalProjectFxSignature(events.slice(0, 1), "selling"), original);
   assert.throws(() => historicalProjectFxSignature(events, "invalid"), /kur yönü/);
 });
+
+
+test("Tarihsel proje hesaplayıcısı tarayıcı dışında da sahte kur yanıtını reddeder", () => {
+  const events = collectHistoricalProjectEvents([doc], [], "2026-01-02");
+  const valid = source("2026-01-02", "2026-01-02", "40", "50");
+  assert.throws(() => summarizeHistoricalProjectFx(events, {
+    "2026-01-02": {
+      ...valid,
+      currencies: { ...valid.currencies,
+        USD: { buying: "45", selling: "40", unit: 1 } },
+    },
+  }, "selling"), /bülteni/);
+  assert.throws(() => summarizeHistoricalProjectFx(events, {
+    "2026-01-02": {
+      ...valid,
+      currencies: { ...valid.currencies,
+        EUR: { buying: "50", selling: "50", unit: "1" } },
+    },
+  }, "buying"), /bülteni/);
+});
