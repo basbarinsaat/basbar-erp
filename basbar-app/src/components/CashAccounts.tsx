@@ -3,6 +3,10 @@
 import { useEffect, useState } from "react";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import { validateFinanceCashReport } from "../lib/finance-cash-report-validation";
+import BankStatementImportPanel from "./BankStatementImportPanel";
+import BankReconciliationRiskDashboard from "./BankReconciliationRiskDashboard";
+import FinanceCashFirstRun from "./FinanceCashFirstRun";
 
 type CashAccount = {
   code: string;
@@ -31,9 +35,13 @@ const dateFormat = new Intl.DateTimeFormat("tr-TR", {
 function CashAccountReport({
   companyId,
   currency,
+  refresh,
+  onRetry,
 }: {
   companyId: string;
   currency: string;
+  refresh: number;
+  onRetry: () => void;
 }) {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
@@ -42,6 +50,8 @@ function CashAccountReport({
     let active = true;
 
     async function load() {
+      setReport(null);
+      setError("");
       try {
         const result = await createClient().rpc("get_finance_cash_accounts", {
           p_company_id: companyId,
@@ -49,6 +59,7 @@ function CashAccountReport({
         });
         if (!active) return;
         if (result.error || !result.data) {
+          setReport(null);
           setError(
             result.error?.code === "42501"
               ? "Bu şirketin banka ve kasa hesaplarını görüntüleme yetkiniz yok."
@@ -56,9 +67,14 @@ function CashAccountReport({
           );
           return;
         }
-        setReport(result.data as Report);
-      } catch {
-        if (active) setError("Banka ve kasa bilgileri yüklenemedi.");
+        setReport(validateFinanceCashReport(result.data) as Report);
+        setError("");
+      } catch (cause) {
+        if (active) {
+          setReport(null);
+          setError(cause instanceof Error ? cause.message :
+            "Banka ve kasa bilgileri doğrulanamadı.");
+        }
       }
     }
 
@@ -66,13 +82,19 @@ function CashAccountReport({
     return () => {
       active = false;
     };
-  }, [companyId, currency]);
+  }, [companyId, currency, refresh]);
 
-  if (error) return <p role="alert">{error}</p>;
+  if (error) return (
+    <div className="space-y-2" role="alert">
+      <p>{error}</p>
+      <button type="button" onClick={onRetry}
+        className="rounded-lg border px-3 py-2 text-sm">Bağlantıyı yeniden kontrol et</button>
+    </div>
+  );
   if (!report) return <p>Banka ve kasa bilgileri yükleniyor…</p>;
   if (!report.accounts.length) {
     return (
-      <p>Bu şirketin hesap planında banka veya kasa hesabı tanımlanmamış.</p>
+      <p>Bu şirketin hesap planında henüz banka veya kasa kontrol hesabı tanımlanmamış. Bu bilgi gerçek banka/kasa bakiyesinin sıfır olduğu anlamına gelmez.</p>
     );
   }
 
@@ -137,6 +159,7 @@ function CashAccountReport({
 
 export default function CashAccounts({ companyId }: { companyId: string }) {
   const [currency, setCurrency] = useState("TRY");
+  const [accountsRefresh, setAccountsRefresh] = useState(0);
   return (
     <section className="space-y-5 rounded-xl bg-white p-6 text-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -155,9 +178,26 @@ export default function CashAccounts({ companyId }: { companyId: string }) {
       <p className="text-sm text-slate-600">
         Bakiyeler kesinleşmiş mali fişlerden hesaplanır. Banka veya kasa olarak
         kullanılacak varlık hesapları hesap planında belirlenir.
+        Bu ekranda sıfır bakiye görünmesi gerçek bankadaki veya kasadaki paranın sıfır olduğunu kanıtlamaz.
       </p>
       <CashAccountReport
         key={companyId + ":" + currency}
+        companyId={companyId}
+        currency={currency}
+        refresh={accountsRefresh}
+        onRetry={() => setAccountsRefresh((value) => value + 1)}
+      />
+      <FinanceCashFirstRun
+        key={companyId}
+        companyId={companyId}
+        onAccountsChanged={() => setAccountsRefresh((value) => value + 1)}
+      />
+      <BankReconciliationRiskDashboard
+        key={"risk:" + companyId}
+        companyId={companyId}
+      />
+      <BankStatementImportPanel
+        key={"import:" + companyId + ":" + currency}
         companyId={companyId}
         currency={currency}
       />

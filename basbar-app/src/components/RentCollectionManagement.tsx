@@ -1,11 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { createClient } from "../lib/supabase/client";
-import MoneyInput, { parseMoney } from "./MoneyInput";
+import MoneyInput from "./MoneyInput";
+import { summarizeRentCollections } from "../lib/rent-collection-summary";
+import { formatRentReceivable } from "../lib/rent-receivable-horizons";
+import { exportRentCollectionRegisterCsv } from "../lib/rent-collection-export";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { assertRentCompanyRecords, assertRentBalanceBindings, assertRentLeaseRelations } from "../lib/rent-company-scope";
+import { normalizeRentOperationMoney, validateRentAllocation, requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
 
 type Collection = {
   id: string;
+  company_id: string;
   lease_id: string;
   collection_code: string;
   collection_date: string;
@@ -17,6 +24,7 @@ type Collection = {
 
 type Lease = {
   id: string;
+  company_id: string;
   contract_code: string;
   property_id: string;
   tenant_id: string;
@@ -45,6 +53,7 @@ type PaymentBalance = {
 
 type NamedRecord = {
   id: string;
+  company_id: string;
   name: string;
 };
 
@@ -87,7 +96,7 @@ function dateLabel(value: string) {
   return value.split("-").reverse().join(".");
 }
 
-export default function RentCollectionManagement({
+function RentCollectionManagementInner({
   companyId,
 }: {
   companyId: string;
@@ -108,6 +117,13 @@ export default function RentCollectionManagement({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const operationBusy = useRef(false);
+  // Rent creation and allocation RPCs do not take an idempotency key.
+  // An interrupted response may mean the write succeeded. Fail closed
+  // until the authorized register is reloaded and explicitly reviewed.
+  const unknownWrite = useRef(false);
+  const [needsWriteReview, setNeedsWriteReview] = useState(false);
+  const [readBackReady, setReadBackReady] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -129,6 +145,23 @@ export default function RentCollectionManagement({
 
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
+
+  const collectionCalculation = useMemo(() => {
+    try {
+      return {
+        totals: summarizeRentCollections(
+          collections, balances, paymentBalances, canReadBalances,
+        ),
+        error: "",
+      };
+    } catch (cause) {
+      return {
+        totals: null,
+        error: cause instanceof Error
+          ? cause.message : "Kira tahsilat toplamları doğrulanamadı.",
+      };
+    }
+  }, [collections, balances, paymentBalances, canReadBalances]);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -154,76 +187,98 @@ export default function RentCollectionManagement({
       setCancelId(null);
 
       try {
-        const results = await Promise.all([
-          supabase.from("rent_collections")
-            .select("id,lease_id,collection_code,collection_date,amount,currency,payment_method,status")
-            .eq("company_id", companyId)
-            .order("collection_date", { ascending: false }),
-
-          supabase.from("lease_contracts")
-            .select("id,contract_code,property_id,tenant_id,currency,status")
-            .eq("company_id", companyId),
-
-          supabase.from("properties")
-            .select("id,name")
-            .eq("company_id", companyId),
-
-          supabase.from("tenants")
-            .select("id,name")
-            .eq("company_id", companyId),
-
+        // Fetch every authorized company-scoped page. Supabase commonly
+        // caps select/RPC results at 1,000 rows; stopping there can understate
+        // collections and open debts or make an export look complete.
+        const [
+          collectionRows, leaseRows, propertyRows, tenantRows,
+          manageResult, postResult, readResult,
+        ] = await Promise.all([
+          loadCompleteFinanceRows<Collection>((from, to) =>
+            supabase.from("rent_collections")
+              .select("id,company_id,lease_id,collection_code,collection_date,amount,currency,payment_method,status", { count: "exact" })
+              .eq("company_id", companyId)
+              .order("collection_date", { ascending: false })
+              .order("id", { ascending: false })
+              .range(from, to)
+          ),
+          loadCompleteFinanceRows<Lease>((from, to) =>
+            supabase.from("lease_contracts")
+              .select("id,company_id,contract_code,property_id,tenant_id,currency,status", { count: "exact" })
+              .eq("company_id", companyId)
+              .order("id", { ascending: true })
+              .range(from, to)
+          ),
+          loadCompleteFinanceRows<NamedRecord>((from, to) =>
+            supabase.from("properties")
+              .select("id,company_id,name", { count: "exact" })
+              .eq("company_id", companyId)
+              .order("id", { ascending: true })
+              .range(from, to)
+          ),
+          loadCompleteFinanceRows<NamedRecord>((from, to) =>
+            supabase.from("tenants")
+              .select("id,company_id,name", { count: "exact" })
+              .eq("company_id", companyId)
+              .order("id", { ascending: true })
+              .range(from, to)
+          ),
           supabase.rpc("can_manage_rent_collections", {
             p_company_id: companyId,
           }),
-
           supabase.rpc("can_post_rent_collections", {
             p_company_id: companyId,
           }),
-
           supabase.rpc("can_read_rent_balances", {
             p_company_id: companyId,
           }),
         ]);
 
         if (cancelled) return;
+        const failed = [manageResult, postResult, readResult]
+          .find((result) => result.error);
+        if (failed?.error) throw new Error(failed.error.message);
 
-        const failed = results.find((r) => r.error);
-
-        if (failed?.error) {
-          throw new Error(failed.error.message);
-        }
-
-        const readBalances = results[6].data === true;
+        const readBalances = readResult.data === true;
+        let accrualRows: Balance[] = [];
+        let collectionBalances: PaymentBalance[] = [];
 
         if (readBalances) {
-          const [a, p] = await Promise.all([
-            supabase.rpc("get_rent_accrual_balances", {
-              p_company_id: companyId,
-            }),
-            supabase.rpc("get_rent_collection_balances", {
-              p_company_id: companyId,
-            }),
+          [accrualRows, collectionBalances] = await Promise.all([
+            loadCompleteFinanceRows<Balance>((from, to) =>
+              supabase.rpc("get_rent_accrual_balances", {
+                p_company_id: companyId,
+              }, { count: "exact" }).order("accrual_id", { ascending: true }).range(from, to),
+              20000, (row) => row.accrual_id,
+            ),
+            loadCompleteFinanceRows<PaymentBalance>((from, to) =>
+              supabase.rpc("get_rent_collection_balances", {
+                p_company_id: companyId,
+              }, { count: "exact" }).order("collection_id", { ascending: true }).range(from, to),
+              20000, (row) => row.collection_id,
+            ),
           ]);
-
-          if (cancelled) return;
-
-          if (a.error || p.error) {
-            throw new Error(
-              a.error?.message || p.error?.message
-            );
-          }
-
-          setBalances(a.data || []);
-          setPaymentBalances(p.data || []);
         }
 
-        setCollections(results[0].data || []);
-        setLeases(results[1].data || []);
-        setProperties(results[2].data || []);
-        setTenants(results[3].data || []);
-        setCanManage(results[4].data === true);
-        setCanPost(results[5].data === true);
+        if (cancelled) return;
+        assertRentCompanyRecords(collectionRows, companyId);
+        assertRentCompanyRecords(leaseRows, companyId);
+        assertRentCompanyRecords(propertyRows, companyId);
+        assertRentCompanyRecords(tenantRows, companyId);
+        assertRentLeaseRelations(leaseRows, propertyRows, tenantRows);
+        assertRentBalanceBindings(
+          leaseRows, collectionRows, accrualRows, collectionBalances,
+        );
+        setCollections(collectionRows);
+        setLeases(leaseRows);
+        setProperties(propertyRows);
+        setTenants(tenantRows);
+        setBalances(accrualRows);
+        setPaymentBalances(collectionBalances);
+        setCanManage(manageResult.data === true);
+        setCanPost(postResult.data === true);
         setCanReadBalances(readBalances);
+        if (unknownWrite.current) setReadBackReady(true);
 
       } catch (e) {
         if (!cancelled) {
@@ -257,6 +312,35 @@ export default function RentCollectionManagement({
     ].filter(Boolean).join(" — ");
   }
 
+  function downloadCollectionCsv() {
+    if (loading || loadError || collectionCalculation.error ||
+        !collections.length) return;
+    try {
+      const csv = exportRentCollectionRegisterCsv(
+        collections.map((entry) => ({
+          ...entry,
+          lease_label: leaseLabel(entry.lease_id),
+        })),
+        balances, paymentBalances, canReadBalances, today(),
+      );
+      const url = URL.createObjectURL(new Blob([csv], {
+        type: "text/csv;charset=utf-8",
+      }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "TASLAK-kira-tahsilat-kayitlari-" + today() + ".csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setError("");
+      setMessage("Kira tahsilatları yalnız cihazınızda CSV olarak oluşturuldu; banka teyidi veya muhasebe kaydı eklenmedi.");
+    } catch (cause) {
+      setError(cause instanceof Error
+        ? cause.message : "Tahsilat raporu dışa aktarılamadı.");
+    }
+  }
+
   const selectedLease = leases.find((l) => l.id === leaseId);
 
   const selectedCollection = collections.find(
@@ -287,11 +371,16 @@ export default function RentCollectionManagement({
   async function runOperation(
     operation: () => PromiseLike<{
       error: { message: string } | null;
+      data: unknown;
     }>,
     success: string
   ) {
-    if (saving || loading || loadError) return;
-
+    if (unknownWrite.current) {
+      setError("Önce tahsilat kayıtlarını yenileyip önceki işlemi inceleyin.");
+      return;
+    }
+    if (operationBusy.current || loading || loadError || collectionCalculation.error) return;
+    operationBusy.current = true;
     setSaving(true);
     setError("");
     setMessage("");
@@ -303,14 +392,18 @@ export default function RentCollectionManagement({
         setError(result.error.message);
         return;
       }
-
+      requireRentOperationReceipt(result.data);
       setMessage(success);
       closeForms();
       setReload((r) => r + 1);
 
     } catch {
-      setError("İşlem sonucu doğrulanamadı. Tekrar işlem yapmadan önce kayıtları yenileyiniz.");
+      unknownWrite.current = true;
+      setNeedsWriteReview(true);
+      setReadBackReady(false);
+      setError("İşlem yanıtı doğrulanamadı. Aynı tahsilatı veya mahsubu yeniden göndermeyin; kayıtları yenileyerek kontrol edin.");
     } finally {
+      operationBusy.current = false;
       setSaving(false);
     }
   }
@@ -318,10 +411,10 @@ export default function RentCollectionManagement({
   async function createCollection() {
     if (!canManage) return;
 
-    const value = parseMoney(amount);
+    const value = normalizeRentOperationMoney(amount);
 
     if (!selectedLease || value === null ||
-        value <= 0 || !collectionDate) {
+        !collectionDate) {
       setError("Sözleşme, tarih ve geçerli tutar giriniz.");
       return;
     }
@@ -361,15 +454,16 @@ export default function RentCollectionManagement({
     if (!canPost || !allocationId || !selectedAccrual ||
         !selectedPaymentBalance) return;
 
-    const value = parseMoney(allocationAmount);
-
-    const maximum = Math.min(
-      Number(selectedAccrual.remaining_amount),
-      Number(selectedPaymentBalance.available_amount)
-    );
-
-    if (value === null || value <= 0 || value > maximum) {
-      setError("Mahsup tutarı kullanılabilir bakiyeyi veya kalan borcu aşamaz.");
+    let value: string;
+    try {
+      if (!selectedCollection) throw new Error("Tahsilat bulunamadı.");
+      value = validateRentAllocation({
+        collection: selectedCollection,
+        accrual: selectedAccrual,
+        balance: selectedPaymentBalance,
+      }, allocationAmount);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Mahsup tutarı geçersiz.");
       return;
     }
 
@@ -414,42 +508,12 @@ export default function RentCollectionManagement({
       .includes(search.toLocaleLowerCase("tr-TR"))
   );
 
-  const currencies = Array.from(new Set([
-    ...collections.map((c) => c.currency),
-    ...balances.map((b) => b.currency),
-  ]));
-
-  const summaries = currencies.map((currency) => {
-    const posted = collections.filter(
-      (c) => c.currency === currency && c.status === "posted"
-    );
-
-    const debts = balances.filter(
-      (b) => b.currency === currency
-    );
-
-    return {
-      currency,
-      collected: posted.reduce(
-        (s, c) => s + Number(c.amount), 0
-      ),
-      available: posted.reduce(
-        (s, c) => s + Number(
-          paymentBalances.find(
-            (p) => p.collection_id === c.id
-          )?.available_amount || 0
-        ), 0
-      ),
-      remaining: debts.reduce(
-        (s, b) => s + Number(b.remaining_amount), 0
-      ),
-      overdue: debts.filter(
-        (b) => b.overdue_days > 0
-      ).reduce(
-        (s, b) => s + Number(b.remaining_amount), 0
-      ),
-    };
-  });
+  const visibleCurrencies = new Set([
+    ...collections.map((row) => row.currency),
+    ...(canReadBalances ? balances.map((row) => row.currency) : []),
+  ]);
+  const summaries = (collectionCalculation.totals ?? []).filter((row) =>
+    visibleCurrencies.has(row.currency));
 
   return (
     <div className="bg-[#111E31] rounded-xl p-6 text-white space-y-6">
@@ -487,8 +551,28 @@ export default function RentCollectionManagement({
       </div>
 
       {(error || loadError) && (
-        <div className="bg-red-900/30 text-red-300 p-4 rounded-lg">
+        <div role="alert" className="bg-red-900/30 text-red-300 p-4 rounded-lg">
           {loadError || error}
+        </div>
+      )}
+      {needsWriteReview && (
+        <div role="alert" className="space-y-2 rounded-lg border border-amber-500 p-3 text-sm text-amber-100">
+          <p>Önceki tahsilat/mahsup işleminin sonucu belirsiz. Aynı işlemi tekrarlamak mükerrer tahsilat veya mahsup doğurabilir.</p>
+          <button type="button" className={buttonClass} disabled={loading || saving}
+            onClick={() => { setReadBackReady(false); setReload((r) => r + 1); }}>
+            Tahsilat kayıtlarını yeniden yükle
+          </button>
+          {readBackReady && !loadError && !loading && (
+            <button type="button" className="ml-2 rounded-lg border border-amber-400 px-3 py-2"
+              onClick={() => {
+                unknownWrite.current = false;
+                setNeedsWriteReview(false);
+                setReadBackReady(false);
+                setError("");
+              }}>
+              Yenilenen kayıtları kontrol ettim
+            </button>
+          )}
         </div>
       )}
 
@@ -498,33 +582,46 @@ export default function RentCollectionManagement({
         </div>
       )}
 
-      <button
-        className="text-sm text-[#B99755]"
-        disabled={saving || loading}
-        onClick={() => setReload((r) => r + 1)}
-      >
-        Kayıtları Yenile
-      </button>
+      <div className="flex flex-wrap gap-3 items-center">
+        <button
+          className="text-sm text-[#B99755]"
+          disabled={saving || loading}
+          onClick={() => setReload((r) => r + 1)}
+        >
+          Kayıtları Yenile
+        </button>
+        <button type="button"
+          className="rounded-lg border border-[#B99755] px-3 py-2 text-sm disabled:opacity-50"
+          disabled={saving || loading || !!loadError ||
+            !!collectionCalculation.error || !collections.length}
+          onClick={downloadCollectionCsv}>
+          Tahsilat kayıtlarını CSV indir
+        </button>
+      </div>
 
-      {!loading && !loadError && summaries.map((s) => (
+      {!loading && !loadError && collectionCalculation.error && (
+        <p role="alert" className="text-sm text-red-300">
+          Kira tahsilat özeti durduruldu: {collectionCalculation.error}
+          Eksik veya tutarsız mali veriler giderilene kadar yeni işlem yapılmaz.
+        </p>
+      )}
+
+      {!loading && !loadError && !collectionCalculation.error &&
+        summaries.map((s) => (
         <div key={s.currency}
           className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-
-          {[
-            ["Onaylı Tahsilat", s.collected],
-            ["Dağıtılmamış Ödeme", s.available],
-            ["Kalan Kira Alacağı", s.remaining],
-            ["Gecikmiş Alacak", s.overdue],
-          ].map(([label, value], i) => (
-            <div key={String(label)}
-              className="bg-[#0B1424] rounded-xl p-5">
-              <p className="text-sm text-gray-400">
-                {label}
-              </p>
+          {([
+            ["Onaylı Tahsilat", s.collectedCents],
+            ["Dağıtılmamış Ödeme", s.availableCents],
+            ["Kalan Kira Alacağı", s.remainingCents],
+            ["Gecikmiş Alacak", s.overdueCents],
+          ] as const).map(([label, value]) => (
+            <div key={label} className="bg-[#0B1424] rounded-xl p-5">
+              <p className="text-sm text-gray-400">{label}</p>
               <p className="text-xl font-bold text-[#B99755] mt-2">
-                {i > 0 && !canReadBalances
+                {value === null
                   ? "Yetki yok"
-                  : money(Number(value), s.currency)}
+                  : formatRentReceivable(value, s.currency)}
               </p>
             </div>
           ))}
@@ -902,4 +999,19 @@ export default function RentCollectionManagement({
 
     </div>
   );
+}
+
+/**
+ * Destroy previous-company receipts, permissions, selected lease and form
+ * state synchronously on tenant change. The server RLS/RPC layer remains
+ * the authoritative access control.
+ */
+export default function RentCollectionManagement({
+  companyId,
+}: {
+  companyId: string;
+}) {
+  return <RentCollectionManagementInner
+    key={companyId} companyId={companyId}
+  />;
 }

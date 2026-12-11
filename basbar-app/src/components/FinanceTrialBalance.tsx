@@ -4,27 +4,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import FinanceIncomeReport from "./FinanceIncomeReport";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import {
+  validateTrialBalance,
+  exportTrialBalanceCsv,
+  type TrialBalanceSnapshot,
+} from "../lib/finance-trial-balance";
 
-type Row = {
-  account: string;
-  opening: string;
-  debit: string;
-  credit: string;
-  closing: string;
-};
-
-type TrialBalance = {
-  period_entry_count: number;
-  rows: Row[];
-  totals: {
-    opening_debit: string;
-    opening_credit: string;
-    debit: string;
-    credit: string;
-    closing_debit: string;
-    closing_credit: string;
-  };
-};
+type TrialBalance = TrialBalanceSnapshot;
 
 type Period = { start: string; end: string };
 
@@ -49,29 +35,17 @@ function downloadBalance(
   period: Period,
   currency: string,
 ) {
-  const lines = [
-    ["Başlangıç", "Bitiş", "Para birimi", ...headers],
-    ...balance.rows.map((row) => [
-      period.start,
-      period.end,
-      currency,
-      row.account,
-      ...amountKeys.map((key) => row[key].replace(".", ",")),
-    ]),
-  ];
-  const csv = lines
-    .map((line) =>
-      line.map((value) => '"' + value.replaceAll('"', '""') + '"').join(";"),
-    )
-    .join("\r\n");
+  const csv = exportTrialBalanceCsv(balance, period, currency);
   const url = URL.createObjectURL(
-    new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }),
+    new Blob([csv], { type: "text/csv;charset=utf-8" }),
   );
   const link = document.createElement("a");
   link.href = url;
-  link.download = `mizan-${currency}-${period.start}-${period.end}.csv`;
+  link.download = `TASLAK-mizan-${currency}-${period.start}-${period.end}.csv`;
+  document.body.appendChild(link);
   link.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  link.remove();
+  URL.revokeObjectURL(url);
 }
 
 function BalanceReport({
@@ -105,9 +79,11 @@ function BalanceReport({
           setError(messages[result.error?.code ?? ""] ?? "Mizan yüklenemedi.");
           return;
         }
-        setBalance(result.data as TrialBalance);
+        setBalance(validateTrialBalance(
+          result.data as TrialBalance, currency, period,
+        ));
       } catch {
-        if (active) setError("Mizan yüklenemedi.");
+        if (active) setError("Mizan kaynağı yüklenemedi veya toplamları tutarsız.");
       }
     }
     void load();
@@ -129,7 +105,15 @@ function BalanceReport({
         <button
           type="button"
           className="rounded-lg border p-2"
-          onClick={() => downloadBalance(balance, period, currency)}
+          onClick={() => {
+            try {
+              downloadBalance(balance, period, currency);
+              setError("");
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message :
+                "Mizan CSV verileri doğrulanamadı.");
+            }
+          }}
         >
           CSV indir
         </button>
@@ -182,7 +166,7 @@ function BalanceReport({
   );
 }
 
-export default function FinanceTrialBalance({
+function FinanceTrialBalanceInner({
   companyId,
   currency,
 }: {
@@ -239,13 +223,13 @@ export default function FinanceTrialBalance({
         </button>
       </form>
       <BalanceReport
-        key={currency + period.start + period.end}
+        key={companyId + "|" + currency + "|" + period.start + "|" + period.end}
         companyId={companyId}
         currency={currency}
         period={period}
       />
       <FinanceIncomeReport
-        key={"income-" + currency + period.start + period.end}
+        key={"income-" + companyId + "|" + currency + "|" + period.start + "|" + period.end}
         companyId={companyId}
         currency={currency}
         start={period.start}
@@ -253,4 +237,12 @@ export default function FinanceTrialBalance({
       />
     </section>
   );
+}
+
+/** Company switches discard previous-company trial balance and period form. */
+export default function FinanceTrialBalance(props: {
+  companyId: string;
+  currency: string;
+}) {
+  return <FinanceTrialBalanceInner key={props.companyId} {...props} />;
 }

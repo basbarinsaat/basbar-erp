@@ -9,6 +9,9 @@ import {
 } from "react";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import { requireFinanceWriteReceipt } from "../lib/financial-write-receipt";
+import { validateFinanceInvoiceOverview } from "../lib/finance-invoice-validation";
+import { parseTryCents } from "../lib/tcmb-fx";
 
 type PartyKind = "customer" | "supplier";
 
@@ -252,12 +255,15 @@ function InvoiceReport({
   const [feedback, setFeedback] = useState("");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
   const [revision, setRevision] = useState(0);
+  const [visibleInvoices, setVisibleInvoices] = useState(50);
   const busy = useRef(false);
 
   useEffect(() => {
     let active = true;
 
     async function load() {
+      setReport(null);
+      setError("");
       try {
         const result = await db.rpc("get_finance_invoice_overview", {
           p_company_id: companyId,
@@ -272,9 +278,15 @@ function InvoiceReport({
           );
           return;
         }
-        setReport(result.data as Report);
-      } catch {
-        if (active) setError("Fatura ve tahsilat bilgileri yüklenemedi.");
+        setReport(validateFinanceInvoiceOverview(result.data) as Report);
+        setVisibleInvoices(50);
+        setError("");
+      } catch (cause) {
+        if (active) {
+          setReport(null);
+          setError(cause instanceof Error ? cause.message :
+            "Fatura ve tahsilat bilgileri doğrulanamadı.");
+        }
       }
     }
 
@@ -332,6 +344,7 @@ function InvoiceReport({
         );
         return;
       }
+      requireFinanceWriteReceipt(result.data);
       refresh("Fatura takip kaydı oluşturuldu.");
     } catch {
       setFeedback("Fatura takip kaydı oluşturulamadı. Tekrar deneyin.");
@@ -361,6 +374,15 @@ function InvoiceReport({
     const amount = normalizeAmount(String(fields.get("amount") ?? ""));
     if (!source || !amount) {
       setFeedback("Bir ödeme kaynağı seçin ve sıfırdan büyük bir tutar girin.");
+      return;
+    }
+    const cents = parseTryCents(amount);
+    const remaining = parseTryCents(selectedInvoice.remaining);
+    const available = parseTryCents(source.available);
+    if (cents === null || remaining === null || available === null ||
+        cents <= BigInt(0) || cents > remaining || cents > available) {
+      setFeedback("Mahsup tutarı faturanın açık bakiyesini veya " +
+        "ödeme fişinin kullanılabilir tutarını aşamaz.");
       return;
     }
 
@@ -396,6 +418,7 @@ function InvoiceReport({
         );
         return;
       }
+      requireFinanceWriteReceipt(result.data);
       pendingRequests.current.delete(requestKey);
       refresh("Ödeme faturaya bağlandı.");
     } catch {
@@ -441,7 +464,7 @@ function InvoiceReport({
       )}
       {feedback && <p role="status">{feedback}</p>}
       <div className="space-y-2 overflow-x-auto">
-        <h3 className="font-semibold">Son 100 fatura</h3>
+        <h3 className="font-semibold">Fatura takibi · {report.invoices.length} kayıt</h3>
         {report.invoices.length ? (
           <table className="w-full min-w-[55rem] text-left text-sm">
             <thead>
@@ -465,7 +488,7 @@ function InvoiceReport({
               </tr>
             </thead>
             <tbody>
-              {report.invoices.map((invoice) => (
+              {report.invoices.slice(0, visibleInvoices).map((invoice) => (
                 <tr key={invoice.id} className="border-t [&>td]:p-2">
                   <th scope="row" className="p-2 font-normal">
                     {invoice.number}
@@ -516,6 +539,12 @@ function InvoiceReport({
         ) : (
           <p>Bu para biriminde fatura takip kaydı bulunmuyor.</p>
         )}
+        {visibleInvoices < report.invoices.length && (
+          <button type="button" className="rounded-lg border px-3 py-2 text-sm"
+            onClick={() => setVisibleInvoices((n) => n + 50)}>
+            Sonraki {Math.min(50, report.invoices.length - visibleInvoices)} faturayı göster
+          </button>
+        )}
       </div>
     </>
   );
@@ -548,7 +577,8 @@ export default function InvoiceCollections({
       </div>
       <p className="text-sm text-slate-600">
         Fatura takibi ve mahsup kesinleşmiş cari fişlere dayanır. Fatura ve
-        ödeme için en çok 100 uygun kaynak gösterilir.
+        ödeme kaynakları şirket ve para birimi bazında doğrulanır. Liste
+        güvenli sunucu sınırına ulaşırsa eksik veriyle mahsup yaptırılmaz.
       </p>
       <InvoiceReport
         key={companyId + ":" + currency}

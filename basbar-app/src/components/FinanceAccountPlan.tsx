@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { requireFinanceAccountReceipt } from "../lib/financial-write-receipt";
 
 const accountKinds = {
   asset: "Varlık",
@@ -17,6 +19,7 @@ const cashKinds = {
 } as const;
 
 type Account = {
+  company_id: string;
   code: string;
   name: string;
   kind: keyof typeof accountKinds;
@@ -38,6 +41,7 @@ export default function FinanceAccountPlan({
   const [cashEditing, setCashEditing] = useState<Account | null>(null);
   const [cashFeedback, setCashFeedback] = useState("");
   const [saving, setSaving] = useState(false);
+  const pendingWrite = useRef(false);
   const [revision, setRevision] = useState(0);
 
   useEffect(() => {
@@ -63,16 +67,23 @@ export default function FinanceAccountPlan({
           return;
         }
 
-        const result = await db
-          .from("finance_accounts")
-          .select("code,name,kind,is_active,cash_kind")
-          .eq("company_id", companyId)
-          .order("code");
+        const rows = await loadCompleteFinanceRows<Account>(
+          (from, to) => db
+            .from("finance_accounts")
+            .select("company_id,code,name,kind,is_active,cash_kind", { count: "exact" })
+            .eq("company_id", companyId)
+            .order("code")
+            .range(from, to),
+          20000,
+          (row) => row.code,
+        );
         if (!active) return;
-        if (result.error || !result.data) throw new Error();
+        if (rows.some((row) => row.company_id !== companyId)) {
+          throw new Error("Başka şirket hesap planı verisi geldi.");
+        }
         setLoadingError("");
         setCanEdit(editPermission.data === true);
-        setAccounts(result.data as Account[]);
+        setAccounts(rows);
       } catch {
         if (active) setLoadingError("Hesap planı yüklenemedi.");
       }
@@ -85,15 +96,17 @@ export default function FinanceAccountPlan({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canEdit || saving) return;
+    if (pendingWrite.current || !canEdit || saving) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
+    const expectedCode = String(editing?.code ?? fields.get("code") ?? "");
+    pendingWrite.current = true;
     setSaving(true);
     setFeedback("");
     try {
       const result = await db.rpc("save_finance_account", {
         p_company_id: companyId,
-        p_code: editing?.code ?? fields.get("code"),
+        p_code: expectedCode,
         p_name: fields.get("name"),
         p_kind: editing?.kind ?? fields.get("kind"),
         p_is_active: fields.get("active") === "on",
@@ -106,6 +119,7 @@ export default function FinanceAccountPlan({
         setFeedback(messages[result.error.code] ?? "Hesap kaydedilemedi.");
         return;
       }
+      requireFinanceAccountReceipt(result.data, expectedCode);
       setFeedback("Hesap kaydedildi.");
       setEditing(null);
       form.reset();
@@ -113,13 +127,14 @@ export default function FinanceAccountPlan({
     } catch {
       setFeedback("Hesap kaydedilemedi. Tekrar deneyin.");
     } finally {
+      pendingWrite.current = false;
       setSaving(false);
     }
   }
 
   async function saveCashKind(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!canEdit || saving || !cashEditing) return;
+    if (pendingWrite.current || !canEdit || saving || !cashEditing) return;
 
     const value = new FormData(event.currentTarget).get("cash_kind");
     const cashKind = value === "bank" || value === "cash" ? value : null;
@@ -128,6 +143,7 @@ export default function FinanceAccountPlan({
       return;
     }
 
+    pendingWrite.current = true;
     setSaving(true);
     setCashFeedback("");
     try {
@@ -146,12 +162,14 @@ export default function FinanceAccountPlan({
         );
         return;
       }
+      requireFinanceAccountReceipt(result.data, cashEditing.code);
       setCashFeedback("Banka ve kasa türü kaydedildi.");
       setCashEditing(null);
       setRevision((current) => current + 1);
     } catch {
       setCashFeedback("Banka ve kasa türü kaydedilemedi. Tekrar deneyin.");
     } finally {
+      pendingWrite.current = false;
       setSaving(false);
     }
   }

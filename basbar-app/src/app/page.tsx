@@ -7,8 +7,13 @@ import RealEstateManagement from "../components/RealEstateManagement";
 import ManagementReporting from "../components/ManagementReporting";
 import FinanceJournal from "../components/FinanceJournal";
 import CashAccounts from "../components/CashAccounts";
+import ChequePortfolio from "../components/ChequePortfolio";
+import ReceivedInstrumentDraft from "../components/ReceivedInstrumentDraft";
+import ReceivedInstrumentCustody from "../components/ReceivedInstrumentCustody";
 import CariHesaplar from "../components/CariHesaplar";
 import InvoiceCollections from "../components/InvoiceCollections";
+import ProjectCostWorkbench from "../components/ProjectCostWorkbench";
+import ProjectLedgerPanel from "../components/ProjectLedgerPanel";
 import {
   LayoutDashboard, Building2, Users, Receipt,
   Landmark, Wallet, House, HardHat,
@@ -238,9 +243,9 @@ export default function Home() {
     !departmentError &&
     (
       departments.some(d => d.code === menu.code) ||
-      (["Finans ve Muhasebe", "Banka ve Kasa", "Cari Hesaplar", "Fatura ve Tahsilat"].includes(menu.name) &&
+      (["Finans ve Muhasebe", "Banka ve Kasa", "Çek ve Senet", "Cari Hesaplar", "Fatura ve Tahsilat", "Proje ve İnşaat"].includes(menu.name) &&
         (membership?.role === "owner" || membership?.role === "admin")) ||
-      (["Banka ve Kasa", "Cari Hesaplar", "Fatura ve Tahsilat"].includes(menu.name) &&
+      (["Banka ve Kasa", "Çek ve Senet", "Cari Hesaplar", "Fatura ve Tahsilat"].includes(menu.name) &&
         departments.some(d => d.code === "FIN")) ||
       (
         menu.name === "Şirket Yönetimi" &&
@@ -338,10 +343,21 @@ export default function Home() {
     key={companyId}
     companyId={companyId}
   />
+) : active === "Proje ve İnşaat" && companyId ? (
+  <div className="space-y-6" key={companyId}>
+    <ProjectLedgerPanel companyId={companyId} />
+    <ProjectCostWorkbench companyId={companyId} />
+  </div>
 ) : active === "Finans ve Muhasebe" && companyId ? (
   <FinanceJournal key={companyId} companyId={companyId} />
 ) : active === "Banka ve Kasa" && companyId ? (
   <CashAccounts key={companyId} companyId={companyId} />
+) : active === "Çek ve Senet" && companyId ? (
+  <div key={companyId} className="space-y-6">
+    <ChequePortfolio companyId={companyId} />
+    <ReceivedInstrumentCustody companyId={companyId} />
+    <ReceivedInstrumentDraft companyId={companyId} />
+  </div>
 ) : active === "Cari Hesaplar" && companyId ? (
   <CariHesaplar key={companyId} companyId={companyId} />
 ) : active === "Fatura ve Tahsilat" && companyId ? (

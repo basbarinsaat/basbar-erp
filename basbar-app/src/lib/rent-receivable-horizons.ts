@@ -20,11 +20,19 @@ export function summarizeRentReceivables(
   currency: string,
 ) {
   const reportDay = calendarDay(reportDate);
+  if (!Number.isFinite(reportDay) ||
+      !["TRY", "USD", "EUR"].includes(currency)) {
+    throw new Error("Kira alacak vade raporu tarihi veya para birimi geçersiz.");
+  }
   const upcoming = rentHorizons.map((days) => ({ days, amount: BigInt(0) }));
   let overdue = BigInt(0);
   let excluded = 0;
 
   for (const receivable of receivables) {
+    if (!["TRY", "USD", "EUR"].includes(receivable.currency)) {
+      excluded += 1;
+      continue;
+    }
     if (receivable.currency !== currency) continue;
 
     const daysUntilDue = calendarDay(receivable.due_date) - reportDay;

@@ -2,29 +2,19 @@
 
 import { useEffect, useState } from "react";
 import RentalReportingHistory from "./RentalReportingHistory";
+import HistoricalFxPanel from "./HistoricalFxPanel";
 import { createClient } from "../lib/supabase/client";
+import {
+  validateManagementReport,
+  validateManagementReportSource,
+  type ManagementFinancial,
+  type ManagementSummary,
+  type ManagementTenantRisk,
+} from "../lib/management-rent-validation";
 
-type Financial = {
-  currency: string;
-  month_gross_accrual: number;
-  month_collections: number;
-  total_receivable: number;
-  overdue_receivable: number;
-};
-
-type Summary = {
-  properties: { total: number; rented: number; vacant: number };
-  contracts: { ending_30_days: number };
-  financials: Financial[];
-};
-
-type Risk = {
-  tenant_id: string;
-  tenant_name: string;
-  currency: string;
-  overdue_receivable: number;
-  max_overdue_days: number;
-};
+type Financial = ManagementFinancial;
+type Summary = ManagementSummary;
+type Risk = ManagementTenantRisk;
 
 const financialMetrics = [
   ["Bu ay brüt kira tahakkuku", "month_gross_accrual"],
@@ -35,16 +25,27 @@ const financialMetrics = [
 
 type CompanyOption = { id: string; name: string };
 
+function todayIstanbul(): string {
+  return new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
 function CompanyComparison({
   companyName,
   financial,
   candidate,
   currency,
+  reportDate,
 }: {
   companyName: string;
   financial: Financial | undefined;
   candidate: CompanyOption;
   currency: string;
+  reportDate: string;
 }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState("");
@@ -66,7 +67,14 @@ function CompanyComparison({
           );
           return;
         }
-        setSummary(result.data);
+        const candidateDate = validateManagementReportSource(
+          result.data, candidate.id, todayIstanbul(),
+        );
+        if (candidateDate !== reportDate) {
+          setError("Şirketlerin rapor tarihleri farklı; karşılaştırma yapılamaz.");
+          return;
+        }
+        setSummary(validateManagementReport(result.data, []).summary);
       } catch {
         if (active) setError("Karşılaştırılan şirketin raporu yüklenemedi.");
       }
@@ -76,7 +84,7 @@ function CompanyComparison({
     return () => {
       active = false;
     };
-  }, [candidate.id]);
+  }, [candidate.id, reportDate]);
 
   const comparison = summary?.financials.find(
     (row) => row.currency === currency,
@@ -122,7 +130,7 @@ function CompanyComparison({
   );
 }
 
-export default function ManagementReporting({
+function ManagementReportingInner({
   companyId,
   companyName,
   comparisonCompanies,
@@ -134,6 +142,7 @@ export default function ManagementReporting({
   const [report, setReport] = useState<{
     summary: Summary;
     risks: Risk[];
+    reportDate: string;
   } | null>(null);
   const [error, setError] = useState("");
   const [currency, setCurrency] = useState("TRY");
@@ -148,21 +157,38 @@ export default function ManagementReporting({
       try {
         const db = createClient();
         const args = { p_company_id: companyId };
-        const [summary, risks] = await Promise.all([
+        // This RPC returns one JSONB value containing the complete tenant
+        // risk array, not SETOF rows. PostgREST .order()/.range() modifiers
+        // cannot paginate the nested JSONB array and may reject the query.
+        // Validate the entire server result, including the 20k safety limit.
+        const [summary, riskResult] = await Promise.all([
           db.rpc("get_rent_report_summary", args),
           db.rpc("get_rent_tenant_risk_report", args),
         ]);
         if (!active) return;
-        const failure = summary.error ?? risks.error;
-        if (failure || !summary.data || !Array.isArray(risks.data)) {
+        if (summary.error || !summary.data) {
           setError(
-            failure?.code === "42501"
+            summary.error?.code === "42501"
               ? "Bu şirketin kira göstergelerini görüntüleme yetkiniz yok."
               : "Yönetici raporu yüklenemedi.",
           );
           return;
         }
-        setReport({ summary: summary.data, risks: risks.data });
+        if (riskResult.error || !Array.isArray(riskResult.data)) {
+          setError(
+            riskResult.error?.code === "42501"
+              ? "Bu şirketin kiracı risk raporunu görüntüleme yetkiniz yok."
+              : "Kiracı risk raporu eksik veya yüklenemedi.",
+          );
+          return;
+        }
+        const reportDate = validateManagementReportSource(
+          summary.data, companyId, todayIstanbul(),
+        );
+        setReport({
+          ...validateManagementReport(summary.data, riskResult.data),
+          reportDate,
+        });
       } catch {
         if (active) setError("Yönetici raporu yüklenemedi.");
       }
@@ -191,6 +217,7 @@ export default function ManagementReporting({
           <h2 className="text-xl font-semibold">Analiz ve Raporlar</h2>
           <p className="text-sm text-slate-600">
             {companyName} · Gayrimenkul ve kira göstergeleri
+            {report && " · Rapor tarihi: " + report.reportDate + " (İstanbul)"}
           </p>
         </div>
         <select
@@ -280,6 +307,7 @@ export default function ManagementReporting({
                   financial={financial}
                   candidate={candidate}
                   currency={currency}
+                  reportDate={report.reportDate}
                 />
               )}
             </section>
@@ -289,8 +317,21 @@ export default function ManagementReporting({
             companyId={companyId}
             currency={currency}
           />
+          <HistoricalFxPanel />
         </>
       )}
     </section>
   );
+}
+
+/**
+ * Remounting by company discards previous-company financials, tenant risk
+ * records and selected comparison. Authorization stays with each RPC.
+ */
+export default function ManagementReporting(props: {
+  companyId: string;
+  companyName: string;
+  comparisonCompanies: CompanyOption[];
+}) {
+  return <ManagementReportingInner key={props.companyId} {...props} />;
 }

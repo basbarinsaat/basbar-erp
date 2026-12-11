@@ -1,0 +1,75 @@
+name: Historical FX verification
+on:
+  push:
+    branches:
+      - abidin/historical-fx-foundation
+      - abidin/project-cost-reporting
+      - abidin/project-ledger-ui
+      - abidin/project-historical-fx
+      - abidin/bank-cheque-reconciliation
+      - abidin/bank-statement-import-ledger
+      - abidin/cheque-review-queue
+      - abidin/finance-core-live-readiness
+      - abidin/recover-codex-atomic-cash-init
+      - abidin/cheque-portfolio-v1
+      - abidin/cheque-clearance-deny-default
+      - abidin/bank-reconciliation-audit
+  pull_request:
+    branches:
+      - abidin/rent-reporting
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: basbar-app
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: basbar-app/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_example
+      - name: Smoke test actual Next.js HTTP routes
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://example.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_example
+        run: |
+          set -euo pipefail
+          npm run start -- -p 3000 > /tmp/basbar-erp-smoke.log 2>&1 &
+          app_pid=$!
+          trap 'kill "$app_pid" 2>/dev/null || true' EXIT
+          ready=0
+          for attempt in $(seq 1 30); do
+            status=$(curl --max-time 2 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/login || true)
+            if [ "$status" = "200" ]; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" != "1" ]; then
+            cat /tmp/basbar-erp-smoke.log
+            echo "Login route never became ready" >&2
+            exit 1
+          fi
+          redirect=$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/)
+          if [ "$redirect" != "307" ] && [ "$redirect" != "302" ]; then
+            echo "Unauthenticated home unexpectedly returned HTTP $redirect" >&2
+            exit 1
+          fi
+          anonymous_fx=$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:3000/api/tcmb-rates?date=invalid')
+          if [ "$anonymous_fx" != "307" ] && [ "$anonymous_fx" != "302" ]; then
+            echo "Anonymous TCMB API access unexpectedly returned HTTP $anonymous_fx" >&2
+            exit 1
+          fi
+          echo "HTTP smoke passed: login 200, anonymous home redirect $redirect, anonymous FX redirect $anonymous_fx"
