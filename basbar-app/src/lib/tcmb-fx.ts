@@ -64,7 +64,8 @@ export function parseTcmbXml(
     if (!/^\d+(?:\.\d{1,6})?$/.test(buying) ||
         !/^\d+(?:\.\d{1,6})?$/.test(selling) ||
         !Number.isInteger(unit) || unit < 1 || unit > 1000 ||
-        Number(buying) <= 0 || Number(selling) <= 0) {
+        Number(buying) <= 0 || Number(selling) <= 0 ||
+        Number(buying) > Number(selling)) {
       throw new Error(code + " kur bilgisi geçersiz");
     }
     rates[code] = { buying, selling, unit };
