@@ -5,28 +5,16 @@ import RentalReportingHistory from "./RentalReportingHistory";
 import HistoricalFxPanel from "./HistoricalFxPanel";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import {
+  validateManagementReport,
+  type ManagementFinancial,
+  type ManagementSummary,
+  type ManagementTenantRisk,
+} from "../lib/management-rent-validation";
 
-type Financial = {
-  currency: string;
-  month_gross_accrual: number;
-  month_collections: number;
-  total_receivable: number;
-  overdue_receivable: number;
-};
-
-type Summary = {
-  properties: { total: number; rented: number; vacant: number };
-  contracts: { ending_30_days: number };
-  financials: Financial[];
-};
-
-type Risk = {
-  tenant_id: string;
-  tenant_name: string;
-  currency: string;
-  overdue_receivable: number;
-  max_overdue_days: number;
-};
+type Financial = ManagementFinancial;
+type Summary = ManagementSummary;
+type Risk = ManagementTenantRisk;
 
 const financialMetrics = [
   ["Bu ay brüt kira tahakkuku", "month_gross_accrual"],
@@ -68,7 +56,7 @@ function CompanyComparison({
           );
           return;
         }
-        setSummary(result.data);
+        setSummary(validateManagementReport(result.data, []).summary);
       } catch {
         if (active) setError("Karşılaştırılan şirketin raporu yüklenemedi.");
       }
@@ -169,7 +157,7 @@ function ManagementReportingInner({
           );
           return;
         }
-        setReport({ summary: summary.data as Summary, risks });
+        setReport(validateManagementReport(summary.data, risks));
       } catch {
         if (active) setError("Yönetici raporu yüklenemedi.");
       }
