@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import { assertRentCompanyRecords, assertRentLeaseRelations } from "../lib/rent-company-scope";
+import { requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
 
 type Accrual = {
   id: string;
@@ -86,6 +87,10 @@ export default function RentAccrualManagement({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const operationBusy = useRef(false);
+  const uncertainWrite = useRef(false);
+  const [needsReview, setNeedsReview] = useState(false);
+  const [reviewLoaded, setReviewLoaded] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
@@ -166,6 +171,7 @@ export default function RentAccrualManagement({
         setTenants(tenantRows);
         setCanManage(managePermission.data === true);
         setCanPost(postPermission.data === true);
+        if (uncertainWrite.current) setReviewLoaded(true);
 
       } catch {
         if (!cancelled) {
@@ -202,7 +208,7 @@ export default function RentAccrualManagement({
   }
 
   async function createAccrual() {
-    if (!canManage || saving || loading) return;
+    if (!canManage || saving || loading || operationBusy.current || uncertainWrite.current) return;
 
     setError("");
     setMessage("");
@@ -212,10 +218,11 @@ export default function RentAccrualManagement({
       return;
     }
 
+    operationBusy.current = true;
     setSaving(true);
 
     try {
-      const { error } = await supabase.rpc(
+      const { data, error } = await supabase.rpc(
         "create_rent_accrual",
         {
           p_company_id: companyId,
@@ -229,30 +236,36 @@ export default function RentAccrualManagement({
         return;
       }
 
+      requireRentOperationReceipt(data);
       setMessage("Taslak kira tahakkuku oluşturuldu.");
       setShowForm(false);
       setReload((r) => r + 1);
 
     } catch {
-      setError("Tahakkuk oluşturulamadı.");
+      uncertainWrite.current = true;
+      setNeedsReview(true);
+      setReviewLoaded(false);
+      setError("İşlem yanıtı belirsiz. Kayıtları yenileyip tahakkuku kontrol etmeden yeniden göndermeyin.");
     } finally {
+      operationBusy.current = false;
       setSaving(false);
     }
   }
 
   async function postAccrual(id: string) {
-    if (!canPost || saving || loading) return;
+    if (!canPost || saving || loading || operationBusy.current || uncertainWrite.current) return;
 
     if (!window.confirm(
       "Tahakkuk onaylanarak kesinleşmiş alacak kaydına dönüştürülecek. Onaylıyor musunuz?"
     )) return;
 
+    operationBusy.current = true;
     setSaving(true);
     setError("");
     setMessage("");
 
     try {
-      const { error } = await supabase.rpc(
+      const { data, error } = await supabase.rpc(
         "post_rent_accrual",
         {
           p_company_id: companyId,
@@ -265,18 +278,23 @@ export default function RentAccrualManagement({
         return;
       }
 
+      requireRentOperationReceipt(data);
       setMessage("Kira tahakkuku onaylandı.");
       setReload((r) => r + 1);
 
     } catch {
-      setError("Tahakkuk onaylanamadı.");
+      uncertainWrite.current = true;
+      setNeedsReview(true);
+      setReviewLoaded(false);
+      setError("İşlem yanıtı belirsiz. Kayıtları yenileyip tahakkuku kontrol etmeden yeniden göndermeyin.");
     } finally {
+      operationBusy.current = false;
       setSaving(false);
     }
   }
 
   async function cancelAccrual() {
-    if (!canManage || !cancelId || saving || loading) return;
+    if (!canManage || !cancelId || saving || loading || operationBusy.current || uncertainWrite.current) return;
 
     if (cancelReason.trim().length < 5) {
       setError("İptal gerekçesi belirtilmelidir.");
@@ -287,12 +305,13 @@ export default function RentAccrualManagement({
       return;
     }
 
+    operationBusy.current = true;
     setSaving(true);
     setError("");
     setMessage("");
 
     try {
-      const { error } = await supabase.rpc(
+      const { data, error } = await supabase.rpc(
         "cancel_rent_accrual",
         {
           p_company_id: companyId,
@@ -306,13 +325,18 @@ export default function RentAccrualManagement({
         return;
       }
 
+      requireRentOperationReceipt(data);
       setMessage("Taslak tahakkuk iptal edildi.");
       setCancelId(null);
       setReload((r) => r + 1);
 
     } catch {
-      setError("Tahakkuk iptal edilemedi.");
+      uncertainWrite.current = true;
+      setNeedsReview(true);
+      setReviewLoaded(false);
+      setError("İşlem yanıtı belirsiz. Kayıtları yenileyip tahakkuku kontrol etmeden yeniden göndermeyin.");
     } finally {
+      operationBusy.current = false;
       setSaving(false);
     }
   }
