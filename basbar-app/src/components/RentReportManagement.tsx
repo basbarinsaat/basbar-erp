@@ -200,7 +200,7 @@ function ApprovedIncreaseSchedule({
     </section>
   );
 }
-export default function RentReportManagement({
+function RentReportManagementInner({
   companyId,
 }: {
   companyId: string;
@@ -559,4 +559,9 @@ export default function RentReportManagement({
       )}
     </section>
   );
+}
+
+/** Clear all financial report state on BAŞBAR company context changes. */
+export default function RentReportManagement({ companyId }: { companyId: string }) {
+  return <RentReportManagementInner key={companyId} companyId={companyId} />;
 }
