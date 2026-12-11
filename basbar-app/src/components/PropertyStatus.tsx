@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
 import { Save, X, ShieldCheck } from "lucide-react";
 
 const statuses = [
@@ -58,7 +59,7 @@ export default function PropertyStatus({
     setError("");
 
     try {
-      const { error } = await supabase.rpc(
+      const { data, error } = await supabase.rpc(
         "update_property_status",
         {
           p_company_id: companyId,
@@ -72,9 +73,10 @@ export default function PropertyStatus({
         return;
       }
 
+      requireRentOperationReceipt(data);
       onSaved();
     } catch {
-      setError("Durum güncellenirken bir hata oluştu.");
+      setError("Durum güncellemesi doğrulanamadı. Yeniden göndermeden önce taşınmaz durumunu kontrol edin.");
     } finally {
       setSaving(false);
     }
