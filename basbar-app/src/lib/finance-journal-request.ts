@@ -56,7 +56,7 @@ export function journalReceiptIsReused(
   returnedEntryId: string,
 ): boolean {
   const isUuid = (value: string) =>
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
   if (!isUuid(requestId) || !isUuid(returnedEntryId)) {
     throw new Error("Mali fiş kayıt veya tekrar-deneme kimliği geçersiz.");
   }
