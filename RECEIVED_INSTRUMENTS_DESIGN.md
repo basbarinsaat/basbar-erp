@@ -35,3 +35,20 @@ Güncelleme: 10 Aralık 2026. Bu belge **tasarım şartnamesidir**; üretim Supa
 3. Çifte tahsilat, kısmi ödeme, aynı banka hareketinin tekrar kullanılması, iptal/ciro, vade uzaması, FX ve KDV etkilerini bağımsız regresyonla doğrula.
 4. Yedek/geri dönüş planı ve mevcut üretim şemasıyla diff incelemesi onaylanmadan canlı veritabanına migration uygulama.
 5. İki kişinin incelemesi **tek başına banka teyidi değildir**; bankadan doğrulanmış kaynak ve yetkili onay şartları bağlayıcıdır.
+
+## 11 Aralık 2026 — İlk kalıcı muhafaza defteri geliştirme ve test durumu
+
+**İlk şartnamenin yukarıdaki "henüz uygulanmadı" ifadeleri üretim ortamı için hâlâ geçerlidir.** Kaynak kontrolünde yeni taslak migration `supabase/migrations/20261211190000_add_received_instrument_custody_unverified.sql` oluşturulmuş ve **yalnız basbar-erp-test** adlı izole Supabase projesine uygulanmıştır. Üretim Supabase şeması ve gerçek şirket mali kayıtları değiştirilmedi.
+
+- `finance_received_instruments`: şirket, tür, belge referansı, düzenleyen, düzenleme/vade tarihi, TRY/USD/EUR nominal belge tutarı ve yalnız `unverified` muhafaza durumu; `(company_id,kind,lower(reference))` mükerrerlik engeli.
+- `finance_received_instrument_events`: `registered`, `custody_note` ve `dispute_noted` olayları. Belgeyle bileşik `company_id,instrument_id` ilişkisi, zaman/düzenleyen ve atomik audit kaydı vardır.
+- `register_received_instrument` ve `note_received_instrument` RPC'leri yalnız mevcut şirket için FIN/BNK yetkili kişilere açık; viewer salt okur, PRJ-only çalışan başka şirketin banka defterine otomatik erişmez.
+- SQL tablolara `authenticated` rolünün doğrudan INSERT, UPDATE, DELETE yetkisi **yoktur**. `anon` kullanıcı RPC çalıştıramaz.
+- `ReceivedInstrumentCustody.tsx`, mevcut Çek ve Senet ekranına eklendi. Yetki ve şema yoksa güvenli kurulum/erişim uyarısı gösterilir. Yetkili kullanıcı kalıcı fiziksel belge kaydı ve açıklamalı itiraz/muhafaza notu girebilir; tahsil edildi/kapatıldı/fiş oluştur eylemi **yoktur**. Yerel JSON taslak ayrı kalır.
+- Kalıcı portföy 500'den fazla kayıtta kesilmez; 20.000 satır güvenlik sınırına kadar 500'er ve `count: exact` ile yüklenebilir. Yerel JSON taslak sınırı 500 olarak kalır.
+
+**İzole test sonucu (11.12.2026):** Migration `BEGIN; ...; ROLLBACK;` içinde ön doğrulandı; ardından yalnız test projesine `apply_migration` başarılı oldu. Sentetik şirket sahibiyle kayıt oluşturma, kendi şirketine okuma, olay ekleme, doğrudan UPDATE reddi, diğer şirkete RPC kayıt reddi, banka onayı / settlement olay türü reddi, aynı türde yalnız büyük-küçük harf farkıyla mükerrer referans reddi doğrulandı. BNK viewer için okuma izinli, yazma reddi doğrulandı. Testlerdeki sentetik veri girişleri geri alındı; gerçek tahsilat veya ödeme yapılmadı.
+
+**Güvenlik denetimi:** Supabase Security Advisor `authenticated_security_definer_function_executable` uyarısında yeni iki RPC'yi de işaretler. Bu erişim, kullanıcıya yönelik kontrollü `register` ve `note` RPC'lerinin işlevsel gereğidir; her ikisinde `auth.uid()` ve `can_access_bank_statement(company_id,true)` kontrolü bulunur, doğrudan tablo yazımı kapalıdır. Bu uyarı güvenlik incelemesinden koşulsuz muafiyet anlamına gelmez. Canlıya açılmadan önce bağımsız SQL/rol incelemesi şarttır.
+
+**Henüz tamamlanmadı:** Gerçek banka kanıtının doğrulanması ve saklanması, iki bağımsız onay, kısmi tahsilat mahsupları, vade uzatma/protesto/ciro olaylarının tam modeli, finansal fiş bağlantısı, üretim migration/rollback ve gerçek kullanıcı tarayıcı kabulü. Yalnız fiziksel muhafaza/günlük temel kalıcılığı bu turda doğrulandı.
