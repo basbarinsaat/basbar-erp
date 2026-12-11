@@ -24,7 +24,7 @@ function toCents(value: unknown): bigint {
   const negative = value.startsWith("-");
   const abs = negative ? value.slice(1) : value;
   const [whole, fraction = ""] = abs.split(".");
-  const cents = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+  const cents = BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, "0"));
   return negative ? -cents : cents;
 }
 
@@ -67,7 +67,7 @@ export function validateRentalReportingHistory(
   }
   const totals = validateAmounts(raw.totals);
   const sums = Object.fromEntries(
-    HISTORY_AMOUNT_KEYS.map((key) => [key, 0n]),
+    HISTORY_AMOUNT_KEYS.map((key) => [key, BigInt(0)]),
   ) as Record<HistoryAmountKey, bigint>;
   const months = raw.months.map((rawMonth, index) => {
     if (!isRecord(rawMonth) || typeof rawMonth.month !== "string") {
