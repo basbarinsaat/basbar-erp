@@ -91,7 +91,7 @@ function dateLabel(value: string) {
   return value.split("-").reverse().join(".");
 }
 
-export default function RentCollectionManagement({
+function RentCollectionManagementInner({
   companyId,
 }: {
   companyId: string;
@@ -948,4 +948,19 @@ export default function RentCollectionManagement({
 
     </div>
   );
+}
+
+/**
+ * Destroy previous-company receipts, permissions, selected lease and form
+ * state synchronously on tenant change. The server RLS/RPC layer remains
+ * the authoritative access control.
+ */
+export default function RentCollectionManagement({
+  companyId,
+}: {
+  companyId: string;
+}) {
+  return <RentCollectionManagementInner
+    key={companyId} companyId={companyId}
+  />;
 }
