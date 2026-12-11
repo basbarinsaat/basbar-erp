@@ -136,6 +136,23 @@ export function collectHistoricalProjectEvents(
 }
 
 /**
+ * A changed reference or transaction classification must invalidate the
+ * displayed historical report, even if the nominal amount stays the same.
+ */
+export function historicalProjectFxSignature(
+  events: HistoricalProjectEvent[],
+  side: "buying" | "selling",
+): string {
+  if (side !== "buying" && side !== "selling") {
+    throw new Error("Geçersiz TCMB kur yönü.");
+  }
+  return JSON.stringify(events.map((event) => [
+    event.id, event.type, event.date, event.reference,
+    event.amountCents.toString(),
+  ])) + ":" + side;
+}
+
+/**
  * Computes each transaction's historical USD/EUR equivalent separately,
  * with half-cent rounding at each transaction. No spot-rate revaluation,
  * no FX balance, and no artificial supplier/customer liability is created.
