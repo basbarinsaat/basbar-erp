@@ -72,6 +72,7 @@ export default function MoneyInput({
   return (
     <input
       type="text"
+      maxLength={80}
       inputMode="decimal"
       autoComplete="off"
       value={value}
