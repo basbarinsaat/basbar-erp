@@ -430,14 +430,14 @@ export default function FinanceJournal({ companyId }: { companyId: string }) {
       </nav>
       {view === "journals" ? (
         <JournalEntries
-          key={currency}
+          key={companyId + ":" + currency}
           companyId={companyId}
           currency={currency}
         />
       ) : view === "accounts" ? (
-        <FinanceAccountPlan companyId={companyId} />
+        <FinanceAccountPlan key={companyId} companyId={companyId} />
       ) : (
-        <FinanceTrialBalance companyId={companyId} currency={currency} />
+        <FinanceTrialBalance key={companyId + ":" + currency} companyId={companyId} currency={currency} />
       )}
     </section>
   );
