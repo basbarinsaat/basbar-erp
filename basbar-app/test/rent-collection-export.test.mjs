@@ -75,3 +75,9 @@ test("Gelecekteki veya geçersiz tahsilat tarihi geçmiş CSV'de normal işlem g
     ], [], [allocation("future", 0, "1200.25")], true, asOf));
   }
 });
+
+test("Nesne prototipindeki özellikler ödeme yöntemi kabul edilmez", () => {
+  assert.throws(() => exportRentCollectionRegisterCsv([
+    row("unsafe", { payment_method: "__proto__" }),
+  ], [], [allocation("unsafe", 0, "1200.25")], true, asOf), /açıklaması/);
+});
