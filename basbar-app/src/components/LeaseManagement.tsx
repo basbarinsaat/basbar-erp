@@ -3,6 +3,8 @@
 
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { assertRentCompanyRecords, assertRentLeaseRelations } from "../lib/rent-company-scope";
 import MoneyInput, {
   parseMoney,
   formatMoneyInput,
@@ -10,6 +12,7 @@ import MoneyInput, {
 
 type Lease = {
   id: string;
+  company_id: string;
   property_id: string;
   tenant_id: string;
   contract_code: string;
@@ -24,6 +27,7 @@ type Lease = {
 
 type Property = {
   id: string;
+  company_id: string;
   name: string;
   property_code: string;
   status: string;
@@ -32,6 +36,7 @@ type Property = {
 
 type Tenant = {
   id: string;
+  company_id: string;
   name: string;
   tenant_code: string;
   is_active: boolean;
@@ -150,45 +155,48 @@ export default function LeaseManagement({
       setForm({ ...initialForm });
 
       try {
-        const results = await Promise.all([
-          supabase
-            .from("lease_contracts")
-            .select(
-              "id,property_id,tenant_id,contract_code,monthly_rent,currency,vat_type,vat_rate,start_date,end_date,status"
-            )
-            .eq("company_id", companyId)
-            .order("start_date", { ascending: false }),
-
-          supabase
-            .from("properties")
-            .select("id,name,property_code,status,is_active")
-            .eq("company_id", companyId)
-            .order("name"),
-
-          supabase
-            .from("tenants")
-            .select("id,name,tenant_code,is_active")
-            .eq("company_id", companyId)
-            .order("name"),
-
-          supabase.rpc("can_manage_leases", {
-            p_company_id: companyId,
-          }),
-        ]);
+        const [leaseRows, propertyRows, tenantRows, permission] =
+          await Promise.all([
+            loadCompleteFinanceRows<Lease>((from, to) => supabase
+              .from("lease_contracts")
+              .select(
+                "id,company_id,property_id,tenant_id,contract_code,monthly_rent,currency,vat_type,vat_rate,start_date,end_date,status",
+                { count: "exact" },
+              )
+              .eq("company_id", companyId)
+              .order("start_date", { ascending: false })
+              .order("id")
+              .range(from, to)),
+            loadCompleteFinanceRows<Property>((from, to) => supabase
+              .from("properties")
+              .select("id,company_id,name,property_code,status,is_active", { count: "exact" })
+              .eq("company_id", companyId)
+              .order("name")
+              .order("id")
+              .range(from, to)),
+            loadCompleteFinanceRows<Tenant>((from, to) => supabase
+              .from("tenants")
+              .select("id,company_id,name,tenant_code,is_active", { count: "exact" })
+              .eq("company_id", companyId)
+              .order("name")
+              .order("id")
+              .range(from, to)),
+            supabase.rpc("can_manage_leases", {
+              p_company_id: companyId,
+            }),
+          ]);
 
         if (cancelled) return;
+        if (permission.error) throw new Error(permission.error.message);
+        assertRentCompanyRecords(leaseRows, companyId);
+        assertRentCompanyRecords(propertyRows, companyId);
+        assertRentCompanyRecords(tenantRows, companyId);
+        assertRentLeaseRelations(leaseRows, propertyRows, tenantRows);
 
-        const failed = results.find((r) => r.error);
-
-        if (failed?.error) {
-          setError(failed.error.message);
-          return;
-        }
-
-        setLeases(results[0].data || []);
-        setProperties(results[1].data || []);
-        setTenants(results[2].data || []);
-        setCanManage(results[3].data === true);
+        setLeases(leaseRows);
+        setProperties(propertyRows);
+        setTenants(tenantRows);
+        setCanManage(permission.data === true);
       } catch {
         if (!cancelled) {
           setError("Sözleşmeler yüklenemedi.");
