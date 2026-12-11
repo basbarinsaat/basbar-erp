@@ -120,9 +120,28 @@ function RentFollowupExportInner({
               </dd>
             </div>
           </dl>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {([
+              ["Vadesi geçmiş", report.bucketTotals.overdue],
+              ["Bugün – 7 gün", report.bucketTotals.due_today_7],
+              ["8 – 30 gün", report.bucketTotals.due_8_30],
+              ["31 – 60 gün", report.bucketTotals.due_31_60],
+              ["61 – 90 gün", report.bucketTotals.due_61_90],
+              ["91 – 365 gün", report.bucketTotals.due_91_365],
+              ["365 günden sonra", report.bucketTotals.later],
+            ] as const).map(([label, cents]) => (
+              <div key={label} className="rounded-lg border border-gray-700 p-3">
+                <p className="text-xs text-gray-400">{label}</p>
+                <p className="font-semibold">
+                  {formatRentReceivable(cents, currency)}
+                </p>
+              </div>
+            ))}
+          </div>
           <p className="text-xs text-gray-400">
             {report.rows.length} açık kira tahakkuku · Diğer para birimlerinde
             {report.excludedOtherCurrencies} kayıt ayrı tutuldu.
+            Vade dilimleri birbirini tekrar etmez; toplamları açık alacağı verir.
             Liste otomatik tahsilat, banka teyidi, faiz veya hukuki işlem içermez.
           </p>
         </>
