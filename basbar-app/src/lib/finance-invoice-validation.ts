@@ -23,13 +23,15 @@ export type InvoiceOverviewSource = {
   source_reference: string;
 };
 export type InvoiceOverview = {
+  source_row_limit?: number;
   can_edit: boolean;
   invoices: InvoiceOverviewItem[];
   invoice_sources: (InvoiceOverviewSource & { amount: string })[];
   payment_sources: (InvoiceOverviewSource & { available: string })[];
 };
 
-const sqlInvoiceLimit = 20000;
+const legacySourceLimit = 100;
+const verifiedSourceLimit = 20000;
 const money = (value: unknown): bigint => {
   if (typeof value !== "string") {
     throw new Error("Fatura tutarı geçerli SQL numeric metni değil.");
@@ -59,12 +61,19 @@ export function validateFinanceInvoiceOverview(raw: unknown): InvoiceOverview {
       !Array.isArray(o.payment_sources)) {
     throw new Error("Fatura kaynak listesinin alanları eksik.");
   }
-  // The new SQL overview returns LIMIT 20000 per independent list.
-  // Exactly 20000 could mean >=20000. Never silently claim a complete ledger.
+  // Rolling migration protection: old production servers still cap each
+  // array at 100. Only the verified new server explicitly advertises 20000.
+  // Missing marker must NEVER turn a truncated 100-row response into cash.
+  if (o.source_row_limit !== undefined &&
+      o.source_row_limit !== verifiedSourceLimit) {
+    throw new Error("Fatura veri kaynağı sunucu sürümü tanınmıyor.");
+  }
+  const cap = o.source_row_limit === verifiedSourceLimit
+    ? verifiedSourceLimit : legacySourceLimit;
   if ([o.invoices,o.invoice_sources,o.payment_sources].some(
-    (rows) => rows.length >= sqlInvoiceLimit)) {
+    (rows) => rows.length >= cap)) {
     throw new Error(
-      "Fatura/mahsup kaynağı 20000 kayıt sınırına ulaştı. Tam veri " +
+      "Fatura/mahsup kaynağı " + cap + " kayıt sınırına ulaştı. Tam veri " +
       "alınmadan kayıt veya mahsup işlemi yapılamaz.",
     );
   }
