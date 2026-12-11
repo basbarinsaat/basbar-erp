@@ -5,6 +5,7 @@ import FinanceAccountPlan from "./FinanceAccountPlan";
 import FinanceTrialBalance from "./FinanceTrialBalance";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import { requireFinanceWriteReceipt } from "../lib/financial-write-receipt";
 import {
   journalPostingKey, resolveJournalRequest,
   type PendingJournalRequest,
@@ -143,13 +144,14 @@ function JournalEntries({
         if (result.error.code === "23505") requestId.current = null;
         return;
       }
+      requireFinanceWriteReceipt(result.data);
 
       requestId.current = null;
       form.reset();
       setFeedback("Mali fiş kaydedildi.");
       setRevision((value) => value + 1);
     } catch {
-      setFeedback("Bağlantı kesildi. Aynı fişi yeniden gönderebilirsiniz.");
+      setFeedback("Fiş yanıtı doğrulanamadı; aynı işlem kimliğiyle yeniden denemeden önce kayıtları kontrol edin.");
     } finally {
       setSaving(false);
     }
@@ -174,14 +176,15 @@ function JournalEntries({
         p_entry_id: reversal.id,
         p_reason: reason,
       });
-      if (result.error || !result.data) {
+      if (result.error) {
         setReversalError(
-          result.error?.code === "42501"
+          result.error.code === "42501"
             ? "Ters kayıt oluşturma yetkiniz yok."
             : "Ters kayıt oluşturulamadı.",
         );
         return;
       }
+      requireFinanceWriteReceipt(result.data);
       setReversal(null);
       setFeedback("Ters kayıt oluşturuldu.");
       setRevision((value) => value + 1);
