@@ -4,30 +4,30 @@
 BEGIN;
 
 INSERT INTO auth.users(id,email) VALUES
-  ('e1000000-0000-4000-8000-000000000001','custody-owner@example.test'),
-  ('e1000000-0000-4000-8000-000000000002','custody-viewer@example.test'),
-  ('e1000000-0000-4000-8000-000000000003','custody-other@example.test');
+  ('f7500000-0000-4000-8000-000000000001','custody-owner@example.test'),
+  ('f7500000-0000-4000-8000-000000000002','custody-viewer@example.test'),
+  ('f7500000-0000-4000-8000-000000000003','custody-other@example.test');
 INSERT INTO public.companies(id,code,name) VALUES
-  ('e2000000-0000-4000-8000-000000000001','CUSTODY-TEST-A','Alınan çek testi A'),
-  ('e2000000-0000-4000-8000-000000000002','CUSTODY-TEST-B','Alınan çek testi B');
+  ('f7600000-0000-4000-8000-000000000001','CUSTODY-TEST-A','Alınan çek testi A'),
+  ('f7600000-0000-4000-8000-000000000002','CUSTODY-TEST-B','Alınan çek testi B');
 INSERT INTO public.company_memberships(company_id,user_id,role) VALUES
-  ('e2000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000001','owner'),
-  ('e2000000-0000-4000-8000-000000000001','e1000000-0000-4000-8000-000000000002','viewer'),
-  ('e2000000-0000-4000-8000-000000000002','e1000000-0000-4000-8000-000000000003','owner');
+  ('f7600000-0000-4000-8000-000000000001','f7500000-0000-4000-8000-000000000001','owner'),
+  ('f7600000-0000-4000-8000-000000000001','f7500000-0000-4000-8000-000000000002','viewer'),
+  ('f7600000-0000-4000-8000-000000000002','f7500000-0000-4000-8000-000000000003','owner');
 
 SET LOCAL ROLE authenticated;
 
 DO $scenario$
 DECLARE
-  ca constant uuid := 'e2000000-0000-4000-8000-000000000001';
-  cb constant uuid := 'e2000000-0000-4000-8000-000000000002';
+  ca constant uuid := 'f7600000-0000-4000-8000-000000000001';
+  cb constant uuid := 'f7600000-0000-4000-8000-000000000002';
   today date := (now() AT TIME ZONE 'Europe/Istanbul')::date;
   cheque uuid;
   note uuid;
   e uuid;
   blocked boolean;
 BEGIN
-  PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000001',true);
+  PERFORM set_config('request.jwt.claim.sub','f7500000-0000-4000-8000-000000000001',true);
   IF public.can_access_bank_statement(ca,true) IS DISTINCT FROM true THEN
     RAISE EXCEPTION 'Owner must have company-scoped custody write access';
   END IF;
@@ -88,7 +88,7 @@ BEGIN
   END;
   IF NOT blocked THEN RAISE EXCEPTION 'Direct financial update allowed'; END IF;
 
-  PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000002',true);
+  PERFORM set_config('request.jwt.claim.sub','f7500000-0000-4000-8000-000000000002',true);
   IF public.can_access_bank_statement(ca,true) IS DISTINCT FROM false THEN
     RAISE EXCEPTION 'Viewer unexpectedly gained bank write privilege';
   END IF;
@@ -102,7 +102,7 @@ BEGIN
   END;
   IF NOT blocked THEN RAISE EXCEPTION 'Viewer created instrument'; END IF;
 
-  PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000003',true);
+  PERFORM set_config('request.jwt.claim.sub','f7500000-0000-4000-8000-000000000003',true);
   IF EXISTS(
     SELECT 1 FROM public.finance_received_instruments WHERE company_id=ca
   ) OR EXISTS(
