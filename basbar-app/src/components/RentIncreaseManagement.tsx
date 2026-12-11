@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import { assertRentCompanyRecords, assertRentLeaseRelations } from "../lib/rent-company-scope";
+import { requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
 import MoneyInput, { parseMoney } from "./MoneyInput";
 
 type Lease = {
@@ -105,6 +106,10 @@ export default function RentIncreaseManagement({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const writeBusy = useRef(false);
+  const uncertainWrite = useRef(false);
+  const [needsReview, setNeedsReview] = useState(false);
+  const [reviewLoaded, setReviewLoaded] = useState(false);
   const [reload, setReload] = useState(0);
 
   const [loadError, setLoadError] = useState("");
@@ -192,6 +197,7 @@ export default function RentIncreaseManagement({
         setTenants(tenantRows);
         setCanManage(managePermission.data === true);
         setCanApprove(approvePermission.data === true);
+        if (uncertainWrite.current) setReviewLoaded(true);
 
       } catch (e) {
 
@@ -303,12 +309,13 @@ export default function RentIncreaseManagement({
   async function runOperation(
     operation: () => PromiseLike<{
       error: { message: string } | null;
+      data: unknown;
     }>,
     success: string
   ) {
 
-    if (saving || loading || loadError) return;
-
+    if (writeBusy.current || uncertainWrite.current || saving || loading || loadError) return;
+    writeBusy.current = true;
     setSaving(true);
     setError("");
     setMessage("");
@@ -322,13 +329,18 @@ export default function RentIncreaseManagement({
         return;
       }
 
+      requireRentOperationReceipt(result.data);
       setMessage(success);
       closeForms();
       setReload((r) => r + 1);
 
     } catch {
-      setError("İşlem sonucu doğrulanamadı. Tekrar işlem yapmadan önce kayıtları yenileyiniz.");
+      uncertainWrite.current = true;
+      setNeedsReview(true);
+      setReviewLoaded(false);
+      setError("Artış işleminin sonucu belirsiz. Yeni işlem göndermeden önce kayıtları yenileyip kontrol edin.");
     } finally {
+      writeBusy.current = false;
       setSaving(false);
     }
   }
@@ -487,6 +499,30 @@ export default function RentIncreaseManagement({
         </div>
       )}
 
+      {needsReview && (
+        <div role="alert" className="space-y-2 rounded-lg border border-amber-500 p-4">
+          <p>Kira artışının sonucu belirsiz. Aynı artışı, onayı veya uygulamayı yeniden göndermeyin.</p>
+          <button type="button" className={buttonClass}
+            disabled={loading || saving}
+            onClick={() => {
+              setReviewLoaded(false);
+              setReload((r) => r + 1);
+            }}>
+            Kira artış kayıtlarını yeniden yükle
+          </button>
+          {reviewLoaded && !loadError && !loading && (
+            <button type="button" className="ml-2 rounded-lg border border-amber-400 px-3 py-2"
+              onClick={() => {
+                uncertainWrite.current = false;
+                setNeedsReview(false);
+                setReviewLoaded(false);
+                setError("");
+              }}>
+              Yenilenen artış kayıtlarını kontrol ettim
+            </button>
+          )}
+        </div>
+      )}
       {message && (
         <div className="bg-green-900/30 text-green-300 p-4 rounded-lg">
           {message}
