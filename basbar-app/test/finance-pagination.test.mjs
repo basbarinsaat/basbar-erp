@@ -116,3 +116,12 @@ test("Eksik exact count ile 100 kayıtlık eksik liste güvenilir sayılmaz", as
       data: page(0, 100), count: null, error: null,
     })), /kesin sayfa toplamı/);
 });
+
+test("Güvenli sınır aşılıyorsa yalnız ilk sayfa istenir, kısmi rapor çizilmez", async () => {
+  let requests = 0;
+  await assert.rejects(() => loadCompleteFinanceRows(async () => {
+    requests++;
+    return { data: page(0, 500), count: 21000, error: null };
+  }), /sınırını aşıyor/);
+  assert.equal(requests, 1);
+});
