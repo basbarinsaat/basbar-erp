@@ -1,0 +1,71 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  FINANCE_PAGE_SIZE,
+  loadCompleteFinanceRows,
+} from "../src/lib/finance-pagination.ts";
+
+const page = (from, count) => Array.from({ length: count },
+  (_, i) => ({ id: "collection-" + (from + i), amount: "1.00" }));
+
+test("Finansal liste 1000 kayıt üstünde bütün sayfaları eksiksiz okur", async () => {
+  const calls = [];
+  const result = await loadCompleteFinanceRows(async (from, to) => {
+    calls.push([from, to]);
+    const count = Math.min(FINANCE_PAGE_SIZE, Math.max(0, 1201 - from));
+    return { data: page(from, count), error: null };
+  });
+  assert.equal(result.length, 1201);
+  assert.deepEqual(calls, [
+    [0, 499], [500, 999], [1000, 1499],
+  ]);
+  assert.equal(result[1200].id, "collection-1200");
+});
+
+test("Tam sayfa alındığında sonraki boş sayfa kontrol edilir", async () => {
+  const calls = [];
+  const rows = await loadCompleteFinanceRows(async (from, to) => {
+    calls.push([from, to]);
+    return { data: from === 0 ? page(0, 500) : [], error: null };
+  });
+  assert.equal(rows.length, 500);
+  assert.deepEqual(calls, [[0, 499], [500, 999]]);
+});
+
+test("Eksik sayfa, HTTP hata veya mükerrer mali kayıt tahsilatı bloke eder", async () => {
+  await assert.rejects(() =>
+    loadCompleteFinanceRows(async () => ({ data: null, error: null })),
+    /beklenen biçimde/,
+  );
+  await assert.rejects(() =>
+    loadCompleteFinanceRows(async () => ({
+      data: null, error: { message: "403 not authorized" },
+    })), /403/);
+  await assert.rejects(() =>
+    loadCompleteFinanceRows(async (from) => ({
+      data: from === 0 ? page(0, 500) : [{ id: "collection-0" }],
+      error: null,
+    })), /yinelenen/);
+  await assert.rejects(() =>
+    loadCompleteFinanceRows(async () => ({
+      data: [{ id: "" }], error: null,
+    })), /bozuk/);
+});
+
+test("Güvenli limitin üzerindeki veri kısmi rapor üretmez", async () => {
+  await assert.rejects(() =>
+    loadCompleteFinanceRows(async (from) => ({
+      data: page(from, 500), error: null,
+    }), 1000), /sınırını aşıyor/);
+  await assert.rejects(() =>
+    loadCompleteFinanceRows(async () => ({
+      data: [], error: null,
+    }), 1), /limiti geçersiz/);
+});
+
+test("Sunucu sayfa limitine uymayıp fazla kayıt yollarsa durdurur", async () => {
+  await assert.rejects(() =>
+    loadCompleteFinanceRows(async () => ({
+      data: page(0, 501), error: null,
+    })), /beklenen biçimde/);
+});
