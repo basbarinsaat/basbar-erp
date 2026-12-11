@@ -5,6 +5,7 @@ import { createClient } from "../lib/supabase/client";
 import MoneyInput, { parseMoney } from "./MoneyInput";
 import { summarizeRentCollections } from "../lib/rent-collection-summary";
 import { formatRentReceivable } from "../lib/rent-receivable-horizons";
+import { exportRentCollectionRegisterCsv } from "../lib/rent-collection-export";
 
 type Collection = {
   id: string;
@@ -276,6 +277,35 @@ export default function RentCollectionManagement({
     ].filter(Boolean).join(" — ");
   }
 
+  function downloadCollectionCsv() {
+    if (loading || loadError || collectionCalculation.error ||
+        !collections.length) return;
+    try {
+      const csv = exportRentCollectionRegisterCsv(
+        collections.map((entry) => ({
+          ...entry,
+          lease_label: leaseLabel(entry.lease_id),
+        })),
+        balances, paymentBalances, canReadBalances, today(),
+      );
+      const url = URL.createObjectURL(new Blob([csv], {
+        type: "text/csv;charset=utf-8",
+      }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "TASLAK-kira-tahsilat-kayitlari-" + today() + ".csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      setError("");
+      setMessage("Kira tahsilatları yalnız cihazınızda CSV olarak oluşturuldu; banka teyidi veya muhasebe kaydı eklenmedi.");
+    } catch (cause) {
+      setError(cause instanceof Error
+        ? cause.message : "Tahsilat raporu dışa aktarılamadı.");
+    }
+  }
+
   const selectedLease = leases.find((l) => l.id === leaseId);
 
   const selectedCollection = collections.find(
@@ -487,13 +517,22 @@ export default function RentCollectionManagement({
         </div>
       )}
 
-      <button
-        className="text-sm text-[#B99755]"
-        disabled={saving || loading}
-        onClick={() => setReload((r) => r + 1)}
-      >
-        Kayıtları Yenile
-      </button>
+      <div className="flex flex-wrap gap-3 items-center">
+        <button
+          className="text-sm text-[#B99755]"
+          disabled={saving || loading}
+          onClick={() => setReload((r) => r + 1)}
+        >
+          Kayıtları Yenile
+        </button>
+        <button type="button"
+          className="rounded-lg border border-[#B99755] px-3 py-2 text-sm disabled:opacity-50"
+          disabled={saving || loading || !!loadError ||
+            !!collectionCalculation.error || !collections.length}
+          onClick={downloadCollectionCsv}>
+          Tahsilat kayıtlarını CSV indir
+        </button>
+      </div>
 
       {!loading && !loadError && collectionCalculation.error && (
         <p role="alert" className="text-sm text-red-300">
