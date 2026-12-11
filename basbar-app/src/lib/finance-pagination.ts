@@ -45,6 +45,11 @@ export async function loadCompleteFinanceRows<T extends object>(
       throw new Error("Finansal liste sayfaları arasında kaynak sayısı değişti.");
     }
     expectedCount = result.count;
+    if (expectedCount > maxRows) {
+      throw new Error(
+        "Finansal rapor güvenli satır sınırını aşıyor; eksik toplam gösterilmez.",
+      );
+    }
     for (const row of result.data) {
       if (!row || typeof row !== "object") {
         throw new Error("Finansal listede bozuk kayıt var.");
