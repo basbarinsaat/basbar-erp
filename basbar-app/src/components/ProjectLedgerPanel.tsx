@@ -43,7 +43,7 @@ function amountOrNull(text: string) {
   return String(cents / BigInt(100)) + "." + String(cents % BigInt(100)).padStart(2, "0");
 }
 
-export default function ProjectLedgerPanel({ companyId }: { companyId: string }) {
+function ProjectLedgerPanelInner({ companyId }: { companyId: string }) {
   const [db] = useState(() => createClient());
   const [projects, setProjects] = useState<Project[] | null>(null);
   const [projectId, setProjectId] = useState("");
@@ -506,4 +506,9 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
       </p>
     </section>
   );
+}
+
+/** Prevent selected project, unverified payments and draft forms moving tenants. */
+export default function ProjectLedgerPanel({ companyId }: { companyId: string }) {
+  return <ProjectLedgerPanelInner key={companyId} companyId={companyId} />;
 }
