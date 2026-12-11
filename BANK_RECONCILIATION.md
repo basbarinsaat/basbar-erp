@@ -58,12 +58,12 @@ Erişim veya canlı migration olmadığında gerçek veri özeti sunulmaz; `Tems
 
 ## 10 Aralık 2026 – İlk proje kurulumu sırasında bile çek kapatma izni yok
 
-`supabase/migrations/20261210123000_add_construction_project_cost_ledger.sql`
+`supabase/migrations/20261210151817_add_construction_project_cost_ledger.sql`
 dosyasında ilk sürümden kalan `GRANT EXECUTE ... clear_project_cost_cheque`
 satırı kaldırıldı. Serbest metin banka referansı gerçek bankadan bağımsız bir
 ödeme kanıtı değildir. Dolayısıyla **yalnız proje migration'ı kurulu olan
 veritabanında bile** anonim veya giriş yapmış kullanıcılar bu RPC'yi
-çağıramayacak. `20261210143000_add_bank_statement_import_ledger.sql` aynı
+çağıramayacak. `20261210151821_add_bank_statement_import_ledger.sql` aynı
 REVOKE kuralını ayrıca yineler. İki kişinin incelemesi de çek kapanışı
 yapmaz. Finansal kapanış için banka kaynağı doğrulaması, hesap sahipliği ve
 ayrı onay modeli hâlâ eksiktir.
