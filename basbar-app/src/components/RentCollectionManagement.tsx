@@ -7,10 +7,12 @@ import { summarizeRentCollections } from "../lib/rent-collection-summary";
 import { formatRentReceivable } from "../lib/rent-receivable-horizons";
 import { exportRentCollectionRegisterCsv } from "../lib/rent-collection-export";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { assertRentCompanyRecords, assertRentBalanceBindings } from "../lib/rent-company-scope";
 import { normalizeRentOperationMoney, validateRentAllocation, requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
 
 type Collection = {
   id: string;
+  company_id: string;
   lease_id: string;
   collection_code: string;
   collection_date: string;
@@ -22,6 +24,7 @@ type Collection = {
 
 type Lease = {
   id: string;
+  company_id: string;
   contract_code: string;
   property_id: string;
   tenant_id: string;
@@ -50,6 +53,7 @@ type PaymentBalance = {
 
 type NamedRecord = {
   id: string;
+  company_id: string;
   name: string;
 };
 
@@ -192,7 +196,7 @@ function RentCollectionManagementInner({
         ] = await Promise.all([
           loadCompleteFinanceRows<Collection>((from, to) =>
             supabase.from("rent_collections")
-              .select("id,lease_id,collection_code,collection_date,amount,currency,payment_method,status", { count: "exact" })
+              .select("id,company_id,lease_id,collection_code,collection_date,amount,currency,payment_method,status", { count: "exact" })
               .eq("company_id", companyId)
               .order("collection_date", { ascending: false })
               .order("id", { ascending: false })
@@ -200,21 +204,21 @@ function RentCollectionManagementInner({
           ),
           loadCompleteFinanceRows<Lease>((from, to) =>
             supabase.from("lease_contracts")
-              .select("id,contract_code,property_id,tenant_id,currency,status", { count: "exact" })
+              .select("id,company_id,contract_code,property_id,tenant_id,currency,status", { count: "exact" })
               .eq("company_id", companyId)
               .order("id", { ascending: true })
               .range(from, to)
           ),
           loadCompleteFinanceRows<NamedRecord>((from, to) =>
             supabase.from("properties")
-              .select("id,name", { count: "exact" })
+              .select("id,company_id,name", { count: "exact" })
               .eq("company_id", companyId)
               .order("id", { ascending: true })
               .range(from, to)
           ),
           loadCompleteFinanceRows<NamedRecord>((from, to) =>
             supabase.from("tenants")
-              .select("id,name", { count: "exact" })
+              .select("id,company_id,name", { count: "exact" })
               .eq("company_id", companyId)
               .order("id", { ascending: true })
               .range(from, to)
@@ -257,6 +261,13 @@ function RentCollectionManagementInner({
         }
 
         if (cancelled) return;
+        assertRentCompanyRecords(collectionRows, companyId);
+        assertRentCompanyRecords(leaseRows, companyId);
+        assertRentCompanyRecords(propertyRows, companyId);
+        assertRentCompanyRecords(tenantRows, companyId);
+        assertRentBalanceBindings(
+          leaseRows, collectionRows, accrualRows, collectionBalances,
+        );
         setCollections(collectionRows);
         setLeases(leaseRows);
         setProperties(propertyRows);
