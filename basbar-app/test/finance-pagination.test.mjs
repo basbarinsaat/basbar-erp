@@ -125,3 +125,18 @@ test("Güvenli sınır aşılıyorsa yalnız ilk sayfa istenir, kısmi rapor çi
   }), /sınırını aşıyor/);
   assert.equal(requests, 1);
 });
+
+test("Kiracı riski şirket/para birimi kırılımında tam ve mükerrersiz yüklenir", async () => {
+  const risk = [
+    { tenant_id: "same-tenant", currency: "TRY", overdue_receivable: 100 },
+    { tenant_id: "same-tenant", currency: "USD", overdue_receivable: 30 },
+    { tenant_id: "another-tenant", currency: "TRY", overdue_receivable: 50 },
+  ];
+  const result = await loadCompleteFinanceRows(async () => ({
+    data: risk, count: 3, error: null,
+  }), 20000, (row) => row.tenant_id + "|" + row.currency);
+  assert.equal(result.length, 3);
+  await assert.rejects(() => loadCompleteFinanceRows(async () => ({
+    data: [risk[0], risk[0]], count: 2, error: null,
+  }), 20000, (row) => row.tenant_id + "|" + row.currency), /yinelenen/);
+});
