@@ -29,7 +29,7 @@ export type InvoiceOverview = {
   payment_sources: (InvoiceOverviewSource & { available: string })[];
 };
 
-const sqlLegacyLimit = 100;
+const sqlInvoiceLimit = 20000;
 const money = (value: unknown): bigint => {
   if (typeof value !== "string") {
     throw new Error("Fatura tutarı geçerli SQL numeric metni değil.");
@@ -59,12 +59,12 @@ export function validateFinanceInvoiceOverview(raw: unknown): InvoiceOverview {
       !Array.isArray(o.payment_sources)) {
     throw new Error("Fatura kaynak listesinin alanları eksik.");
   }
-  // The existing SQL overview returns only LIMIT 100 per independent list.
-  // Exactly 100 could mean >=100. Never silently claim a complete ledger.
+  // The new SQL overview returns LIMIT 20000 per independent list.
+  // Exactly 20000 could mean >=20000. Never silently claim a complete ledger.
   if ([o.invoices,o.invoice_sources,o.payment_sources].some(
-    (rows) => rows.length >= sqlLegacyLimit)) {
+    (rows) => rows.length >= sqlInvoiceLimit)) {
     throw new Error(
-      "Fatura/mahsup kaynağı 100 kayıt sınırına ulaştı. Tam veri " +
+      "Fatura/mahsup kaynağı 20000 kayıt sınırına ulaştı. Tam veri " +
       "alınmadan kayıt veya mahsup işlemi yapılamaz.",
     );
   }
