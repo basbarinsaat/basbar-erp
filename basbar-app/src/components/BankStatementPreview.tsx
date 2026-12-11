@@ -80,6 +80,10 @@ function BankStatementPreviewInner({
 
   function loadExample() {
     ++selectionId.current;
+    // Switching from a real CSV to the demonstration must never leave
+    // real movements visible when no safe example can be generated.
+    setRows([]);
+    setMessage("");
     if (!payments.length) {
       setError("Önce yukarıdaki örnek maliyet ve ödeme senaryosunu yükleyin.");
       return;
