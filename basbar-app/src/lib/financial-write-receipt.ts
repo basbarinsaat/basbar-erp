@@ -11,3 +11,19 @@ export function requireFinanceWriteReceipt(value: unknown): string {
   }
   return value;
 }
+
+/**
+ * Account-plan RPCs return their normalized account code, rather than UUID.
+ * Verify that the acknowledged code is exactly the one being edited.
+ */
+export function requireFinanceAccountReceipt(
+  raw: unknown,
+  requestedCode: string,
+): string {
+  const expected = requestedCode.trim().toUpperCase();
+  if (!/^[0-9][0-9A-Z.-]{0,31}$/.test(expected) ||
+      typeof raw !== "string" || raw !== expected) {
+    throw new Error("Hesap planı kayıt teyidi beklenen hesap koduyla uyuşmuyor.");
+  }
+  return raw;
+}
