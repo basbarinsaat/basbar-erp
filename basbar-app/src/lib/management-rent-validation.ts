@@ -1,3 +1,36 @@
+import { isValidIsoDate, previousIsoDay } from "./tcmb-fx.ts";
+
+/**
+ * The executive snapshot is company-specific and generated for Istanbul's
+ * calendar day. Reject responses with a different company or an inconsistent
+ * publication period. Allow the immediately preceding date for requests
+ * crossing midnight, but always expose its actual source date to the user.
+ */
+export function validateManagementReportSource(
+  raw: unknown,
+  companyId: string,
+  todayIstanbul: string,
+): string {
+  if (!obj(raw) || typeof companyId !== "string" || !companyId.trim() ||
+      !isValidIsoDate(todayIstanbul) ||
+      raw.company_id !== companyId ||
+      typeof raw.report_date !== "string" ||
+      !isValidIsoDate(raw.report_date) ||
+      ![todayIstanbul, previousIsoDay(todayIstanbul)].includes(raw.report_date)) {
+    throw new Error("Yönetici raporunun şirketi veya rapor tarihi doğrulanamadı.");
+  }
+  const date = raw.report_date;
+  const expectedMonthStart = date.slice(0, 7) + "-01";
+  const [year, month] = date.slice(0, 7).split("-").map(Number);
+  const expectedMonthEnd = new Date(Date.UTC(year, month, 0))
+    .toISOString().slice(0, 10);
+  if (raw.month_start !== expectedMonthStart ||
+      raw.month_end !== expectedMonthEnd) {
+    throw new Error("Yönetici raporunun aylık dönem sınırı tutarsız.");
+  }
+  return date;
+}
+
 export type ManagementFinancial = {
   currency: string;
   month_gross_accrual: number;
