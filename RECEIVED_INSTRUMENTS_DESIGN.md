@@ -38,7 +38,7 @@ Güncelleme: 10 Aralık 2026. Bu belge **tasarım şartnamesidir**; üretim Supa
 
 ## 11 Aralık 2026 — İlk kalıcı muhafaza defteri geliştirme ve test durumu
 
-**İlk şartnamenin yukarıdaki "henüz uygulanmadı" ifadeleri üretim ortamı için hâlâ geçerlidir.** Kaynak kontrolünde yeni taslak migration `supabase/migrations/20261211190000_add_received_instrument_custody_unverified.sql` oluşturulmuş ve **yalnız basbar-erp-test** adlı izole Supabase projesine uygulanmıştır. Üretim Supabase şeması ve gerçek şirket mali kayıtları değiştirilmedi.
+**İlk şartnamenin yukarıdaki "henüz uygulanmadı" ifadeleri üretim ortamı için hâlâ geçerlidir.** Kaynak kontrolünde yeni taslak migration `supabase/migrations/20261211081838_add_received_instrument_custody_unverified.sql` oluşturulmuş ve **yalnız basbar-erp-test** adlı izole Supabase projesine uygulanmıştır. Üretim Supabase şeması ve gerçek şirket mali kayıtları değiştirilmedi.
 
 - `finance_received_instruments`: şirket, tür, belge referansı, düzenleyen, düzenleme/vade tarihi, TRY/USD/EUR nominal belge tutarı ve yalnız `unverified` muhafaza durumu; `(company_id,kind,lower(reference))` mükerrerlik engeli.
 - `finance_received_instrument_events`: `registered`, `custody_note` ve `dispute_noted` olayları. Belgeyle bileşik `company_id,instrument_id` ilişkisi, zaman/düzenleyen ve atomik audit kaydı vardır.
