@@ -179,7 +179,8 @@ function BankReconciliationRiskDashboardInner({
           cheques: (cheques).map((x) => ({
               id: x.id, companyId: x.company_id, projectId: x.project_id,
               reference: x.reference, issueDate: x.issue_date,
-              dueDate: x.due_date, clearedDate: x.cleared_date,
+              // Null maturities were rejected above for the entire batch.
+              dueDate: x.due_date as string, clearedDate: x.cleared_date,
               currency: x.currency as RiskCurrency, amount: String(x.amount),
             })),
           bankRows: (bankRows).map((x) => ({
