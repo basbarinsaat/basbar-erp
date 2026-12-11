@@ -52,5 +52,7 @@ test("Mali fiş imzasında ayraç ile sahte aynı kayıt üretilemez", () => {
   assert.notEqual(a, b);
   assert.throws(() => resolveJournalRequest(null, "", () => "abc"), /geçersiz/);
   assert.throws(() => resolveJournalRequest(null, "[]", () => ""), /geçersiz/);
+  assert.throws(() => resolveJournalRequest(null, "{broken}", () => "id"), /geçersiz/);
+  assert.throws(() => resolveJournalRequest(null, JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]), () => "id"), /geçersiz/);
   assert.throws(() => resolveJournalRequest(null, journalPostingKey(original), () => ""), /üretil/);
 });
