@@ -67,9 +67,9 @@ jobs:
             echo "Unauthenticated home unexpectedly returned HTTP $redirect" >&2
             exit 1
           fi
-          bad_fx=$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:3000/api/tcmb-rates?date=invalid')
-          if [ "$bad_fx" != "400" ]; then
-            echo "Malformed FX date unexpectedly returned HTTP $bad_fx" >&2
+          anonymous_fx=$(curl --max-time 5 -s -o /dev/null -w '%{http_code}' 'http://127.0.0.1:3000/api/tcmb-rates?date=invalid')
+          if [ "$anonymous_fx" != "307" ] && [ "$anonymous_fx" != "302" ]; then
+            echo "Anonymous TCMB API access unexpectedly returned HTTP $anonymous_fx" >&2
             exit 1
           fi
-          echo "HTTP smoke passed: login 200, anonymous home redirect $redirect, invalid TCMB date 400"
+          echo "HTTP smoke passed: login 200, anonymous home redirect $redirect, anonymous FX redirect $anonymous_fx"
