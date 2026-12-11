@@ -7,7 +7,7 @@ import { summarizeRentCollections } from "../lib/rent-collection-summary";
 import { formatRentReceivable } from "../lib/rent-receivable-horizons";
 import { exportRentCollectionRegisterCsv } from "../lib/rent-collection-export";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
-import { assertRentCompanyRecords, assertRentBalanceBindings } from "../lib/rent-company-scope";
+import { assertRentCompanyRecords, assertRentBalanceBindings, assertRentLeaseRelations } from "../lib/rent-company-scope";
 import { normalizeRentOperationMoney, validateRentAllocation, requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
 
 type Collection = {
@@ -265,6 +265,7 @@ function RentCollectionManagementInner({
         assertRentCompanyRecords(leaseRows, companyId);
         assertRentCompanyRecords(propertyRows, companyId);
         assertRentCompanyRecords(tenantRows, companyId);
+        assertRentLeaseRelations(leaseRows, propertyRows, tenantRows);
         assertRentBalanceBindings(
           leaseRows, collectionRows, accrualRows, collectionBalances,
         );
