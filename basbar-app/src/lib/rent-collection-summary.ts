@@ -29,7 +29,7 @@ export type RentCollectionTotals = {
   openDebtCount: number | null;
 };
 
-function moneyCents(value: string | number, allowZero: boolean): bigint {
+export function parseRentCollectionCents(value: string | number, allowZero: boolean): bigint {
   if (typeof value === "number" &&
       (!Number.isFinite(value) ||
         !Number.isSafeInteger(Math.round(value * 100)) ||
@@ -72,7 +72,7 @@ export function summarizeRentCollections(
       throw new Error("Kira tahsilat kaydı kimliği, durumu veya para birimi geçersiz.");
     }
     collectionIds.add(row.id);
-    const amount = moneyCents(row.amount, false);
+    const amount = parseRentCollectionCents(row.amount, false);
     if (row.status !== "posted") continue;
     const currency = row.currency as Currency;
     totals[currency].collectedCents += amount;
@@ -89,8 +89,8 @@ export function summarizeRentCollections(
       throw new Error("Kira mahsup bakiyesi mükerrer veya onaysız tahsilata bağlı.");
     }
     allocationSeen.add(row.collection_id);
-    const allocated = moneyCents(row.allocated_amount, true);
-    const available = moneyCents(row.available_amount, true);
+    const allocated = parseRentCollectionCents(row.allocated_amount, true);
+    const available = parseRentCollectionCents(row.available_amount, true);
     if (allocated + available !== postedRow.cents) {
       throw new Error("Kira tahsilatı, mahsup ve kullanılabilir tutar uyuşmuyor.");
     }
@@ -109,7 +109,7 @@ export function summarizeRentCollections(
       throw new Error("Kira alacağı veya gecikme günü geçersiz/mükerrer.");
     }
     accrualIds.add(row.accrual_id);
-    const amount = moneyCents(row.remaining_amount, true);
+    const amount = parseRentCollectionCents(row.remaining_amount, true);
     const currency = row.currency as Currency;
     totals[currency].remainingCents =
       (totals[currency].remainingCents ?? BigInt(0)) + amount;
