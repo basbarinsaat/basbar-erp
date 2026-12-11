@@ -73,3 +73,12 @@ Bir sonraki iş: gerçek Supabase izinli oturumla kira ve muhasebe CSV ekranlar�
 - **Güvenlik sınırı:** Proje/çek yazma RPC veya veritabanı RLS değiştirilmedi; banka ekstresiyle gerçek ödeme teyidi, çek kapatma veya muhasebe fişi oluşturulmadı.
 
 **Son kod commit'i:** `328a4bd83e8106ce5ad7ac7484bb304b2d7776fa`. GitHub Actions sonuçlarını doğrula; Node testleri sayfalama yardımcı fonksiyonunu kapsar ancak gerçek Supabase/test hesabı üzerinde proje ekranı E2E henüz yapılmadı.
+
+## 11 Aralık — Şirket değişiminde ek rapor mahremiyeti
+
+- `FinanceTrialBalance` ve alt `FinanceIncomeReport` bileşenleri artık `companyId` anahtarıyla yeniden başlatılır; şirket değiştiği anda eski şirket mizanı/gelir-gider verisinin yeni şirket ekranında bir önceki isteğin sonucu olarak görünmesi önlenir.
+- `RentReportManagement` şirket anahtarıyla yeniden oluşturulur; cari şirket yetkisi, kira özeti, alacaklar, kiracı riski ve öngörülen kira nakit akışı eski şirkete ait kalmaz.
+- Proje kalıcı maliyet defteri de `ProjectLedgerPanel` şirket kimliği anahtarıyla remount edilir; kişiye/şirkete özgü mali sonuçlar korunur.
+- Tüm korumalar ön yüz izolesi niteliğindedir. Kaynak erişimi yalnız sunucu RLS / şirket bazlı RPC tarafından yetkilendirilir.
+
+Son güvenlik commit'leri: `33f9e18e3140d1bb8f827c1bd296b152eea224d4`, `a870626db72a792e693c8d4cf9c85915cc8167d5`. Her iki commit için GitHub Actions test sonuçları kontrol edilmeli. Üretim DB değişmedi.
