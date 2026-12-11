@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = readFileSync(
-  new URL("../../supabase/migrations/20261211190000_add_received_instrument_custody_unverified.sql", import.meta.url),
+  new URL("../../supabase/migrations/20261211081838_add_received_instrument_custody_unverified.sql", import.meta.url),
   "utf8",
 );
 
