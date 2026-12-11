@@ -1,6 +1,6 @@
 -- Repeatable >100 finance invoice source validation.
 -- Run on the isolated test Supabase project only, after both
--- 20261211193000 and 20261211194500 invoice upgrade migrations.
+-- 20261211082347 and 20261211082537 invoice upgrade migrations.
 -- No synthetic accounting rows persist outside the transaction.
 BEGIN;
 
