@@ -4,6 +4,7 @@ export const FINANCE_MAX_ROWS = 20000;
 export type FinancePageResult<T> = {
   data: T[] | null;
   error: { message: string } | null;
+  count?: number | null;
 };
 
 /**
@@ -26,12 +27,22 @@ export async function loadCompleteFinanceRows<T extends object>(
   }
   const rows: T[] = [];
   const seen = new Set<string>();
+  let expectedCount: number | null = null;
   for (let offset = 0; offset <= maxRows; offset += FINANCE_PAGE_SIZE) {
     const result = await fetchPage(offset, offset + FINANCE_PAGE_SIZE - 1);
     if (result.error) throw new Error(result.error.message);
     if (!Array.isArray(result.data) ||
         result.data.length > FINANCE_PAGE_SIZE) {
       throw new Error("Finansal liste sayfası beklenen biçimde değil.");
+    }
+    if (result.count !== null && result.count !== undefined) {
+      if (!Number.isSafeInteger(result.count) || result.count < 0 ||
+          (expectedCount !== null && expectedCount !== result.count)) {
+        throw new Error("Finansal liste sayfaları arasında kaynak sayısı değişti.");
+      }
+      expectedCount = result.count;
+    } else if (expectedCount !== null) {
+      throw new Error("Finansal listenin sayfa toplamı eksik.");
     }
     for (const row of result.data) {
       if (!row || typeof row !== "object") {
@@ -47,7 +58,12 @@ export async function loadCompleteFinanceRows<T extends object>(
         throw new Error("Finansal rapor güvenli satır sınırını aşıyor; eksik toplam gösterilmez.");
       }
     }
-    if (result.data.length < FINANCE_PAGE_SIZE) return rows;
+    if (result.data.length < FINANCE_PAGE_SIZE) {
+      if (expectedCount !== null && expectedCount !== rows.length) {
+        throw new Error("Finansal listenin bazı satırları yüklenemedi.");
+      }
+      return rows;
+    }
   }
   throw new Error("Finansal liste tamamen yüklenemedi; kısmi toplam gösterilemez.");
 }
