@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import RentCashFlowProjection from "./RentCashFlowProjection";
 import RentFollowupExport from "./RentFollowupExport";
 import {
@@ -260,9 +260,24 @@ export default function RentReportManagement({
   }, [db, companyId, revision]);
   const f = summary?.financials.find((x) => x.currency === currency);
   const a = aging.find((x) => x.currency === currency);
-  const maturities = summary
-    ? summarizeRentReceivables(receivables, summary.report_date, currency)
-    : null;
+  const maturityCalculation = useMemo(() => {
+    if (!summary) return { maturities: null, error: "" };
+    try {
+      return {
+        maturities: summarizeRentReceivables(
+          receivables, summary.report_date, currency,
+        ),
+        error: "",
+      };
+    } catch (cause) {
+      return {
+        maturities: null,
+        error: cause instanceof Error ? cause.message :
+          "Kira alacak vade raporu doğrulanamadı.",
+      };
+    }
+  }, [receivables, summary, currency]);
+  const maturities = maturityCalculation.maturities;
   const metrics: [string, number | null][] = f
     ? [
         ["Aylık sözleşme bedeli", f.monthly_contract_rent],
@@ -363,6 +378,11 @@ export default function RentReportManagement({
                 </div>
               </dl>
             </div>
+            {maturityCalculation.error && (
+              <p role="alert" className="text-sm text-red-300">
+                Kira alacak vade özeti durduruldu: {maturityCalculation.error}
+              </p>
+            )}
             {maturities && (
               <section className={panel}>
                 <h3 className="font-bold mb-2">
