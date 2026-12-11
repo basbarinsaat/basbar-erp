@@ -268,3 +268,10 @@ Teknik sonraki iş listesi `DEVELOPMENT_HANDOFF_2026-12-11.md` ve `RENT_FOLLOWUP
 - Kod `328a4bd83e8106ce5ad7ac7484bb304b2d7776fa` için GitHub Actions `48738397643` ve `48738404096` koşuları **success**. Proje defteri ve kira raporu şirket izolasyonu sonrası commit'ler için ayrıca GitHub Actions sonuçları doğrulanacaktır.
 
 Bu testler gerçek Supabase test şirketleriyle tarayıcı uçtan uca doğrulamanın yerine geçmez. Canlı kayıtlar, production migration ve ödeme kapatma RPC'leri değiştirilmedi.
+
+## 11 Aralık — 1.000 sınırını aşan verilen çek portföyü ve son CI
+
+- `ChequePortfolio.tsx` alanındaki eski 1.000 satır limitli `project_cost_payments` ve `construction_projects` sorguları kaldırıldı. Yeni sorgular 500'er şirket filtreli kayıt, kesin sayım, iki anahtarlı sıralama ve mükerrer kimlik kontrolü ile bütün kayıtları okur. Eksik sayfa yetkisiz veya hatalı sonuçta portföy özeti üretilmez.
+- Genel `loadCompleteFinanceRows` Node testleri çek portföyü ve proje maliyet defteri gibi istemciler için 1.001/1.201 kayıt, tam 500 sayfa, eksik sayfa, beklenmedik count, 20.000 üstü kayıt, mükerrer ID ve yetki hatalarını kapsar.
+- `93e2248f9f52f53c73f9b436431363c6b7993bf7` işlevsel commit'i için GitHub Actions `48738655494` ve `48738661233` **success**. Bunlar `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` aşamalarını kapsar. Son devir dosyası commit'i için yeni CI koşuları ayrıca denetlenmeli.
+- Üretim Supabase üzerinde veri/RLS/migration değişikliği yapılmadı. Node testleri gerçek kullanıcı tarayıcısında banka teyidi veya şirketler arası RLS izolasyonu yerine geçmez.
