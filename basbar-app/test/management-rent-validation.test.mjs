@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateManagementReport } from "../src/lib/management-rent-validation.ts";
+import { validateManagementReport, validateManagementReportSource } from "../src/lib/management-rent-validation.ts";
 
 const summary = () => ({
   properties: { total: 10, rented: 8, vacant: 2 },
@@ -101,4 +101,33 @@ test("Kiracı riski şirketin genel gecikmiş alacağını aşamaz", () => {
   const valid = summary();
   valid.financials[0].overdue_receivable = 1000.25;
   assert.equal(validateManagementReport(valid, risks()).risks.length, 2);
+});
+
+
+test("Yönetici raporu şirketi, İstanbul günü ve aylık dönem sınırları doğrulanır", () => {
+  const source = {
+    ...summary(),
+    company_id: "company-A",
+    report_date: "2026-12-11",
+    month_start: "2026-12-01",
+    month_end: "2026-12-31",
+  };
+  assert.equal(validateManagementReportSource(source, "company-A", "2026-12-11"), "2026-12-11");
+  assert.equal(validateManagementReportSource({
+    ...source, report_date: "2026-12-10",
+  }, "company-A", "2026-12-11"), "2026-12-10");
+  assert.throws(() => validateManagementReportSource(source, "company-B", "2026-12-11"), /şirketi/);
+  assert.throws(() => validateManagementReportSource({
+    ...source, report_date: "2026-12-09",
+  }, "company-A", "2026-12-11"), /tarihi/);
+  assert.throws(() => validateManagementReportSource({
+    ...source, report_date: "2026-12-12",
+  }, "company-A", "2026-12-11"), /tarihi/);
+  assert.throws(() => validateManagementReportSource({
+    ...source, month_end: "2026-12-30",
+  }, "company-A", "2026-12-11"), /sınırı/);
+  assert.throws(() => validateManagementReportSource({
+    ...source, month_start: "2026-11-01",
+  }, "company-A", "2026-12-11"), /sınırı/);
+  assert.throws(() => validateManagementReportSource(null, "company-A", "2026-12-11"), /şirketi/);
 });
