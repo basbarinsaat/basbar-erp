@@ -106,7 +106,9 @@ export function validateFinanceInvoiceOverview(raw: unknown): InvoiceOverview {
           !isValidIsoDate(row.entry_date) ||
           !validText(row.source_reference) ||
           seen.has(row.id + "|" + row.account_code) ||
-          money(row[field]) <= BigInt(0)) {
+          money(field === "amount"
+            ? ("amount" in row ? row.amount : undefined)
+            : ("available" in row ? row.available : undefined)) <= BigInt(0)) {
         throw new Error("Fatura veya tahsilat kaynak satırı eksik/mükerrer.");
       }
       seen.add(row.id + "|" + row.account_code);
