@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { assertProjectScope } from "../lib/project-ledger-scope";
 import ProjectHistoricalFxReport from "./ProjectHistoricalFxReport";
 import BankStatementPreview from "./BankStatementPreview";
 import ChequeReviewQueue from "./ChequeReviewQueue";
@@ -86,6 +87,7 @@ function ProjectLedgerPanelInner({ companyId }: { companyId: string }) {
         ]);
         if (!live) return;
         if (access.error) throw new Error("Proje yetkisi doğrulanamadı.");
+        assertProjectScope(projectRows, { companyId });
         setPermission(access.data === true);
         setProjects(projectRows);
       } catch {
@@ -127,6 +129,8 @@ function ProjectLedgerPanelInner({ companyId }: { companyId: string }) {
           ),
         ]);
         if (!live) return;
+        assertProjectScope(docRows, { companyId, projectId, currency });
+        assertProjectScope(payRows, { companyId, projectId, currency });
         setDocuments(docRows);
         setPayments(payRows);
         setLedgerReady(true);
@@ -195,6 +199,7 @@ function ProjectLedgerPanelInner({ companyId }: { companyId: string }) {
           .eq("company_id", companyId)
           .order("code").order("id").range(from, to),
       );
+      assertProjectScope(list, { companyId });
       setProjects(list);
       setProjectId(String(result.data));
       setFeedback("Proje kaydı oluşturuldu.");
