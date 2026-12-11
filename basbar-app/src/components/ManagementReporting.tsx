@@ -39,11 +39,13 @@ function CompanyComparison({
   financial,
   candidate,
   currency,
+  reportDate,
 }: {
   companyName: string;
   financial: Financial | undefined;
   candidate: CompanyOption;
   currency: string;
+  reportDate: string;
 }) {
   const [summary, setSummary] = useState<Summary | null>(null);
   const [error, setError] = useState("");
@@ -65,7 +67,13 @@ function CompanyComparison({
           );
           return;
         }
-        validateManagementReportSource(result.data, candidate.id, todayIstanbul());
+        const candidateDate = validateManagementReportSource(
+          result.data, candidate.id, todayIstanbul(),
+        );
+        if (candidateDate !== reportDate) {
+          setError("Şirketlerin rapor tarihleri farklı; karşılaştırma yapılamaz.");
+          return;
+        }
         setSummary(validateManagementReport(result.data, []).summary);
       } catch {
         if (active) setError("Karşılaştırılan şirketin raporu yüklenemedi.");
@@ -76,7 +84,7 @@ function CompanyComparison({
     return () => {
       active = false;
     };
-  }, [candidate.id]);
+  }, [candidate.id, reportDate]);
 
   const comparison = summary?.financials.find(
     (row) => row.currency === currency,
@@ -299,6 +307,7 @@ function ManagementReportingInner({
                   financial={financial}
                   candidate={candidate}
                   currency={currency}
+                  reportDate={report.reportDate}
                 />
               )}
             </section>
