@@ -5,6 +5,7 @@ import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import { assertRentCompanyRecords, assertRentLeaseRelations } from "../lib/rent-company-scope";
 import { requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
+import { validateRentIncreaseRows } from "../lib/rental-ledger-validation";
 import MoneyInput, { parseMoney } from "./MoneyInput";
 
 type Lease = {
@@ -181,6 +182,7 @@ export default function RentIncreaseManagement({
         }
         assertRentCompanyRecords(leaseRows, companyId);
         assertRentCompanyRecords(increaseRows, companyId);
+        validateRentIncreaseRows(increaseRows);
         assertRentCompanyRecords(propertyRows, companyId);
         assertRentCompanyRecords(tenantRows, companyId);
         assertRentLeaseRelations(leaseRows, propertyRows, tenantRows);
