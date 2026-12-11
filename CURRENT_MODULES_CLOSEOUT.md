@@ -40,3 +40,11 @@ Bu plan mevcut tamamlanma durumunu olduğundan ileri göstermemek içindir. CI b
 
 - `RentReportManagement` içindeki `ApprovedIncreaseSchedule` eskiden yalnız ilk 50 artışı listeliyor ve daha fazlasını görüntüleyemiyordu. `785d3fec52b5d23aa30e2a2aa2fa72fe3e134d01` ile şirket/para birimi/onay/vade kapsamlı **500 satırlık exact-count tam sayfalama**, 50'şer göster ve sonraki butonu eklendi. Bu yeni departman değil, var olan kira artışı ekranının tamamlanmasıdır.
 - İlgili GitHub Actions koşularının sonucu ayrıca doğrulanacaktır.
+
+## Bu oturumda bitirme kapsamındaki ilave düzeltmeler
+
+- `1536df1f00ca969dadf94153f7a05afb41f95534`: `RentReportManagement` üzerinden kiraların açık alacak ve kiracı risk listeleri şirket kimlikli RPC'lerden **500'er satır, exact-count ve deterministik sıralamayla** yüklenir. 1.000 kayıttan sonra sessizce kırpılan listeyle vade raporu veya CSV üretilmez.
+- `c949d1c8972fd1be31beb6147be756cfe27cb500`: Aynı koruma mevcut `ManagementReporting` içindeki kiracı riski raporuna uygulandı. Aynı kiracının farklı para birimi kayıtları ayrı `tenant_id|currency` anahtarı ile işlenir.
+- `e34016570881545cb74a9dd9fcbaa2b348672f25`: Aynı kiracı/farklı para birimi ve mükerrer kiracı–para birimi için otomatik regresyon testi eklendi.
+- Bu kod değişiklikleri mevcut kira/analiz modüllerinin tamamlanma eksiklerini giderir; **yeni departman açmaz**.
+- Test koşularının sonuçları `TEST_REPORT.md` içine yalnızca GitHub Actions sonlandıktan sonra yazılacak. Gerçek Supabase iki şirketli oturum testleri açık kaldıkça bu modüller henüz tam kabul edilmiş sayılmaz.
