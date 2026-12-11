@@ -126,8 +126,13 @@ BEGIN
     'public.finance_received_instruments','UPDATE') THEN
     RAISE EXCEPTION 'Direct UPDATE privilege incorrectly enabled';
   END IF;
-  IF (SELECT count(*) FROM public.finance_invoices
-      WHERE company_id=ca)<>0 THEN
+  -- Finance invoice tables are intentionally not directly SELECT-granted
+  -- to authenticated; use the company-authorized overview RPC instead.
+  PERFORM set_config('request.jwt.claim.sub',
+    'f7500000-0000-4000-8000-000000000001',true);
+  IF jsonb_array_length(
+    public.get_finance_invoice_overview(ca,'TRY')->'invoices'
+  )<>0 THEN
     RAISE EXCEPTION 'Custody unexpectedly created a financial invoice';
   END IF;
 END
