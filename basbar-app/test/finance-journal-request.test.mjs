@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   journalPostingKey,
   resolveJournalRequest,
+  journalReceiptIsReused,
 } from "../src/lib/finance-journal-request.ts";
 
 const original = {
@@ -55,4 +56,14 @@ test("Mali fiş imzasında ayraç ile sahte aynı kayıt üretilemez", () => {
   assert.throws(() => resolveJournalRequest(null, "{broken}", () => "id"), /geçersiz/);
   assert.throws(() => resolveJournalRequest(null, JSON.stringify([1, 2, 3, 4, 5, 6, 7, 8]), () => "id"), /geçersiz/);
   assert.throws(() => resolveJournalRequest(null, journalPostingKey(original), () => ""), /üretil/);
+});
+
+test("Tekrar kullanılan aynı muhasebe kaydı yeni fiş gibi bildirilmez", () => {
+  const request = "9c2f4d52-df37-4dcb-8c54-0139c9f15d6a";
+  const existing = "8b12eecd-2a55-422e-b102-a03e1f234345";
+  assert.equal(journalReceiptIsReused(request, request), false);
+  assert.equal(journalReceiptIsReused(request, request.toUpperCase()), false);
+  assert.equal(journalReceiptIsReused(request, existing), true);
+  assert.throws(() => journalReceiptIsReused(request, "invalid"), /kimliği/);
+  assert.throws(() => journalReceiptIsReused("invalid", existing), /kimliği/);
 });
