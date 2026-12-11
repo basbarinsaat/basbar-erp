@@ -31,7 +31,7 @@ const money = (v: unknown): v is number =>
   typeof v === "number" && Number.isFinite(v) &&
   Number.isSafeInteger(Math.round(v * 100)) &&
   Math.abs(v * 100 - Math.round(v * 100)) < 0.000001;
-const safeString = (v: unknown) => typeof v === "string" &&
+const safeString = (v: unknown): v is string => typeof v === "string" &&
   v.length > 0 && v.length <= 200 && !!v.trim() &&
   !/[\u0000-\u001f\u007f]/u.test(v);
 
