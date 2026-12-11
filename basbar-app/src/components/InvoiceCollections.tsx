@@ -9,6 +9,7 @@ import {
 } from "react";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import { validateFinanceInvoiceOverview } from "../lib/finance-invoice-validation";
 
 type PartyKind = "customer" | "supplier";
 
@@ -258,6 +259,8 @@ function InvoiceReport({
     let active = true;
 
     async function load() {
+      setReport(null);
+      setError("");
       try {
         const result = await db.rpc("get_finance_invoice_overview", {
           p_company_id: companyId,
@@ -272,9 +275,14 @@ function InvoiceReport({
           );
           return;
         }
-        setReport(result.data as Report);
-      } catch {
-        if (active) setError("Fatura ve tahsilat bilgileri yüklenemedi.");
+        setReport(validateFinanceInvoiceOverview(result.data) as Report);
+        setError("");
+      } catch (cause) {
+        if (active) {
+          setReport(null);
+          setError(cause instanceof Error ? cause.message :
+            "Fatura ve tahsilat bilgileri doğrulanamadı.");
+        }
       }
     }
 
