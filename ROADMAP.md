@@ -16,3 +16,9 @@
 - **Üretim devreye alma (açık):** Geliştirme dalındaki CI başarısı gerçek veritabanı yetkisini veya canlı deployment'ı kanıtlamaz. `main` birleştirme, production migration ve otomatik finansal değişiklikler için bağımsız inceleme/geri dönüş ve yetkili onay gerekir.
 
 Ayrıntılar `DEVELOPMENT_HANDOFF_2026-12-11.md`, `TEST_REPORT.md` ve `RENT_FOLLOWUP_OPERATIONS.md` dosyalarındadır.
+
+## 11 Aralık 2026 — Yönetim için gerçekçi tamamlanma tahmini
+
+Geliştirme dalı kaynak kodu, CI, güvenlik sınırları ve kalan işlerin kapsamı karşılaştırıldığında **yaklaşık %40 tamamlandı; %60 kaldı** tahmini kullanılır. Kapsamı eşit ağırlıklı modül sayısına veya commit adedine göre değil, iş büyüklüğü ve canlıda kullanılabilirliğe göre değerlendiren tablo, ağırlıklar ve kabul ölçütleri `ERP_PROGRESS_2026-12-11.md` belgesine eklendi. Bu yüzde resmi iş kabulü veya üretime geçiş hazır olma oranı değildir.
+
+**Bu turda yeni:** `BankReconciliationRiskDashboard` daha önce çek, banka satırı ve inceleme için 1.000 limitinde hata veriyordu; artık şirket yetkisi doğrulandıktan sonra 500'er kayıtlık exact-count kontrollü sayfalar ve sabit sıralama ile tam yükleme yapılır. Böylece 1.001+ bankaya ait doğrulanmamış satırda eksik risk toplamı sunulmaz. Gerçek banka teyidi veya çek kapatma hâlâ yapılmaz.
