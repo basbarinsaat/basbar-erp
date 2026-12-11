@@ -1,5 +1,5 @@
 -- Received cheque/note custody acceptance test.
--- Run ONLY on basbar-erp-test after migration 20261211190000.
+-- Run ONLY on basbar-erp-test after migration 20261211081838.
 -- Every synthetic company/user/financial row is rolled back.
 BEGIN;
 
