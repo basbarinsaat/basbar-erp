@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import { formatCents, isValidIsoDate } from "../lib/tcmb-fx";
 import {
   exportIssuedChequeCsv,
@@ -31,6 +32,13 @@ const statusLabels: Record<ChequeMaturityStatus, string> = {
 
 type Source = "loading" | "unavailable" | "live" | "demo";
 type Filter = "all" | "open" | "overdue" | "closed";
+
+type ChequeRecord = {
+  id: string; company_id: string; project_id: string;
+  reference: string; issue_date: string; due_date: string | null;
+  cleared_date: string | null; currency: string; amount: number | string;
+};
+type ProjectRecord = { id: string; name: string };
 
 type PortfolioData = {
   cheques: IssuedCheque[];
@@ -98,37 +106,30 @@ function ChequePortfolioInner({ companyId }: { companyId: string }) {
         }
 
         const [cheques, projects] = await Promise.all([
-          db.from("project_cost_payments")
-            .select("id,company_id,project_id,reference,issue_date,due_date,cleared_date,currency,amount")
-            .eq("company_id", companyId).eq("kind", "cheque")
-            .order("issue_date", { ascending: false }).limit(1000),
-          db.from("construction_projects")
-            .select("id,name").eq("company_id", companyId)
-            .order("name").limit(1000),
+          loadCompleteFinanceRows<ChequeRecord>((from, to) =>
+            db.from("project_cost_payments")
+              .select("id,company_id,project_id,reference,issue_date,due_date,cleared_date,currency,amount", { count: "exact" })
+              .eq("company_id", companyId).eq("kind", "cheque")
+              .order("issue_date", { ascending: false }).order("id")
+              .range(from, to),
+          ),
+          loadCompleteFinanceRows<ProjectRecord>((from, to) =>
+            db.from("construction_projects")
+              .select("id,name", { count: "exact" })
+              .eq("company_id", companyId)
+              .order("name").order("id")
+              .range(from, to),
+          ),
         ]);
         if (!active) return;
-        if (cheques.error || projects.error) {
-          setSource("unavailable");
-          setError("Çek veya proje kayıtlarına erişilemedi.");
-          return;
-        }
-        if ((cheques.data?.length ?? 0) >= 1000 ||
-            (projects.data?.length ?? 0) >= 1000) {
-          setSource("unavailable");
-          setError(
-            "Şirket kayıtları sayfalama sınırına ulaştı. Eksik çek toplamı " +
-              "göstermemek için rapor durduruldu.",
-          );
-          return;
-        }
-        if ((cheques.data ?? []).some((row) => !row.due_date)) {
+        if ((cheques).some((row) => !row.due_date)) {
           setSource("unavailable");
           setError(
             "Çeklerin bir kısmında vade tarihi eksik; eksik kayıtla rapor üretilemez.",
           );
           return;
         }
-        const mapped: IssuedCheque[] = (cheques.data ?? []).map((row) => ({
+        const mapped: IssuedCheque[] = (cheques).map((row) => ({
           id: row.id,
           companyId: row.company_id,
           projectId: row.project_id,
@@ -142,7 +143,7 @@ function ChequePortfolioInner({ companyId }: { companyId: string }) {
         // Validate financial data before showing ANY live totals.
         summarizeIssuedCheques(companyId, mapped, today());
         const names = Object.fromEntries(
-          (projects.data ?? []).map((project) => [project.id, project.name]),
+          (projects).map((project) => [project.id, project.name]),
         );
         setData({ cheques: mapped, projectNames: names });
         setSource("live");
