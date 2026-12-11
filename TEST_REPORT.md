@@ -258,3 +258,13 @@ Teknik sonraki iş listesi `DEVELOPMENT_HANDOFF_2026-12-11.md` ve `RENT_FOLLOWUP
 - Son sayfalama limit iyileştirmesi `2f378d70cad83572b66f690fbe25c8d1b10d679d`; yeni koşuların nihai sonucunu ayrıca kontrol etmeden başarılı kabul etme.
 
 **Sınır:** Node testleri ve GitHub CI gerçek Supabase üzerinde 20.000 kayıt ve iki şirket kullanıcı oturumlu UI testinin yerine geçmez. Gerçek tahsilat veya canlı mali veritabanı kaydı değiştirilmedi.
+
+## 11 Aralık — Kalıcı proje defteri, şirket izolasyonu ve CI
+
+- `ProjectLedgerPanel` artık proje, maliyet belgeleri ve ödemeler için şirket/proje/para birimi filtreli 500 satırlık tam sayfalama ve exact count kullanır. Eski `.limit(1000)` kaldırıldı. Belgeler ve banka/çek hareketleri `tarih,id` sıralaması ile okunur.
+- Eksik, yetkisiz, bozuk sayfa veya 20.000 sınırının üzerindeki hareketler raporu kapatır; güvenilir görünüşlü eksik/sıfır maliyet sunmaz. `summarizeProjectCosts` hatası React bileşenini çökertmeden uyarı vererek işlenir.
+- `RentCollectionManagement`, `RentReportManagement`, `ProjectLedgerPanel`, `FinanceTrialBalance` ve bağlı `FinanceIncomeReport` ekranları şirket seçimi değiştiğinde kendi önceki verilerini taşımaz.
+- `finance-pagination.test.mjs` kayıtların tam ve sıralı sayfalamasını, kesin satır sayısını, mükerrer ID'leri ve yarım sonuçta raporun reddini sentetik olarak test eder.
+- Kod `328a4bd83e8106ce5ad7ac7484bb304b2d7776fa` için GitHub Actions `48738397643` ve `48738404096` koşuları **success**. Proje defteri ve kira raporu şirket izolasyonu sonrası commit'ler için ayrıca GitHub Actions sonuçları doğrulanacaktır.
+
+Bu testler gerçek Supabase test şirketleriyle tarayıcı uçtan uca doğrulamanın yerine geçmez. Canlı kayıtlar, production migration ve ödeme kapatma RPC'leri değiştirilmedi.
