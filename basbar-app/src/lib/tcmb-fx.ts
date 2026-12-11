@@ -83,7 +83,7 @@ export function validateTcmbRates(raw: unknown, requestedDate: string): TcmbRate
     v !== null && typeof v === "object" && !Array.isArray(v);
   const validRate = (v: unknown): v is string =>
     typeof v === "string" &&
-    /^\\d+(?:\\.\\d{1,6})?$/.test(v) &&
+    /^\d+(?:\.\d{1,6})?$/.test(v) &&
     Number.isFinite(Number(v)) && Number(v) > 0;
 
   if (!isValidIsoDate(requestedDate) || !record(raw) ||
