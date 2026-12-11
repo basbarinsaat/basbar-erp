@@ -50,6 +50,7 @@ function JournalEntries({
   const [reversal, setReversal] = useState<Entry | null>(null);
   const [reversalError, setReversalError] = useState("");
   const requestId = useRef<PendingJournalRequest | null>(null);
+  const postingBusy = useRef(false);
 
   useEffect(() => {
     let active = true;
@@ -91,7 +92,7 @@ function JournalEntries({
 
   async function post(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || journal?.canPost !== true) return;
+    if (postingBusy.current || saving || journal?.canPost !== true) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     const amount = String(fields.get("amount") ?? "")
@@ -117,6 +118,7 @@ function JournalEntries({
     requestId.current = resolveJournalRequest(
       requestId.current, key, () => crypto.randomUUID(),
     );
+    postingBusy.current = true;
     setSaving(true);
     setFeedback("");
     try {
@@ -153,13 +155,14 @@ function JournalEntries({
     } catch {
       setFeedback("Fiş yanıtı doğrulanamadı; aynı işlem kimliğiyle yeniden denemeden önce kayıtları kontrol edin.");
     } finally {
+      postingBusy.current = false;
       setSaving(false);
     }
   }
 
   async function reverse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || !reversal || journal?.canPost !== true) return;
+    if (postingBusy.current || saving || !reversal || journal?.canPost !== true) return;
     const reason = String(
       new FormData(event.currentTarget).get("reason") ?? "",
     ).trim();
@@ -168,6 +171,7 @@ function JournalEntries({
       return;
     }
 
+    postingBusy.current = true;
     setSaving(true);
     setReversalError("");
     try {
@@ -193,6 +197,7 @@ function JournalEntries({
         "Ters kayıt oluşturulamadı. Aynı isteği yeniden deneyebilirsiniz.",
       );
     } finally {
+      postingBusy.current = false;
       setSaving(false);
     }
   }
