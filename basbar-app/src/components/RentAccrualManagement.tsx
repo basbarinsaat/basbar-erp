@@ -436,6 +436,32 @@ export default function RentAccrualManagement({
         </div>
       )}
 
+      {needsReview && (
+        <div role="alert" className="rounded-lg border border-amber-500 bg-amber-950/30 p-4 space-y-2">
+          <p>Önceki tahakkuk işleminin sonucu belirsiz. Aynı işlemi tekrar göndermeyin.</p>
+          <button type="button" className={buttonClass}
+            disabled={saving || loading}
+            onClick={() => {
+              setReviewLoaded(false);
+              setReload((r) => r + 1);
+            }}>
+            Tahakkuk kayıtlarını yeniden yükle
+          </button>
+          {reviewLoaded && !loading && !error && (
+            <button type="button"
+              className="ml-2 rounded-lg border border-amber-400 px-4 py-2"
+              onClick={() => {
+                uncertainWrite.current = false;
+                setNeedsReview(false);
+                setReviewLoaded(false);
+                setError("");
+              }}>
+              Yenilenen tahakkukları kontrol ettim
+            </button>
+          )}
+        </div>
+      )}
+
       {message && (
         <div className="bg-green-900/30 text-green-300 p-4 rounded-lg">
           {message}
