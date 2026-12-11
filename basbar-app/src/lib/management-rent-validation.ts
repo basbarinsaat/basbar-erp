@@ -103,6 +103,23 @@ export function validateManagementReport(
       max_overdue_days: row.max_overdue_days as number,
     });
   }
+  // The per-tenant arrears cannot exceed the corresponding company/currency
+  // arrears. A mismatch must not appear as a trustworthy executive report.
+  const arrearsByCurrency = new Map<string, bigint>();
+  for (const risk of risks) {
+    const cents = BigInt(Math.round(risk.overdue_receivable * 100));
+    arrearsByCurrency.set(
+      risk.currency,
+      (arrearsByCurrency.get(risk.currency) ?? BigInt(0)) + cents,
+    );
+  }
+  for (const [currency, riskCents] of arrearsByCurrency) {
+    const company = summaryFinancials.find((row) => row.currency === currency);
+    if (!company || riskCents > BigInt(Math.round(company.overdue_receivable * 100))) {
+      throw new Error("Kiracı riskleri şirket gecikmiş alacak toplamıyla uyuşmuyor.");
+    }
+  }
+
   return {
     summary: {
       properties: {
