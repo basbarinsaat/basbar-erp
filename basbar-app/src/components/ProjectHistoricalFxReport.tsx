@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import {
   collectHistoricalProjectEvents,
+  historicalProjectFxSignature,
   summarizeHistoricalProjectFx,
   type HistoricalProjectFxTotals,
   type ProjectFxDocument,
@@ -44,9 +45,7 @@ export default function ProjectHistoricalFxReport({
   }, [documents, payments, asOf]);
   const { events } = eventResult;
   const key = useMemo(
-    () => JSON.stringify(events.map((event) => [
-      event.id, event.date, event.amountCents.toString(),
-    ])) + ":" + side,
+    () => historicalProjectFxSignature(events, side),
     [events, side],
   );
   const totals = result?.key === key ? result.totals : null;
