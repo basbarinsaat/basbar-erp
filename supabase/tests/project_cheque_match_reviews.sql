@@ -1,25 +1,27 @@
+-- SAFE REPEATABLE TEST: everything is rolled back even on success.
+BEGIN;
 -- Run ONLY inside BEGIN + existing project ledger + bank import + review
 -- migration, followed by ROLLBACK on isolated basbar-erp-test project.
 -- No bank, cheque or real company records are created permanently.
 
 INSERT INTO auth.users(id,email) VALUES
- ('d1000000-0000-4000-8000-000000000001','review-proposer@example.test'),
- ('d1000000-0000-4000-8000-000000000002','review-second-person@example.test'),
- ('d1000000-0000-4000-8000-000000000003','review-other-company@example.test'),
- ('d1000000-0000-4000-8000-000000000004','review-viewer@example.test');
+ ('f9100000-0000-4000-8000-000000000001','review-proposer-v2@example.test'),
+ ('f9100000-0000-4000-8000-000000000002','review-second-person-v2@example.test'),
+ ('f9100000-0000-4000-8000-000000000003','review-other-company-v2@example.test'),
+ ('f9100000-0000-4000-8000-000000000004','review-viewer-v2@example.test');
 INSERT INTO public.companies(id,code,name) VALUES
- ('d2000000-0000-4000-8000-000000000001','CHREV-A','Çek mutabakat A'),
- ('d2000000-0000-4000-8000-000000000002','CHREV-B','Çek mutabakat B');
+ ('f9200000-0000-4000-8000-000000000001','CHREVX2-A','Çek mutabakat A'),
+ ('f9200000-0000-4000-8000-000000000002','CHREVX2-B','Çek mutabakat B');
 INSERT INTO public.company_memberships(company_id,user_id,role) VALUES
- ('d2000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000001','owner'),
- ('d2000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000002','admin'),
- ('d2000000-0000-4000-8000-000000000002','d1000000-0000-4000-8000-000000000003','owner'),
- ('d2000000-0000-4000-8000-000000000001','d1000000-0000-4000-8000-000000000004','viewer');
+ ('f9200000-0000-4000-8000-000000000001','f9100000-0000-4000-8000-000000000001','owner'),
+ ('f9200000-0000-4000-8000-000000000001','f9100000-0000-4000-8000-000000000002','admin'),
+ ('f9200000-0000-4000-8000-000000000002','f9100000-0000-4000-8000-000000000003','owner'),
+ ('f9200000-0000-4000-8000-000000000001','f9100000-0000-4000-8000-000000000004','viewer');
 
 SET LOCAL ROLE authenticated;
 DO $scenario$
 DECLARE
-  ca uuid := 'd2000000-0000-4000-8000-000000000001';
+  ca uuid := 'f9200000-0000-4000-8000-000000000001';
   today date := (now() AT TIME ZONE 'Europe/Istanbul')::date;
   p uuid;
   d1 uuid;
@@ -35,7 +37,7 @@ DECLARE
   failed boolean;
   total_cost numeric;
 BEGIN
-  PERFORM set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000001',true);
+  PERFORM set_config('request.jwt.claim.sub','f9100000-0000-4000-8000-000000000001',true);
   PERFORM public.save_finance_account(ca,'102','Banka hesabı','asset',true);
   PERFORM public.set_finance_cash_account(ca,'102','bank');
   p := public.create_construction_project(ca,'REVIEW','Çek mutabakat testi');
@@ -116,7 +118,7 @@ BEGIN
     RAISE EXCEPTION 'Onaysız çek bankadan ödenmiş yapıldı';
   END IF;
 
-  PERFORM set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000004',true);
+  PERFORM set_config('request.jwt.claim.sub','f9100000-0000-4000-8000-000000000004',true);
   IF EXISTS(SELECT 1 FROM public.project_cheque_match_reviews WHERE company_id=ca)
   THEN RAISE EXCEPTION 'Viewer finansal eşleştirmeleri görebildi'; END IF;
   failed:=false;
@@ -127,7 +129,7 @@ BEGIN
   END;
   IF NOT failed THEN RAISE EXCEPTION 'Viewer inceleme yetkisi kazandı'; END IF;
 
-  PERFORM set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000003',true);
+  PERFORM set_config('request.jwt.claim.sub','f9100000-0000-4000-8000-000000000003',true);
   IF EXISTS(SELECT 1 FROM public.project_cheque_match_reviews WHERE company_id=ca)
   THEN RAISE EXCEPTION 'Başka şirket mutabakatı okuyabildi'; END IF;
   failed:=false;
@@ -138,7 +140,7 @@ BEGIN
   END;
   IF NOT failed THEN RAISE EXCEPTION 'Başka şirket onay yazdı'; END IF;
 
-  PERFORM set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000002',true);
+  PERFORM set_config('request.jwt.claim.sub','f9100000-0000-4000-8000-000000000002',true);
   IF (SELECT count(*) FROM public.project_cheque_match_reviews WHERE company_id=ca)<>1
   THEN RAISE EXCEPTION 'Yetkili ikinci incelemeci eşleşmeyi göremiyor'; END IF;
 
@@ -170,7 +172,7 @@ BEGIN
   -- Different cheque + bank row rejected; resource can be proposed again.
   rejected_id:=public.propose_project_cheque_bank_match(
     ca,p,q2,r2,'İkinci çek ile banka hareketi ön incelemeye alındı.');
-  PERFORM set_config('request.jwt.claim.sub','d1000000-0000-4000-8000-000000000001',true);
+  PERFORM set_config('request.jwt.claim.sub','f9100000-0000-4000-8000-000000000001',true);
   PERFORM public.review_project_cheque_bank_match(ca,rejected_id,
     'rejected','Bu iki hareket birbiriyle ilişkilendirilmemeli.');
   new_id:=public.propose_project_cheque_bank_match(
@@ -183,3 +185,7 @@ BEGIN
   THEN RAISE EXCEPTION 'Serbest metinle çek kapatma izni hâlâ açık'; END IF;
 END
 $scenario$;
+
+RESET ROLE;
+ROLLBACK;
+SELECT 'Two-person cheque match reviews isolated rollback acceptance PASS' AS result;
