@@ -293,3 +293,11 @@ Kullanıcının kararıyla yeni departman/modül başlatılması durduruldu. Kap
 - `c949d1c8972fd1be31beb6147be756cfe27cb500`: Analiz ve Raporlar ekranındaki kiracı risk verileri de güvenli tam sayfalamaya geçirildi. CI `48742467884` ve `48742476224` **success**.
 - `e34016570881545cb74a9dd9fcbaa2b348672f25`: Aynı kiracının farklı para birimlerinde bulunmasını kabul eden, aynı kiracı/para birimi tekrarını reddeden sentetik regresyon testi.
 - **Sınır:** Bu CI sonuçları üretim veritabanı yetkilendirmesi ve gerçek kullanıcı E2E kabulü değildir. Kalıcı alınan çek/senet ve banka kaynağı teyit akışları bitmeden mevcut modüller tümüyle tamamlandı sayılmaz.
+
+## 11 Aralık — Kapsam sabitleme sonrası yönetim raporu doğrulaması
+
+- Mevcut modüller dışına çıkılmaması ve yeni departmanların yalnız kullanıcıyla beraber geliştirilmesi kararı `CURRENT_MODULES_CLOSEOUT.md` dosyasına kaydedildi.
+- `management-rent-validation.ts` içinde mevcut `ManagementReporting` RPC verileri için taşınmaz/sözleşme adetleri, para birimi tekilliği, geçerli iki ondalık tutarlar, gecikmiş/açık alacak ilişkisi, kiracı–para birimi risk kaydı tekilliği, risk kimliği ve güvenli metin denetimleri eklendi. Hatalı özet, şirket karşılaştırma sonucu veya kiracı riski **rapora çizilmiyor**.
+- `management-rent-validation.test.mjs` sentetik regresyon testleri TRY/USD birimleri, aynı kiracı için ayrı para birimleri, mükerrer kaydı, negatif alacağı, NaN/Infinity ve geçersiz kura/kuruş biçimini kapsıyor.
+- Son işlevsel commit `2bd2edc69fe35b1d5566e681b922236af1bceb3a`; iki GitHub Actions koşusu `48742706350` ve `48742713063` **success**. `npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build` geçti.
+- Canlı Supabase kayıtları, RLS politikaları, çek kapatma, banka teyidi ve `main` dalı değiştirilmedi. Gerçek oturumlu karşılaştırma ve izin kabul testi hâlâ açık.
