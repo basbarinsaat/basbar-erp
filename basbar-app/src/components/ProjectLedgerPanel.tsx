@@ -140,19 +140,33 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
     return () => { live = false; };
   }, [companyId, projectId, currency, db, revision]);
 
-  const summary = useMemo(() => summarizeProjectCosts(
-    documents.map((item) => ({
-      id: item.id, date: item.document_date, kind: item.kind,
-      reference: item.reference, description: item.description,
-      amount: item.amount,
-    })),
-    payments.map((item) => ({
-      id: item.id, documentId: item.document_id, date: item.issue_date,
-      kind: item.kind, amount: item.amount, reference: item.reference,
-      dueDate: item.due_date ?? undefined, clearedDate: item.cleared_date,
-    })),
-    asOf,
-  ), [documents, payments, asOf]);
+  const calculation = useMemo(() => {
+    try {
+      return {
+        summary: summarizeProjectCosts(
+          documents.map((item) => ({
+            id: item.id, date: item.document_date, kind: item.kind,
+            reference: item.reference, description: item.description,
+            amount: item.amount,
+          })),
+          payments.map((item) => ({
+            id: item.id, documentId: item.document_id, date: item.issue_date,
+            kind: item.kind, amount: item.amount, reference: item.reference,
+            dueDate: item.due_date ?? undefined, clearedDate: item.cleared_date,
+          })),
+          asOf,
+        ),
+        error: "",
+      };
+    } catch (cause) {
+      return {
+        summary: null,
+        error: cause instanceof Error
+          ? cause.message : "Proje maliyetleri doğrulanamadı.",
+      };
+    }
+  }, [documents, payments, asOf]);
+  const summary = calculation.summary;
 
   async function saveProject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -314,7 +328,12 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
                 onChange={(event) => { if (isValidIsoDate(event.target.value)) setAsOf(event.target.value); }} />
             </label>
           </div>
-          {projectId && !loading && ledgerReady && (
+          {projectId && !loading && ledgerReady && calculation.error && (
+            <p role="alert" className="rounded-lg border p-3 text-sm text-red-700">
+              Proje maliyet raporu durduruldu: {calculation.error}
+            </p>
+          )}
+          {projectId && !loading && ledgerReady && summary && (
             <>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {[
