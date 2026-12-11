@@ -37,3 +37,16 @@ Bu turda önceki banka/çek ve alınan çek-senet taslakları korunarak öncelik
 4. Alınan çek/senetler hâlâ yerel taslaktır. Kalıcı tablo ve RLS için `RECEIVED_INSTRUMENTS_DESIGN.md` şartnamesini izole Supabase üzerinde kanıtla; canlı migration yayınlama.
 5. Banka ekstrelerinin gerçek kaynak doğrulaması/denetimli çek kapatma, belge arşivi, çok firma konsolidasyonu ve muhasebe fiş mutabakatı ayrı, yüksek riskli iş kalemleridir. İnsan onayı ve bankadan gerçek kanıt olmadan otomatik para kaydı oluşturma.
 6. Hukuk, site yönetimi, personel ve ABİDİN ajan bölümleri bu çalışmalarla bitirilmiş sayılamaz.
+
+## 11 Aralık — Dönem muhasebe raporları ve sonraki çalışmalar
+
+Kira tarafındaki işlevsel güvenlik kontrollerinden sonra şirket ve para birimi bazlı mali fiş raporları güçlendirildi:
+
+- `finance-trial-balance.ts` ve `finance-trial-balance.test.mjs`: Hesap bazında açılış + borç - alacak = kapanış, toplam borç/alacak eşitliği, negatif alacak bakiyeleri, mükerrer hesap reddi, iki ondalıklı TL/USD/EUR ayrımı ve formül enjeksiyonuna dayanıklı CSV. `FinanceTrialBalance.tsx` bu kontrolleri RPC yanıtı gösterilmeden uygular; veriler yalnız rapordur, muhasebe fişi yaratmaz.
+- `finance-income-validation.ts` ve `finance-income-validation.test.mjs`: `get_finance_income_report` fonksiyonunun gelir/gider satırları ve toplamları yeniden doğrulanır. Sınıflandırılmamış hesap varken kesin dönem sonucu üretilmez. Negatif ters hareketler desteklenir. `FinanceIncomeReport.tsx` sınıflandırılmış hesap ve uyarıları CSV olarak dışa aktarabilir; resmi bilanço veya vergi beyanı niteliği yoktur.
+- Raporlara eklendiği sanılmaması gerekenler: üretim RLS değişikliği, kalıcı alınan çek/senet, banka teyidiyle çek kapatma, çok-şirket konsolidasyonu, e-fatura, gider ayrıştırması, yasal bildirim, tam entegre belge arşivi.
+- Uygulama yeni mutabakatlardan önce fail-closed davranır. Sunucu RPC ve şirket yetkileri değişmedi; canlı finansal veriler ile üretim Supabase migrasyonları aynı kaldı.
+
+**Son işlevsel commit:** `becfd4e290b29df2e4789dce652554784e3ce628`. CI sonucu için GitHub Actions `48735085528` ve `48735093849` koşularını doğrula. Önceki `f93f8c09a` commit'inin `48735063880` ve `48735070560` testleri başarılıydı. Bu devir dosyasının kendi commit'i de ayrıca CI tetikler.
+
+Bir sonraki iş: gerçek Supabase izinli oturumla kira ve muhasebe CSV ekranlarının tarayıcı E2E doğrulaması, bankada teyitli ödeme kanıtı şeması ve RLS izolasyon testleri; **üretime otomatik migration veya çek kapatma yok**.
