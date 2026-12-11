@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useRef } from "react";
 import { createClient } from "../lib/supabase/client";
-import MoneyInput, { parseMoney } from "./MoneyInput";
+import MoneyInput from "./MoneyInput";
 import { summarizeRentCollections } from "../lib/rent-collection-summary";
 import { formatRentReceivable } from "../lib/rent-receivable-horizons";
 import { exportRentCollectionRegisterCsv } from "../lib/rent-collection-export";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { normalizeRentOperationMoney, validateRentAllocation, requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
 
 type Collection = {
   id: string;
@@ -112,6 +113,7 @@ function RentCollectionManagementInner({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const operationBusy = useRef(false);
   const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -350,11 +352,12 @@ function RentCollectionManagementInner({
   async function runOperation(
     operation: () => PromiseLike<{
       error: { message: string } | null;
+      data: unknown;
     }>,
     success: string
   ) {
-    if (saving || loading || loadError || collectionCalculation.error) return;
-
+    if (operationBusy.current || loading || loadError || collectionCalculation.error) return;
+    operationBusy.current = true;
     setSaving(true);
     setError("");
     setMessage("");
@@ -366,7 +369,7 @@ function RentCollectionManagementInner({
         setError(result.error.message);
         return;
       }
-
+      requireRentOperationReceipt(result.data);
       setMessage(success);
       closeForms();
       setReload((r) => r + 1);
@@ -374,6 +377,7 @@ function RentCollectionManagementInner({
     } catch {
       setError("İşlem sonucu doğrulanamadı. Tekrar işlem yapmadan önce kayıtları yenileyiniz.");
     } finally {
+      operationBusy.current = false;
       setSaving(false);
     }
   }
@@ -381,10 +385,10 @@ function RentCollectionManagementInner({
   async function createCollection() {
     if (!canManage) return;
 
-    const value = parseMoney(amount);
+    const value = normalizeRentOperationMoney(amount);
 
     if (!selectedLease || value === null ||
-        value <= 0 || !collectionDate) {
+        !collectionDate) {
       setError("Sözleşme, tarih ve geçerli tutar giriniz.");
       return;
     }
@@ -424,15 +428,16 @@ function RentCollectionManagementInner({
     if (!canPost || !allocationId || !selectedAccrual ||
         !selectedPaymentBalance) return;
 
-    const value = parseMoney(allocationAmount);
-
-    const maximum = Math.min(
-      Number(selectedAccrual.remaining_amount),
-      Number(selectedPaymentBalance.available_amount)
-    );
-
-    if (value === null || value <= 0 || value > maximum) {
-      setError("Mahsup tutarı kullanılabilir bakiyeyi veya kalan borcu aşamaz.");
+    let value: string;
+    try {
+      if (!selectedCollection) throw new Error("Tahsilat bulunamadı.");
+      value = validateRentAllocation({
+        collection: selectedCollection,
+        accrual: selectedAccrual,
+        balance: selectedPaymentBalance,
+      }, allocationAmount);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Mahsup tutarı geçersiz.");
       return;
     }
 
