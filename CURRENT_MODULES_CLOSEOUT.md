@@ -78,3 +78,19 @@ Mevcut `Çek ve Senet` modülünde, yeni departman açılmadan, **kalıcı fizik
 - Yeni sürümde 100 satır eksiksiz kullanılır; 20.000 kayıt sınırına erişilirse güvenli durma vardır. `finance-invoice-validation.test.mjs` hem eski sunucu sınırı 100'ü hem yeni sürüm 20.000'i, bilinmeyen sürümü ve nominal/mahsup hesaplarını test eder.
 - Veritabanı değişiklikleri **yalnız test projesinde** yapıldı. Üretim devreye alımından önce iki fatura migration'ı sıralı uygulanmalı, RPC ve izinler test edilmeli; doğrudan canlı finansal işlem oluşturulmamalı.
 - **Kalan:** Gerçek oturumlu fatura kabulü, >20.000 kayıt için sayfalama, ters kayıt/mahsup geri alma uçtan uca testleri. Böylece bu modül tamamlandı diye işaretlenmedi.
+
+## 11 Aralık — Mevcut modüllerin kaynak-kod ve izole kabul kapanışı
+
+**Bu turda kodun üzerinde fiilen uygulandı:**
+- Fatura/Tahsilat ekranında 50'şerli genişletilebilir fatura listesi ve RPC'ye gitmeden önce faturanın açık bakiyesiyle ödeme kaynağının kullanılabilir tutarını **BigInt kuruş** doğrulaması. Yanlış tamamlama veya fazla mahsup girişleri engellenir.
+- `finance-invoice-validation` geriye uyumlu eski `LIMIT 100` / yeni `source_row_limit=20000` sürüm sınırını denetler. 100'den fazla kayıt yeni test sunucusunda güvenilir şekilde raporlanabilir.
+- Alınan çek/senet kalıcı muhafaza defteri, append-only olay notu, firma RLS, aynı referans engeli ve yalnız doğrulanmamış statü. İlgili SQL kabul testi `supabase/tests/received_instrument_custody.sql` ve otomatik Node RLS sözleşme testleri eklendi.
+- Eksik `BEGIN / ROLLBACK` korumasıyla ayrı çalıştırıldığında test kaydı bırakma riski taşıyan banka ekstresi ve çek eşleştirme SQL testleri **kendi içinde** transaction korumasına alındı; test fixture kimlikleri çakışmayan değerlerle düzeltildi.
+- `supabase/tests/finance_invoice_limit_upgrade.sql` kaynak koduna 101 faturalı, veritabanına gerçek sentetik kayıt yazıp sonunda geri alan, şirketler arası RLS ve kaynak kapasite kontrolü eklendi.
+
+**İzole Supabase kabul sonuçları:** Kira, proje, finans, banka/kasa, cari hesap, banka ekstresi, çek eşleştirme ve alınan çek/senet için 18 bağımsız SQL kontrol dosyası başarılı; 101 fatura ve gerçek kısmi mahsup/ters kayıt senaryoları ayrıca başarılı. Bütün senaryolar `ROLLBACK` ile sonlandı; alınan çek/senet, olay, fatura, mahsup ve yevmiye test-fixture tabloları kontrol sonunda sıfır satır içeriyordu. Mevcut çek inceleme defterindeki önceden bulunan üç satır değiştirilmedi.
+
+**Migration tarihçesi düzeltmesi:** Test Supabase'de daha önce uygulanan 6 banka/proje/çek-senet/fatura migration'ının uygulama sürümleri ile GitHub'daki dosya zaman damgaları farklıydı. GitHub migration dosyaları **SQL içerikleri değişmeden** uygulanmış test sürümleriyle birebir hizalandı:
+`20261210151817`, `20261210151821`, `20261210151825`, `20261211081838`, `20261211082347`, `20261211082537`. `finance-migration-version.test.mjs` yanlışlıkla ikinci eski dosya oluşturulmasını önleyen otomatik regresyon testi ekler.
+
+**İşlem güvencesi:** Yalnız `abidin/historical-fx-foundation` geliştirme dalında kod ve izole test Supabase değişti. `main` veya üretim mali kayıtları değiştirilmedi. Vercel yalnız korumalı geliştirme önizlemesi dağıtır. Banka tarafından doğrulanmış tahsilat/çek kapatma ve gerçek banka entegrasyonu yetkisiz, temsili CSV'ye dayalı bir işlem olarak açılmaz. Üretim migration geçişi, gerçek yetkili kullanıcı kabulü ve banka kaynak onayına ihtiyaç duyan işlemler kurumsal yetki kontrollerine tabi bırakılmıştır.
