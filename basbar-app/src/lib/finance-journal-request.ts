@@ -45,3 +45,20 @@ export function resolveJournalRequest(
   if (!id || !id.trim()) throw new Error("Mali fiş istek kimliği üretilemedi.");
   return { key, id };
 }
+
+/**
+ * A journal RPC can deliberately return an EXISTING entry UUID when the
+ * exact same source reference, accounts and amount were posted earlier.
+ * Only a matching submitted UUID is evidence of a newly created entry.
+ */
+export function journalReceiptIsReused(
+  requestId: string,
+  returnedEntryId: string,
+): boolean {
+  const isUuid = (value: string) =>
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+  if (!isUuid(requestId) || !isUuid(returnedEntryId)) {
+    throw new Error("Mali fiş kayıt veya tekrar-deneme kimliği geçersiz.");
+  }
+  return requestId.toLowerCase() !== returnedEntryId.toLowerCase();
+}
