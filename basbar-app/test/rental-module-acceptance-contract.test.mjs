@@ -44,7 +44,7 @@ test("Kira, taşınmaz ve alacak kaynakları birbirinden ve şirketten bağıms�
 test("İzole SQL raporları gerçek değerlerden doğrulanmadan görselleştirilmez", () => {
   assert.match(file("PropertyInvestmentReport.tsx"), /validatePropertyInvestmentRows/);
   assert.match(file("RentReportManagement.tsx"), /assertRentReportReconciliation/);
-  assert.match(file("RentalReportingHistory.tsx"), /validateRentalHistory/);
+  assert.match(file("RentalReportingHistory.tsx"), /validateRentalReportingHistory/);
   assert.match(file("RentCashFlowProjection.tsx"), /validateRentCashFlow/);
 });
 
