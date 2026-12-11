@@ -4,6 +4,10 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 import { parseStatementCsv, type MoneyCurrency, type StatementRow } from "../lib/bank-reconciliation";
 import { formatCents, parseTryCents } from "../lib/tcmb-fx";
+import {
+  validateBankStatementImportRows,
+  validateBankStatementImportAck,
+} from "../lib/bank-statement-import-validation";
 
 type Account = {
   code: string;
@@ -30,13 +34,6 @@ type Batch = {
   currency: string;
   imported_at: string;
   source_status: string;
-};
-
-type ImportResult = {
-  import_id: string;
-  inserted: number;
-  reused: number;
-  already_imported: boolean;
 };
 
 const button =
@@ -179,17 +176,11 @@ function BankStatementImportPanelInner({
         throw new Error("Ekstre dosyasında aktarılacak banka hareketi bulunamadı.");
       }
 
-      if (parsed.some((row) =>
-        row.bankAccountId !== selectedAccount || row.currency !== currency)) {
-        throw new Error(
-          "Ekstredeki hesap ve para birimi seçili banka hesabıyla birebir uyuşmalı. " +
-          "Farklı hesaplar için ayrı dosya kullanın.",
-        );
-      }
-      if (parsed.some((row) => row.date >
-        new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date()))) {
-        throw new Error("İleri tarihli banka hareketi içe aktarılamaz.");
-      }
+      validateBankStatementImportRows(
+        parsed, companyId, selectedAccount, currency,
+        new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" })
+          .format(new Date()),
+      );
       const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
       if (currentSelection !== selectionId.current) return;
       setFile({
@@ -227,6 +218,11 @@ function BankStatementImportPanelInner({
     setInfo("");
 
     try {
+      validateBankStatementImportRows(
+        file.rows, companyId, selectedAccount, currency,
+        new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" })
+          .format(new Date()),
+      );
       const response = await db.rpc("import_finance_bank_statement", {
         p_company_id: companyId,
         p_bank_account_code: selectedAccount,
@@ -248,7 +244,9 @@ function BankStatementImportPanelInner({
             "veya dosya doğrulaması başarısız olmuş olabilir.");
         return;
       }
-      const data = response.data as ImportResult;
+      const data = validateBankStatementImportAck(
+        response.data, file.rows.length,
+      );
       setInfo(
         data.already_imported
           ? "Bu dosya önceden aktarılmış. Yeni banka veya finans kaydı oluşmadı."
@@ -264,7 +262,7 @@ function BankStatementImportPanelInner({
         .order("imported_at", { ascending: false }).limit(15);
       if (!previous.error) setImports((previous.data ?? []) as Batch[]);
     } catch {
-      setError("Ekstre aktarımı sırasında bağlantı hatası oluştu.");
+      setError("Ekstre aktarım sonucu veya kaynak doğrulanamadı; sunucu kayıtları teyit edilmeden yeniden aktarmayın.");
     } finally {
       setBusy(false);
     }
