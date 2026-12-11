@@ -166,7 +166,7 @@ function BalanceReport({
   );
 }
 
-export default function FinanceTrialBalance({
+function FinanceTrialBalanceInner({
   companyId,
   currency,
 }: {
@@ -223,13 +223,13 @@ export default function FinanceTrialBalance({
         </button>
       </form>
       <BalanceReport
-        key={currency + period.start + period.end}
+        key={companyId + "|" + currency + "|" + period.start + "|" + period.end}
         companyId={companyId}
         currency={currency}
         period={period}
       />
       <FinanceIncomeReport
-        key={"income-" + currency + period.start + period.end}
+        key={"income-" + companyId + "|" + currency + "|" + period.start + "|" + period.end}
         companyId={companyId}
         currency={currency}
         start={period.start}
@@ -237,4 +237,12 @@ export default function FinanceTrialBalance({
       />
     </section>
   );
+}
+
+/** Company switches discard previous-company trial balance and period form. */
+export default function FinanceTrialBalance(props: {
+  companyId: string;
+  currency: string;
+}) {
+  return <FinanceTrialBalanceInner key={props.companyId} {...props} />;
 }
