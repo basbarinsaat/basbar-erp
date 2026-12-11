@@ -56,6 +56,8 @@ function JournalEntries({
   useEffect(() => {
     let active = true;
     async function load() {
+      setJournal(null);
+      setLoadingError("");
       try {
         const [entries, permission] = await Promise.all([
           db.rpc("get_finance_journal", {
