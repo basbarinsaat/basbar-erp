@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
+import { requireReceivedInstrumentReceipt } from "../lib/received-instrument-receipt";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import { formatCents, isValidIsoDate, parseTryCents } from "../lib/tcmb-fx";
 import {
@@ -200,6 +201,7 @@ function CustodyInner({ companyId }: { companyId: string }) {
         p_nominal_amount: normalized,
       });
       if (result.error) throw result.error;
+      requireReceivedInstrumentReceipt(result.data);
       setNotice("Belge güvenli custody defterine kaydedildi; banka teyidi yok.");
       form.reset();
       setRefresh((count) => count + 1);
@@ -235,6 +237,7 @@ function CustodyInner({ companyId }: { companyId: string }) {
         p_note: text,
       });
       if (result.error) throw result.error;
+      requireReceivedInstrumentReceipt(result.data);
       form.reset();
       setNoteInstrument("");
       setNotice("Olay notu denetim günlüğüne eklendi; mali durum değişmedi.");
