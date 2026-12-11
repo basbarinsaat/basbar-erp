@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import ProjectHistoricalFxReport from "./ProjectHistoricalFxReport";
 import BankStatementPreview from "./BankStatementPreview";
 import ChequeReviewQueue from "./ChequeReviewQueue";
@@ -52,6 +53,7 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
   const [payments, setPayments] = useState<Payment[]>([]);
   const [permission, setPermission] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [ledgerReady, setLedgerReady] = useState(false);
   const [unavailable, setUnavailable] = useState("");
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -65,26 +67,27 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
       setError("");
       setFeedback("");
       setProjects(null);
+      setLedgerReady(false);
       setDocuments([]);
       setPayments([]);
       setUnavailable("");
       setProjectId("");
       try {
-        const [access, list] = await Promise.all([
-          db.rpc("can_access_project_cost", { p_company_id: companyId, p_write: true }),
-          db.from("construction_projects")
-            .select("id,company_id,code,name,is_active")
-            .eq("company_id", companyId).order("code"),
+        const [access, projectRows] = await Promise.all([
+          db.rpc("can_access_project_cost", {
+            p_company_id: companyId, p_write: true,
+          }),
+          loadCompleteFinanceRows<Project>((from, to) =>
+            db.from("construction_projects")
+              .select("id,company_id,code,name,is_active", { count: "exact" })
+              .eq("company_id", companyId)
+              .order("code").order("id").range(from, to),
+          ),
         ]);
         if (!live) return;
-        if (list.error) {
-          setUnavailable(list.error.code === "42P01" || list.error.code === "PGRST205"
-            ? "Kalıcı proje kayıtları için veritabanı modülü henüz kurulmadı. Üstteki hesaplama taslağını kullanabilirsiniz."
-            : "Proje kayıtları yüklenemedi. Yetkinizi ve bağlantınızı kontrol edin.");
-          return;
-        }
-        setPermission(!access.error && access.data === true);
-        setProjects((list.data ?? []) as Project[]);
+        if (access.error) throw new Error("Proje yetkisi doğrulanamadı.");
+        setPermission(access.data === true);
+        setProjects(projectRows);
       } catch {
         if (live) setUnavailable("Proje veritabanına erişilemedi.");
       } finally {
@@ -100,28 +103,35 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
     if (!projectId) return;
     async function load() {
       setLoading(true);
+      setLedgerReady(false);
+      setDocuments([]);
+      setPayments([]);
+      setError("");
       try {
-        const [doc, pay] = await Promise.all([
-          db.from("project_cost_documents")
-            .select("id,company_id,project_id,kind,document_date,reference,description,currency,amount")
-            .eq("company_id", companyId).eq("project_id", projectId).eq("currency", currency)
-            .order("document_date", { ascending: true }).limit(1000),
-          db.from("project_cost_payments")
-            .select("id,company_id,project_id,document_id,kind,issue_date,due_date,cleared_date,reference,currency,amount")
-            .eq("company_id", companyId).eq("project_id", projectId).eq("currency", currency)
-            .order("issue_date", { ascending: true }).limit(1000),
+        const [docRows, payRows] = await Promise.all([
+          loadCompleteFinanceRows<Document>((from, to) =>
+            db.from("project_cost_documents")
+              .select("id,company_id,project_id,kind,document_date,reference,description,currency,amount", { count: "exact" })
+              .eq("company_id", companyId).eq("project_id", projectId)
+              .eq("currency", currency)
+              .order("document_date", { ascending: true }).order("id")
+              .range(from, to),
+          ),
+          loadCompleteFinanceRows<Payment>((from, to) =>
+            db.from("project_cost_payments")
+              .select("id,company_id,project_id,document_id,kind,issue_date,due_date,cleared_date,reference,currency,amount", { count: "exact" })
+              .eq("company_id", companyId).eq("project_id", projectId)
+              .eq("currency", currency)
+              .order("issue_date", { ascending: true }).order("id")
+              .range(from, to),
+          ),
         ]);
         if (!live) return;
-        if (doc.error || pay.error) {
-          setError("Seçili projenin maliyet hareketleri getirilemedi.");
-          return;
-        }
-        setDocuments((doc.data ?? []) as Document[]);
-        setPayments((pay.data ?? []) as Payment[]);
-        if ((doc.data?.length ?? 0) === 1000 || (pay.data?.length ?? 0) === 1000)
-          setError("Bu projede 1.000 satır sınırına ulaşıldı; tam rapor için sayfalama geliştirilmelidir.");
+        setDocuments(docRows);
+        setPayments(payRows);
+        setLedgerReady(true);
       } catch {
-        if (live) setError("Proje hareketleri getirilemedi.");
+        if (live) setError("Proje maliyet/ödeme hareketleri eksiksiz getirilemedi. Kısmi rapor gösterilmeyecek.");
       } finally {
         if (live) setLoading(false);
       }
@@ -165,10 +175,13 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
           ? "Proje açma yetkiniz yok." : "Proje kaydı oluşturulamadı.");
         return;
       }
-      const list = await db.from("construction_projects")
-        .select("id,company_id,code,name,is_active").eq("company_id", companyId).order("code");
-      if (list.error) { setError("Proje oluşturuldu ancak liste yenilenemedi."); return; }
-      setProjects((list.data ?? []) as Project[]);
+      const list = await loadCompleteFinanceRows<Project>((from, to) =>
+        db.from("construction_projects")
+          .select("id,company_id,code,name,is_active", { count: "exact" })
+          .eq("company_id", companyId)
+          .order("code").order("id").range(from, to),
+      );
+      setProjects(list);
       setProjectId(String(result.data));
       setFeedback("Proje kaydı oluşturuldu.");
       form.reset();
@@ -301,7 +314,7 @@ export default function ProjectLedgerPanel({ companyId }: { companyId: string })
                 onChange={(event) => { if (isValidIsoDate(event.target.value)) setAsOf(event.target.value); }} />
             </label>
           </div>
-          {projectId && !loading && (
+          {projectId && !loading && ledgerReady && (
             <>
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                 {[
