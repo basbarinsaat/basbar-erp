@@ -1,12 +1,13 @@
 import { parseTryCents } from "./tcmb-fx.ts";
 import { parseRentCollectionCents } from "./rent-collection-summary.ts";
 
-// The existing rent RPC rejects values above 9,999,999,999,999,999.99.
-const RPC_MAX_CENTS = BigInt("999999999999999999");
+// Match the stricter finance summary limit, not only the SQL RPC cap.
+// Never accept a collection amount that the current summary cannot verify.
+const UI_MAX_CENTS = BigInt("999999999999999");
 
 export function normalizeRentOperationMoney(input: string): string | null {
   const cents = parseTryCents(input);
-  if (cents === null || cents <= BigInt(0) || cents > RPC_MAX_CENTS) {
+  if (cents === null || cents <= BigInt(0) || cents > UI_MAX_CENTS) {
     return null;
   }
   return (cents / BigInt(100)).toString() + "." +
