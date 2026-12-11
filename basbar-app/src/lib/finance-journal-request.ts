@@ -30,8 +30,14 @@ export function resolveJournalRequest(
   key: string,
   createId: () => string,
 ): PendingJournalRequest {
-  if (!key || !Array.isArray(JSON.parse(key)) ||
-      !key.includes('"')) {
+  let fields: unknown;
+  try {
+    fields = JSON.parse(key);
+  } catch {
+    throw new Error("Mali fiş idempotency anahtarı geçersiz.");
+  }
+  if (!Array.isArray(fields) || fields.length !== 8 ||
+      fields.some((field) => typeof field !== "string")) {
     throw new Error("Mali fiş idempotency anahtarı geçersiz.");
   }
   if (current?.key === key) return current;
