@@ -35,15 +35,15 @@ export async function loadCompleteFinanceRows<T extends object>(
         result.data.length > FINANCE_PAGE_SIZE) {
       throw new Error("Finansal liste sayfası beklenen biçimde değil.");
     }
-    if (result.count !== null && result.count !== undefined) {
-      if (!Number.isSafeInteger(result.count) || result.count < 0 ||
-          (expectedCount !== null && expectedCount !== result.count)) {
-        throw new Error("Finansal liste sayfaları arasında kaynak sayısı değişti.");
-      }
-      expectedCount = result.count;
-    } else if (expectedCount !== null) {
-      throw new Error("Finansal listenin sayfa toplamı eksik.");
+    // An otherwise successful truncated RPC response without exact count
+    // must never pass for a complete cash or receivables ledger.
+    if (!Number.isSafeInteger(result.count) || result.count < 0) {
+      throw new Error("Finansal listenin kesin sayfa toplamı sağlanmadı.");
     }
+    if (expectedCount !== null && expectedCount !== result.count) {
+      throw new Error("Finansal liste sayfaları arasında kaynak sayısı değişti.");
+    }
+    expectedCount = result.count;
     for (const row of result.data) {
       if (!row || typeof row !== "object") {
         throw new Error("Finansal listede bozuk kayıt var.");
