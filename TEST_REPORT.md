@@ -315,3 +315,11 @@ Kullanıcının kararıyla yeni departman/modül başlatılması durduruldu. Kap
 **CI:** `3c6e336cf726e27ff4b4ef2956b1b7385b75f528` işlevsel fatura genişleme sürümü için GitHub Actions `48744417291` ve `48744424131` **success** (`npm ci`, `npm test`, `npm run typecheck`, `npm run lint`, `npm run build`). Daha önce `c8d9d7d` sürümünde TypeScript union-field hatası görülmüş, `f082f939` sürümünde giderilmiştir; `3c6e336c` sonrasında kontroller yeşildir.
 
 **Tam kabul edilmeyenler:** Üretim migration geçişi/rollback onayı, iki şirket arasında gerçek kullanıcılı tarayıcı E2E, gerçek banka teyit kaynağı, iki kişi onaylı tahsilat kapama ve 20.000 üzeri sayfalı mali kayıt testi. Bu adımlar olmadan mevcut modüller tümüyle bitti sayılamaz.
+
+## 11 Aralık — Fatura RPC 20.000 kaynak sürümünün güvenli yükseltimi
+
+- `20261211194500_version_invoice_overview_source_limit.sql` ile mevcut `get_finance_invoice_overview` RPC'si yeni yanıtta `source_row_limit=20000` ilan eder. **İzole `basbar-erp-test`** Supabase ortamına uygulama ve yetkili kullanıcıyla RPC yanıtında `verified_limit=20000` testi geçti.
+- Eski production sunucusundan sürüm alanı gelmezse istemci onu **100 sınırlı eski RPC** kabul eder; tam 100 satırı eksik veri olasılığıyla engeller. Yeni sunucu 100 ve 101 satırı kabul eder, tam 20.000 sınırına gelirse durur. Bilinmeyen sürüm alanı da reddedilir.
+- `finance-invoice-validation.test.mjs` içine eski/yenilenmiş RPC kapasite regresyonu eklendi. İlk `02395e066` commit'indeki yeni sınır testi eski fixture'da sürüm alanı olmadığından başarısız oldu. `0bcb8be955442789b98e57b493a48023ab011efa` düzeltmesiyle iki kapasite senaryosu ayrıldı.
+- Son işlevsel commit `0bcb8be955442789b98e57b493a48023ab011efa` için `48744701508` GitHub Actions koşusu **success**; ikinci koşu `48744694435` henüz ayrıca son durumuyla doğrulanmalıdır. Vercel ilgili commit'in önizlemesini **READY** olarak derledi.
+- Gerçek şirket üretim Supabase şemasında migration **uygulanmadı**. Fatura mutabakatı, yasal belge doğrulaması ve gerçek tarayıcı kabulü tamamlandı iddiası yoktur.
