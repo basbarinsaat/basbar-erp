@@ -8,6 +8,7 @@ import {
 } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { validateCompleteJsonbReportRows } from "../lib/jsonb-report-rows";
 
 type Financial = {
   currency: string;
@@ -242,27 +243,18 @@ function RentReportManagementInner({
       setRisks([]);
       try {
         const args = { p_company_id: companyId };
-        const [summaryResult, agingResult, allReceivables, allRisks] =
+        // These four RPCs return JSONB objects/arrays, not SQL SETOF rows.
+        // Never apply PostgREST range/count/order to nested JSONB arrays.
+        const [summaryResult, agingResult, receivableResult, riskResult] =
           await Promise.all([
             db.rpc("get_rent_report_summary", args),
             db.rpc("get_rent_receivable_aging", args),
-            loadCompleteFinanceRows<Receivable>(
-              (from, to) => db.rpc(
-                "get_rent_open_receivables", args, { count: "exact" },
-              ).order("accrual_id").range(from, to),
-              20000,
-              (row) => row.accrual_id,
-            ),
-            loadCompleteFinanceRows<Risk>(
-              (from, to) => db.rpc(
-                "get_rent_tenant_risk_report", args, { count: "exact" },
-              ).order("tenant_id").order("currency").range(from, to),
-              20000,
-              (row) => row.tenant_id + "|" + row.currency,
-            ),
+            db.rpc("get_rent_open_receivables", args),
+            db.rpc("get_rent_tenant_risk_report", args),
           ]);
         if (!active) return;
-        const failed = summaryResult.error ?? agingResult.error;
+        const failed = summaryResult.error ?? agingResult.error ??
+          receivableResult.error ?? riskResult.error;
         if (failed) throw new Error(
           failed.code === "42501"
             ? "Bu şirketin kira raporlarını görüntüleme yetkiniz yok."
@@ -271,6 +263,16 @@ function RentReportManagementInner({
         if (!summaryResult.data || !Array.isArray(agingResult.data)) {
           throw new Error("Kira raporlarının kaynak veri biçimi geçersiz.");
         }
+        const allReceivables = validateCompleteJsonbReportRows<Receivable>(
+          receivableResult.data,
+          (row) => typeof row.accrual_id === "string" ? row.accrual_id : undefined,
+        );
+        const allRisks = validateCompleteJsonbReportRows<Risk>(
+          riskResult.data,
+          (row) => typeof row.tenant_id === "string" &&
+            typeof row.currency === "string"
+            ? row.tenant_id + "|" + row.currency : undefined,
+        );
         setSummary(summaryResult.data as Summary);
         setAging(agingResult.data as Aging[]);
         setReceivables(allReceivables);
