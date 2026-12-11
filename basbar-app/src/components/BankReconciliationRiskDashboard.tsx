@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import {
   summarizeReconciliationRisk,
   exportReconciliationRiskCsv,
@@ -36,6 +37,21 @@ const matchDescriptions = {
   none: "Banka eşleştirmesi yok",
   pending: "İkinci inceleme bekleniyor",
   reviewed_unverified: "İncelendi · bankaca doğrulanmadı",
+};
+
+type ChequeRecord = {
+  id: string; company_id: string; project_id: string;
+  reference: string; issue_date: string; due_date: string | null;
+  cleared_date: string | null; currency: string; amount: string | number;
+};
+type BankRecord = {
+  id: string; company_id: string; bank_account_code: string;
+  transaction_date: string; currency: string; signed_amount: string | number;
+};
+type ReviewRecord = {
+  id: string; company_id: string; cheque_payment_id: string;
+  bank_statement_row_id: string; status: string;
+  proposed_at: string; reviewed_at: string | null;
 };
 
 type Data = {
@@ -111,19 +127,7 @@ function BankReconciliationRiskDashboardInner({
     let active = true;
     async function load() {
       try {
-        const [cheques, bankRows, reviews, bankAccess, projectAccess] = await Promise.all([
-          db.from("project_cost_payments")
-            .select("id,company_id,project_id,reference,issue_date,due_date,cleared_date,currency,amount")
-            .eq("company_id", companyId).eq("kind", "cheque")
-            .order("issue_date", { ascending: false }).limit(1000),
-          db.from("finance_bank_statement_rows")
-            .select("id,company_id,bank_account_code,transaction_date,currency,signed_amount")
-            .eq("company_id", companyId)
-            .order("transaction_date", { ascending: false }).limit(1000),
-          db.from("project_cheque_match_reviews")
-            .select("id,company_id,cheque_payment_id,bank_statement_row_id,status,proposed_at,reviewed_at")
-            .eq("company_id", companyId)
-            .order("proposed_at", { ascending: false }).limit(1000),
+        const [bankAccess, projectAccess] = await Promise.all([
           db.rpc("can_access_bank_statement", {
             p_company_id: companyId,
             p_write: false,
@@ -134,43 +138,51 @@ function BankReconciliationRiskDashboardInner({
           }),
         ]);
         if (!active) return;
-        if (cheques.error || bankRows.error || reviews.error ||
-          bankAccess.error || bankAccess.data !== true ||
-          projectAccess.error || projectAccess.data !== true) {
+        if (bankAccess.error || bankAccess.data !== true ||
+            projectAccess.error || projectAccess.data !== true) {
           setSource("unavailable");
-          setError(
-            "Kalıcı banka/çek risk raporu bu ortamda henüz kurulu değil " +
-            "veya banka ile proje kayıtlarını birlikte okuma yetkiniz yok.",
-          );
-          return;
-        }
-        if (
-          (cheques.data?.length ?? 0) >= 1000 ||
-          (bankRows.data?.length ?? 0) >= 1000 ||
-          (reviews.data?.length ?? 0) >= 1000
-        ) {
-          setSource("unavailable");
-          setError(
-            "Hareketler 1.000 satır sınırını aşıyor. Eksik sonuçlarla " +
-            "yanıltıcı mali rapor üretmemek için sunucu sayfalaması gerekiyor.",
-          );
+          setError("Şirketin banka ve proje finans yetkileri birlikte doğrulanamadı.");
           return;
         }
 
-        if ((cheques.data ?? []).some((row) => row.due_date === null)) {
+        const [cheques, bankRows, reviews] = await Promise.all([
+          loadCompleteFinanceRows<ChequeRecord>((from, to) =>
+            db.from("project_cost_payments")
+              .select("id,company_id,project_id,reference,issue_date,due_date,cleared_date,currency,amount", { count: "exact" })
+              .eq("company_id", companyId).eq("kind", "cheque")
+              .order("issue_date", { ascending: false }).order("id")
+              .range(from, to),
+          ),
+          loadCompleteFinanceRows<BankRecord>((from, to) =>
+            db.from("finance_bank_statement_rows")
+              .select("id,company_id,bank_account_code,transaction_date,currency,signed_amount", { count: "exact" })
+              .eq("company_id", companyId)
+              .order("transaction_date", { ascending: false }).order("id")
+              .range(from, to),
+          ),
+          loadCompleteFinanceRows<ReviewRecord>((from, to) =>
+            db.from("project_cheque_match_reviews")
+              .select("id,company_id,cheque_payment_id,bank_statement_row_id,status,proposed_at,reviewed_at", { count: "exact" })
+              .eq("company_id", companyId)
+              .order("proposed_at", { ascending: false }).order("id")
+              .range(from, to),
+          ),
+        ]);
+        if (!active) return;
+        if ((cheques).some((row) => row.due_date === null)) {
           setSource("unavailable");
           setError("Bazı çeklerin vade tarihi eksik. Eksik kayıtlardan banka/çek risk raporu oluşturulamaz.");
           return;
         }
 
         const data: Data = {
-          cheques: (cheques.data ?? []).map((x) => ({
+          cheques: (cheques).map((x) => ({
               id: x.id, companyId: x.company_id, projectId: x.project_id,
               reference: x.reference, issueDate: x.issue_date,
               dueDate: x.due_date, clearedDate: x.cleared_date,
               currency: x.currency as RiskCurrency, amount: String(x.amount),
             })),
-          bankRows: (bankRows.data ?? []).map((x) => ({
+          bankRows: (bankRows).map((x) => ({
             id: x.id, companyId: x.company_id,
             bankAccountCode: x.bank_account_code,
             transactionDate: x.transaction_date,
@@ -178,7 +190,7 @@ function BankReconciliationRiskDashboardInner({
             signedAmount: String(x.signed_amount),
             sourceStatus: "unverified" as const,
           })),
-          reviews: (reviews.data ?? []).map((x) => ({
+          reviews: (reviews).map((x) => ({
             id: x.id, companyId: x.company_id,
             chequePaymentId: x.cheque_payment_id,
             bankStatementRowId: x.bank_statement_row_id,
