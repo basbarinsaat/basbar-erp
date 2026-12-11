@@ -5,6 +5,10 @@ import FinanceAccountPlan from "./FinanceAccountPlan";
 import FinanceTrialBalance from "./FinanceTrialBalance";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import {
+  journalPostingKey, resolveJournalRequest,
+  type PendingJournalRequest,
+} from "../lib/finance-journal-request";
 
 type Entry = {
   id: string;
@@ -44,7 +48,7 @@ function JournalEntries({
   const [revision, setRevision] = useState(0);
   const [reversal, setReversal] = useState<Entry | null>(null);
   const [reversalError, setReversalError] = useState("");
-  const requestId = useRef<string | null>(null);
+  const requestId = useRef<PendingJournalRequest | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -99,13 +103,25 @@ function JournalEntries({
       return;
     }
 
+    const key = journalPostingKey({
+      companyId,
+      currency,
+      date: String(fields.get("date") ?? ""),
+      debit: String(fields.get("debit") ?? ""),
+      credit: String(fields.get("credit") ?? ""),
+      amount,
+      description: String(fields.get("description") ?? ""),
+      source: String(fields.get("source") ?? ""),
+    });
+    requestId.current = resolveJournalRequest(
+      requestId.current, key, () => crypto.randomUUID(),
+    );
     setSaving(true);
     setFeedback("");
-    requestId.current ??= crypto.randomUUID();
     try {
       const result = await db.rpc("post_finance_journal_entry", {
         p_company_id: companyId,
-        p_request_id: requestId.current,
+        p_request_id: requestId.current.id,
         p_entry_date: fields.get("date"),
         p_currency: currency,
         p_debit_account: fields.get("debit"),
