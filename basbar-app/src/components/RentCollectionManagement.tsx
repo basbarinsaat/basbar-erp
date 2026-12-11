@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import MoneyInput, { parseMoney } from "./MoneyInput";
+import { summarizeRentCollections } from "../lib/rent-collection-summary";
+import { formatRentReceivable } from "../lib/rent-receivable-horizons";
 
 type Collection = {
   id: string;
@@ -129,6 +131,23 @@ export default function RentCollectionManagement({
 
   const [cancelId, setCancelId] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
+
+  const collectionCalculation = useMemo(() => {
+    try {
+      return {
+        totals: summarizeRentCollections(
+          collections, balances, paymentBalances, canReadBalances,
+        ),
+        error: "",
+      };
+    } catch (cause) {
+      return {
+        totals: null,
+        error: cause instanceof Error
+          ? cause.message : "Kira tahsilat toplamları doğrulanamadı.",
+      };
+    }
+  }, [collections, balances, paymentBalances, canReadBalances]);
 
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -290,7 +309,7 @@ export default function RentCollectionManagement({
     }>,
     success: string
   ) {
-    if (saving || loading || loadError) return;
+    if (saving || loading || loadError || collectionCalculation.error) return;
 
     setSaving(true);
     setError("");
@@ -414,42 +433,12 @@ export default function RentCollectionManagement({
       .includes(search.toLocaleLowerCase("tr-TR"))
   );
 
-  const currencies = Array.from(new Set([
-    ...collections.map((c) => c.currency),
-    ...balances.map((b) => b.currency),
-  ]));
-
-  const summaries = currencies.map((currency) => {
-    const posted = collections.filter(
-      (c) => c.currency === currency && c.status === "posted"
-    );
-
-    const debts = balances.filter(
-      (b) => b.currency === currency
-    );
-
-    return {
-      currency,
-      collected: posted.reduce(
-        (s, c) => s + Number(c.amount), 0
-      ),
-      available: posted.reduce(
-        (s, c) => s + Number(
-          paymentBalances.find(
-            (p) => p.collection_id === c.id
-          )?.available_amount || 0
-        ), 0
-      ),
-      remaining: debts.reduce(
-        (s, b) => s + Number(b.remaining_amount), 0
-      ),
-      overdue: debts.filter(
-        (b) => b.overdue_days > 0
-      ).reduce(
-        (s, b) => s + Number(b.remaining_amount), 0
-      ),
-    };
-  });
+  const visibleCurrencies = new Set([
+    ...collections.map((row) => row.currency),
+    ...(canReadBalances ? balances.map((row) => row.currency) : []),
+  ]);
+  const summaries = (collectionCalculation.totals ?? []).filter((row) =>
+    visibleCurrencies.has(row.currency));
 
   return (
     <div className="bg-[#111E31] rounded-xl p-6 text-white space-y-6">
@@ -506,25 +495,29 @@ export default function RentCollectionManagement({
         Kayıtları Yenile
       </button>
 
-      {!loading && !loadError && summaries.map((s) => (
+      {!loading && !loadError && collectionCalculation.error && (
+        <p role="alert" className="text-sm text-red-300">
+          Kira tahsilat özeti durduruldu: {collectionCalculation.error}
+          Eksik veya tutarsız mali veriler giderilene kadar yeni işlem yapılmaz.
+        </p>
+      )}
+
+      {!loading && !loadError && !collectionCalculation.error &&
+        summaries.map((s) => (
         <div key={s.currency}
           className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-
-          {[
-            ["Onaylı Tahsilat", s.collected],
-            ["Dağıtılmamış Ödeme", s.available],
-            ["Kalan Kira Alacağı", s.remaining],
-            ["Gecikmiş Alacak", s.overdue],
-          ].map(([label, value], i) => (
-            <div key={String(label)}
-              className="bg-[#0B1424] rounded-xl p-5">
-              <p className="text-sm text-gray-400">
-                {label}
-              </p>
+          {([
+            ["Onaylı Tahsilat", s.collectedCents],
+            ["Dağıtılmamış Ödeme", s.availableCents],
+            ["Kalan Kira Alacağı", s.remainingCents],
+            ["Gecikmiş Alacak", s.overdueCents],
+          ] as const).map(([label, value]) => (
+            <div key={label} className="bg-[#0B1424] rounded-xl p-5">
+              <p className="text-sm text-gray-400">{label}</p>
               <p className="text-xl font-bold text-[#B99755] mt-2">
-                {i > 0 && !canReadBalances
+                {value === null
                   ? "Yetki yok"
-                  : money(Number(value), s.currency)}
+                  : formatRentReceivable(value, s.currency)}
               </p>
             </div>
           ))}
