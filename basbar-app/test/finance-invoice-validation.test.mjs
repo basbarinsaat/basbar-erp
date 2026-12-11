@@ -17,6 +17,7 @@ const paymentSource = (id, change = {}) => ({
   source_reference: "PMT-" + id, available: "50.25", ...change,
 });
 const overview = () => ({
+  source_row_limit: 20000,
   can_edit: true,
   invoices: [invoice("1")],
   invoice_sources: [],
@@ -94,4 +95,20 @@ test("Mükerrer mahsup kaynağı, üç ondalık ve negatif kullanılabilir tutar
   assert.throws(() => validateFinanceInvoiceOverview(data));
   data.payment_sources[0].available = "-100";
   assert.throws(() => validateFinanceInvoiceOverview(data));
+});
+
+test("Eski production RPC sürümünde 100 satır yanlışlıkla tam kabul edilmez", () => {
+  const report = overview();
+  delete report.source_row_limit;
+  report.invoices = Array.from({ length: 100 }, (_, i) =>
+    invoice(String(i)));
+  assert.throws(() => validateFinanceInvoiceOverview(report), /100 kayıt sınırına/);
+  report.invoices.pop();
+  assert.equal(validateFinanceInvoiceOverview(report).invoices.length, 99);
+});
+
+test("Bilinmeyen sunucu kaynak sınırı veya sahte sürüm bilgisi reddedilir", () => {
+  const r = overview();
+  r.source_row_limit = 1000000;
+  assert.throws(() => validateFinanceInvoiceOverview(r), /sunucu sürümü/);
 });
