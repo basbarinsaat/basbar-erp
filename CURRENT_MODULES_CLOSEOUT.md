@@ -64,3 +64,10 @@ Mevcut `Çek ve Senet` modülünde, yeni departman açılmadan, **kalıcı fizik
 **Henüz kabul edilmeyen kritik kısmı:** Üretim migration/rollback onayı, gerçek oturumlu tarayıcı E2E, bankadan gerçek doğrulanmış kanıt, kısmi tahsilat, bağımsız ikinci onay, tam vade uzatma/ciro/protesto ve cari/fiş muhasebe mahsupları. Bu açık işler kapanmadan çek/senet modülünü tamamen bitti olarak işaretleme.
 
 İlgili teknik doküman `RECEIVED_INSTRUMENTS_DESIGN.md` güncellendi.
+
+## 11 Aralık — Fatura/Tahsilat ve Banka/Kasa rapor veri doğruluğu
+
+- `finance-invoice-validation.ts`, `InvoiceCollections.tsx` ve `finance-invoice-validation.test.mjs`: Mevcut `get_finance_invoice_overview` RPC'sinin fatura nominali, mahsup tutarı ve kalan bakiyesi BigInt kuruşla tutarlı değilse veya kayıtta mükerrer kaynak/tarih/para tutarı varsa finans ekranı güvenli şekilde durur.
+- **Açık sunucu sınırı:** `get_finance_invoice_overview` mevcut PostgreSQL fonksiyonu `invoices`, `invoice_sources` ve `payment_sources` listelerinin her birine bağımsız `LIMIT 100` uygular. Uygulama bu limitin tam 100'e ulaştığı durumda listeyi eksiksiz saymaz; finansal mahsup/kayıt girişini kapatarak eksik veriden sahte bakiye üretmez. **Tamamlanması gereken iş:** kaynak RPC'nin imzalı, şirket bazlı, sayfalı ve toplam sayımlı sürümü ve bunun gerçek DB testleri. Bu sınır düzeltilmeden fatura modülünü bitti olarak işaretleme.
+- `finance-cash-report-validation.ts`, `CashAccounts.tsx`, `finance-cash-report-validation.test.mjs`: Mizan kaynaklı banka/kasa kontrol hesaplarında mükerrer hesap, bozuk nominal tutar, hatalı/vadesiz hareket, tanınmayan hesap ve eksik kaynak alanları varsa banka bakiyesi gösterimi engellenir. Görünen son 50 mali fiş hareketi tüm bilanço bakiyesinin yerine geçmez; gerçek banka ekstresi teyidi yoktur.
+- SQL/RPC ve TS kontrollerinde ara derleme hataları düzeltildi. Son işlevsel kod commit'i `e2b6c64b22bc5fd35fed36b0a7ce881a0beef4f5`; nihai CI durumu kontrol edilmeden başarılı sayılmayacaktır.
