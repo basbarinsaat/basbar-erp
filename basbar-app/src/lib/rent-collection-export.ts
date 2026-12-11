@@ -64,7 +64,7 @@ export function exportRentCollectionRegisterCsv(
         !c.lease_label?.trim() || c.lease_label.length > 400 ||
         !isValidIsoDate(c.collection_date) ||
         c.collection_date > asOf ||
-        !(c.payment_method in methodNames)) {
+        !Object.prototype.hasOwnProperty.call(methodNames, c.payment_method)) {
       throw new Error("Kira tahsilat CSV kaynak açıklaması geçersiz.");
     }
     const cents = parseRentCollectionCents(c.amount, false);
