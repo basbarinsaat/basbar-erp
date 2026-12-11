@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   buildRentFollowupReport,
   exportRentFollowupCsv,
+  exportRentMaturityCsv,
   type RentFollowupSource,
   type RentFollowupCurrency,
 } from "../lib/rent-collection-followup";
@@ -37,19 +38,24 @@ function RentFollowupExportInner({
   }, [receivables, asOf, currency]);
   const report = result.report;
 
-  function download() {
+  function download(scope: "followup" | "full") {
     if (!report || !report.rows.length ||
-        (report.overdueCents === BigInt(0) &&
+        (scope === "followup" &&
+          report.overdueCents === BigInt(0) &&
           report.dueNext7Cents === BigInt(0))) return;
     try {
-      // The CSV routine rechecks every row and all totals.
-      const csv = exportRentFollowupCsv(report);
+      // Both CSV routines recheck every row and all totals.
+      const csv = scope === "followup"
+        ? exportRentFollowupCsv(report)
+        : exportRentMaturityCsv(report);
       const url = URL.createObjectURL(new Blob([csv], {
         type: "text/csv;charset=utf-8",
       }));
       const link = document.createElement("a");
       link.href = url;
-      link.download = "TASLAK-kira-alacak-takip-" + currency + "-" + asOf + ".csv";
+      link.download = (scope === "followup"
+        ? "TASLAK-kira-alacak-takip-"
+        : "TASLAK-kira-vade-envanter-") + currency + "-" + asOf + ".csv";
       document.body.appendChild(link);
       link.click();
       link.remove();
@@ -72,12 +78,19 @@ function RentFollowupExportInner({
             Yalnız salt okunur; kimseye mesaj veya ödeme talebi gönderilmez.
           </p>
         </div>
-        <button type="button" onClick={download}
-          disabled={!report || (report.overdueCents === BigInt(0) &&
-            report.dueNext7Cents === BigInt(0))}
-          className="rounded-lg border border-[#B99755] px-3 py-2 text-sm disabled:opacity-50">
-          Takip listesini CSV indir
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => download("followup")}
+            disabled={!report || (report.overdueCents === BigInt(0) &&
+              report.dueNext7Cents === BigInt(0))}
+            className="rounded-lg border border-[#B99755] px-3 py-2 text-sm disabled:opacity-50">
+            Geciken / 7 günlük takip CSV
+          </button>
+          <button type="button" onClick={() => download("full")}
+            disabled={!report || !report.rows.length}
+            className="rounded-lg border border-[#B99755] px-3 py-2 text-sm disabled:opacity-50">
+            Tüm açık kira vade envanteri CSV
+          </button>
+        </div>
       </div>
       {(result.error || error) && (
         <p role="alert" className="text-sm text-red-300">
