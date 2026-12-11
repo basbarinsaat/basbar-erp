@@ -63,9 +63,9 @@ bank feed, IBAN, actual cash holding or opening balance has been verified.
 The later construction project, bank statement import and two-person cheque
 match schemas in:
 
-- `20261210123000_add_construction_project_cost_ledger.sql`
-- `20261210143000_add_bank_statement_import_ledger.sql`
-- `20261210170000_add_cheque_match_review_queue.sql`
+- `20261210151817_add_construction_project_cost_ledger.sql`
+- `20261210151821_add_bank_statement_import_ledger.sql`
+- `20261210151825_add_cheque_match_review_queue.sql`
 
 have **not** been applied to production. The UI should explicitly show
 these features as unavailable and continue to offer a clearly labeled
