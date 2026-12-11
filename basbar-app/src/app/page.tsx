@@ -9,6 +9,7 @@ import FinanceJournal from "../components/FinanceJournal";
 import CashAccounts from "../components/CashAccounts";
 import ChequePortfolio from "../components/ChequePortfolio";
 import ReceivedInstrumentDraft from "../components/ReceivedInstrumentDraft";
+import ReceivedInstrumentCustody from "../components/ReceivedInstrumentCustody";
 import CariHesaplar from "../components/CariHesaplar";
 import InvoiceCollections from "../components/InvoiceCollections";
 import ProjectCostWorkbench from "../components/ProjectCostWorkbench";
@@ -354,6 +355,7 @@ export default function Home() {
 ) : active === "Çek ve Senet" && companyId ? (
   <div key={companyId} className="space-y-6">
     <ChequePortfolio companyId={companyId} />
+    <ReceivedInstrumentCustody companyId={companyId} />
     <ReceivedInstrumentDraft companyId={companyId} />
   </div>
 ) : active === "Cari Hesaplar" && companyId ? (
