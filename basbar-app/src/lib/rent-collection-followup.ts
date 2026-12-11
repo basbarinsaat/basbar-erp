@@ -208,3 +208,27 @@ export function exportRentFollowupCsv(report: RentFollowupReport): string {
   }
   return "\uFEFF" + lines.join("\r\n") + "\r\n";
 }
+
+/**
+ * Full open-receivable maturity register, never a future rent forecast.
+ * Verifies the full report using the manual follow-up validator first.
+ */
+export function exportRentMaturityCsv(report: RentFollowupReport): string {
+  exportRentFollowupCsv(report);
+  const headers = [
+    "Tahakkuk", "Kiracı", "Taşınmaz", "Vade", "Kalan Gün",
+    "Vade Dilimi", "Para Birimi", "Kalan Brüt Kira", "Rapor Tarihi",
+    "Tahsilat Teyidi", "İşlem",
+  ];
+  const lines = [headers.map(csvCell).join(";")];
+  for (const row of report.rows) {
+    const amount = String(row.amountCents / BigInt(100)) + "." +
+      String(row.amountCents % BigInt(100)).padStart(2, "0");
+    lines.push([
+      row.accrualId, row.tenantName, row.propertyName, row.dueDate,
+      String(row.daysToDue), bucketNames[row.bucket], report.currency,
+      amount, report.asOf, "BANKA TEYİDİ YOK", "MANUEL İNCELEME",
+    ].map(csvCell).join(";"));
+  }
+  return "\uFEFF" + lines.join("\r\n") + "\r\n";
+}
