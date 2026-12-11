@@ -91,6 +91,9 @@ function ChequePortfolioInner({ companyId }: { companyId: string }) {
   useEffect(() => {
     let active = true;
     async function load() {
+      setSource("loading");
+      setData(emptyData);
+      setError("");
       try {
         const permission = await db.rpc("can_access_project_cost", {
           p_company_id: companyId,
