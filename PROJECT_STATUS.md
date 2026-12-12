@@ -87,3 +87,9 @@ Gelecekte yalnız proje migration'ı kurulursa bile
 olan `GRANT` kaldırıldı. Mevcut iki kişilik inceleme, gerçek banka
 doğrulaması olmayan kapatma sürecinin yerini almaz. Testte kontrol edilen
 role-based deny sonuçları ve denetim kuralları TEST_REPORT.md'de.
+
+## 12 Aralık 2026 — Kira yedek ve yayın kapısı
+
+`abidin/historical-fx-foundation` dalının `58446cd` tabanından PostgreSQL 17 yedek aracı ve regresyonları hazırlandı. Cloud ortamında üretim session pooler TCP bağlantısı reddedildi ve güvenli parola girişi mevcut değildi. Gerçek üretim arşivi yok. Üretimde eksik üç kira RPC'sinin kurulum adayı değişmedi.
+
+**Devam noktası:** `scripts/README.backup.md` ve `RENTAL_BACKUP_TECHNICAL_REPORT_2026-12-12.md` üzerinden erişilebilir ortamda gizli girişli salt okunur ön kontrol, üretim arşivi ve bağımsız geri yükleme provası. Açık yayın onayı gelene kadar `BLOCKED_ON_VERIFIED_RESTORE`. Bu aşamada yeni modüle geçilmez.

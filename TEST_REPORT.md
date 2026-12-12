@@ -372,3 +372,7 @@ Başarılı SQL kabul dosyaları ve kapsamı:
 **İzole PostgreSQL tekrar kabulü:** `finance_bank_statement_imports.sql`, `received_instrument_custody.sql`, `finance_journal.sql` gerçek SQL testleri ayrı ayrı başarılı; `BEGIN/ROLLBACK` ile çalıştı.
 
 **Devam eden canlı kabul sınırı:** Üretim Supabase migration'ları, yetkili tarayıcı E2E, banka kaynak/hesap sahipliği ve iki kişi teyidi yapılmadı. Üretimdeki 37 maddelik ön kontrol bir önceki incelemede 22/37 idi. `main` ve canlı finans kayıtları değiştirilmedi. 
+
+## 12 Aralık 2026 — Kira yedekleme aracı
+
+Yalıtılmış Bash regresyon paketi ve gerçek çevrimdışı PostgreSQL 17.12 sentetik yedek/geri yükleme provası geçti. Uygulamada 236 test, tip kontrolü, derleme ve HTTP smoke geçti. Lint mevcut iki uyarıyla tamamlandı. Üretim kimlik doğrulaması ve üretim arşivi doğrulanmadı. Ayrıntılar için [yedekleme teknik raporu](RENTAL_BACKUP_TECHNICAL_REPORT_2026-12-12.md).
