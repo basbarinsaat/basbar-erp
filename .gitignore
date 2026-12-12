@@ -22,6 +22,10 @@ build/
 # Database backups
 *.sql.gz
 *.dump
+*.dump.partial
+.pgpass
+.basbar-prod-*.partial/
+basbar-private-backups/
 *.bak
 backups/
 
