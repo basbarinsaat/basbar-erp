@@ -61,10 +61,10 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
-origin_id=$(docker_local run --rm --detach --pull=never --network none \
+origin_id=$(docker_local run --detach --pull=never --network none \
   --no-healthcheck --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres \
   --label com.basbar.purpose=rental-restore-fixture \
-  --log-driver none \
+  --log-driver local \
   --tmpfs /var/lib/postgresql/data:rw,nosuid,nodev,mode=1777,size=256m \
   --tmpfs /var/run/postgresql:rw,nosuid,nodev,mode=1777,size=16m \
   --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=64m \
@@ -86,8 +86,11 @@ wait_for_postgres() {
        docker_local exec "$origin_id" pg_isready -q --host=/var/run/postgresql -U postgres -d postgres; then
       return 0
     fi
+    [[ $(docker_local inspect --format '{{.State.Running}}' "$origin_id") == true ]] || break
     sleep 1
   done
+  # This container is an empty, synthetic source during startup.
+  docker_local logs --tail 25 "$origin_id" >&2 || true
   fail 'The synthetic PostgreSQL source did not become ready.'
 }
 wait_for_postgres
