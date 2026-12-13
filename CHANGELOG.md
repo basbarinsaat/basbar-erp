@@ -1,5 +1,10 @@
 # Değişiklik günlüğü
 
+## 2026-12-13
+
+- Cari Hesaplara seçili cari için açık fatura ve gecikmiş tutar görünümü eklendi. Cari kaydında sunucu hesap kodu teyidi ve rapor doğrulaması eklendi.
+- Proje, çek portföyü, alınan çek/senet, çek inceleme ve banka risk ekranları kuruş hassasiyeti için PostgreSQL tutarlarını metin olarak okuyor.
+
 ## 2026-12-09
 
 - Kira raporlarına aktif kiracı sayısı, yaklaşan sözleşme bitiş adetleri ve kiracı risk düzeyi eklendi.

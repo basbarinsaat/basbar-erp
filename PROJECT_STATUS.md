@@ -92,7 +92,7 @@ role-based deny sonuçları ve denetim kuralları TEST_REPORT.md'de.
 
 `abidin/historical-fx-foundation` dalının `58446cd` tabanından PostgreSQL 17 yedek aracı ve regresyonları hazırlandı. Cloud ortamında üretim session pooler TCP bağlantısı reddedildi ve güvenli parola girişi mevcut değildi. Gerçek üretim arşivi yok. Üretimde eksik üç kira RPC'sinin kurulum adayı değişmedi.
 
-**Devam noktası:** `scripts/README.backup.md` ve `RENTAL_BACKUP_TECHNICAL_REPORT_2026-12-12.md` üzerinden erişilebilir ortamda gizli girişli salt okunur ön kontrol, üretim arşivi ve bağımsız geri yükleme provası. Açık yayın onayı gelene kadar `BLOCKED_ON_VERIFIED_RESTORE`. Bu aşamada yeni modüle geçilmez.
+**Kira devam noktası** `scripts/README.backup.md` ve `RENTAL_BACKUP_TECHNICAL_REPORT_2026-12-12.md` üzerinden erişilebilir ortamda gizli girişli salt okunur ön kontrol, üretim arşivi ve bağımsız geri yükleme provası. Açık yayın onayı gelene kadar `BLOCKED_ON_VERIFIED_RESTORE`.
 
 ## Kira yedeği için bağımsız geri yükleme provası
 
@@ -101,3 +101,9 @@ role-based deny sonuçları ve denetim kuralları TEST_REPORT.md'de.
 Üretim kataloğu üç kira rapor fonksiyonunun hâlâ eksik olduğunu gösterdi. Üretim session pooler bağlantısı Cloud ortamından TCP 5432'de reddedildi ve güvenli parola girişi mevcut değildi. Üretim arşivi ve bu arşivin provası bekliyor. Durum `BLOCKED_ON_VERIFIED_RESTORE`. Sonraki adım, ağ erişimi olan yetkili ortamda gizli girişle salt okunur ön kontrol, üretim arşivi ve bağımsız prova. [Operatör kılavuzu](scripts/README.backup.md) · [Teknik rapor](RENTAL_BACKUP_TECHNICAL_REPORT_2026-12-12.md)
 
 Vault 0.3.2 şemalı sentetik arşiv, GitHub Actions'ta sabitlenmiş resmî Supabase PostgreSQL 17.12 imajıyla ağsız ve geçici bir hedefe geri yüklendi. Dört olumsuz arşiv senaryosu reddedildi. Üretim arşiviyle prova ve gerçek Vault anahtarıyla kurtarma doğrulaması bekliyor. [Test raporu](TEST_REPORT.md#supabase-postgresql-17-imaj-uyumluluğu)
+
+## Cari açık kalemler ve proje mali tutarları
+
+Cari Hesaplar, seçili cari ve para biriminde açık fatura kalemlerini, mahsup sonrası kalan tutarları ve gecikmiş toplamı gösterir. Fatura yetkisi mevcut şirket kapsamlı RPC tarafından kontrol edilir. Cari raporu geçersiz veya eksik yanıtı durdurur. Cari kayıt başarılı sayılmadan önce sunucunun döndürdüğü hesap kodu doğrulanır.
+
+Proje ve İnşaat defteri, çek portföyü, alınan çek/senet defteri, çek inceleme kuyruğu ve banka risk görünümü hassas tutarları PostgreSQL'den ondalık metin olarak okur. Bu değişikliklerde yeni veritabanı migration'ı yoktur. Çek ödeme teyidi, şirketler arası eliminasyon ve üretim kurulumları açık işlerdir.
