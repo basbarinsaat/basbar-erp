@@ -82,8 +82,7 @@ origin_id=$(docker_local run --detach --pull=never --network none \
 wait_for_postgres() {
   local attempt
   for ((attempt=0; attempt<30; attempt++)); do
-    if docker_local exec "$origin_id" /bin/sh -c 'test "$(cat /proc/1/comm)" = postgres' >/dev/null 2>&1 &&
-       docker_local exec "$origin_id" pg_isready -q --host=/var/run/postgresql -U postgres -d postgres; then
+    if docker_local exec "$origin_id" pg_isready -q --host=/var/run/postgresql -U postgres -d postgres; then
       return 0
     fi
     [[ $(docker_local inspect --format '{{.State.Running}}' "$origin_id") == true ]] || break

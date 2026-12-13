@@ -133,8 +133,7 @@ fi
 
 ready=false
 for ((attempt=0; attempt<40; attempt++)); do
-  if docker_local exec "$container_id" sh -c 'test "$(cat /proc/1/comm)" = postgres' >/dev/null 2>&1 &&
-     docker_local exec "$container_id" pg_isready -q --host=/var/run/postgresql -U postgres -d postgres >/dev/null 2>&1; then
+  if docker_local exec "$container_id" pg_isready -q --host=/var/run/postgresql -U postgres -d postgres >/dev/null 2>&1; then
     ready=true
     break
   fi

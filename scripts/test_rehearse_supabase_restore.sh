@@ -94,15 +94,9 @@ case ${1-} in
     command_name=$2
     shift 2
     args=" $* "
-    if [[ $command_name != sh ]]; then
-      [[ $args == *' --host=/var/run/postgresql '* ||
-         $args == *' -h /var/run/postgresql '* ]] || exit 42
-    fi
+    [[ $args == *' --host=/var/run/postgresql '* ||
+       $args == *' -h /var/run/postgresql '* ]] || exit 42
     case "$command_name" in
-      sh)
-        [[ $args == *'/proc/1/comm'* && $args == *postgres* ]] || exit 43
-        printf 'check final PostgreSQL process\n' >> "$RESTORE_MOCK_LOG"
-        ;;
       pg_isready)
         printf 'pg_isready\n' >> "$RESTORE_MOCK_LOG"
         ;;
@@ -210,7 +204,6 @@ run_restore ok --archive-dir "$fixture" --image postgres:17 --scratch-mb 256 ||
   fail "valid archive rejected: $(cat "$output")"
 assert_event 'image inspect'
 assert_event 'run isolated'
-assert_event 'check final PostgreSQL process'
 assert_event 'pg_isready'
 assert_event 'psql version'
 assert_event 'psql socket only'
