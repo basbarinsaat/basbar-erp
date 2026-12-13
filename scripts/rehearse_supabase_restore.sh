@@ -89,7 +89,7 @@ docker_local() (
 command -v docker >/dev/null && [[ "$docker_socket" == /* && -S "$docker_socket" ]] ||
   fail 'Güvenilir yerel Unix Docker soketi gerekli.'
 image_details=$(docker_local image inspect --format \
-  '{{.Id}}{{range $path, $volume := .Config.Volumes}}{{println}}{{print $path}}{{end}}' "$image" 2>/dev/null) ||
+  '{{.Id}}{{range $path, $volume := index .Config "Volumes"}}{{println}}{{print $path}}{{end}}' "$image" 2>/dev/null) ||
   fail 'Prova imajı yerel Docker ortamında hazır bulunmalı. Arşiv işlenirken imaj indirilmez.'
 mapfile -t image_fields <<<"$image_details"
 image_id=${image_fields[0]}

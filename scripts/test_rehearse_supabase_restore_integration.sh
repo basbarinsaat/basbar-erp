@@ -33,7 +33,7 @@ docker_local() (
 command -v docker >/dev/null && [[ "$docker_socket" == /* && -S "$docker_socket" ]] ||
   fail 'A local Unix Docker socket is required.'
 image_details=$(docker_local image inspect --format \
-  '{{.Id}}{{range $path, $volume := .Config.Volumes}}{{println}}{{print $path}}{{end}}' "$image") ||
+  '{{.Id}}{{range $path, $volume := index .Config "Volumes"}}{{println}}{{print $path}}{{end}}' "$image") ||
   fail 'The selected PostgreSQL 17 image must already be available locally.'
 mapfile -t image_fields <<<"$image_details"
 image_id=${image_fields[0]}
