@@ -24,3 +24,13 @@ Salt okunur katalog kontrolünde üretimde hedef fonksiyonların 0/3'ü, izole o
 `supabase/releases/rental_readonly_upgrade_candidate.sql` değiştirilmedi ve hiçbir ortamda çalıştırılmadı. SHA-256 değeri `b62d0e28c420af5251a90900d43a81304b9c001ccbe0a028f7c3e8750ea96031`. Canlı veya mevcut izole projeye migration, gerçek veri ya da yedek uygulanmadı.
 
 Yayın kapısı `BLOCKED_ON_VERIFIED_RESTORE`. Bir sonraki adım, üretim pooler ağına erişebilen güvenilir operatör ortamında PostgreSQL 17 ön kontrolünü gizli girişle çalıştırmaktır. Üretim arşivi oluşturulup aynı araçla doğrulandıktan sonra ayrı boş hedefe geri yükleme provası gerekir. Üç fonksiyon ancak bu prova ve açık yayın onayından sonra ele alınabilir.
+
+## Bağımsız geri yükleme provası
+
+PR 35'in birleştirme commit'i `2c913e8032ca63150211507480a522fe2c169689` üzerine `scripts/rehearse_supabase_restore.sh` eklendi. Araç yedek dizinini, üç dosyanın izinlerini, kapsamı ve SHA-256 değerini denetler. Arşivi tek işlemde yeni PostgreSQL 17 veritabanına açar. Yerel Unix Docker soketi dışındaki hedefler kullanılmaz. Konteyner ağsız, kök dosya sistemi salt okunur, geçici veritabanı `tmpfs` üzerindedir. Araç satırları veya veritabanı hatalarının ham içeriğini operatör çıktısına yazmaz.
+
+Sentetik test iki şirketin on kira ve yetki tablosunu geri yükledi. Aynı boyuttaki bozuk arşiv, kapalı RLS, başka şirkete ait taşınmazla ilişkilendirilmiş sözleşme ve yanlış para birimli mahsup reddedildi. Bash regresyonu, ağ ve dosya izinlerini, yanlış sunucu sürümünü, bağlantı dinleyicisini, arşiv doğrulamasını ve temizlik başarısızlığını kapsar. Üretimdeki roller ve yetki üyelikleri, gerçek oturumlar ve yönetilen platform geri yüklemesi ayrıca doğrulanmalıdır.
+
+Üretim salt okunur katalog sorgusu PostgreSQL 17.12, `supabase_vault` 0.3.2 ve üç hedef fonksiyonun 0/3 olduğunu yeniden doğruladı. Önceki Codespaces erişimi 403 ile sınırlı, Cloud'dan üretim TCP 5432 bağlantısı reddediliyor. Üretim şifresi sağlanmadı. Üretim yedeği, manifesti ve gerçek geri yükleme provası yok. Mevcut üretim ve test projelerine arşiv ya da migration uygulanmadı.
+
+Özeti `sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92` olan resmî `supabase/postgres:17.12.0.002` imajı disk alanı yetersizliği nedeniyle bu ortamda açılamadı. Supabase uzantılarıyla uçtan uca prova bekliyor. [İmaj kaydı](https://hub.docker.com/v2/repositories/supabase/postgres/tags/17.12.0.002)

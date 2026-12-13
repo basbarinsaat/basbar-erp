@@ -38,12 +38,21 @@ jobs:
           cache-dependency-path: basbar-app/package-lock.json
       - run: npm ci
       - run: npm test
-      - name: Verify backup utility with synthetic credentials
+      - name: Verify backup and restore tools with synthetic fixtures
         working-directory: .
         run: |
           bash -n scripts/backup_supabase_prod.sh
           bash -n scripts/test_backup_supabase_prod.sh
           bash scripts/test_backup_supabase_prod.sh
+          bash -n scripts/rehearse_supabase_restore.sh
+          bash -n scripts/test_rehearse_supabase_restore.sh
+          bash scripts/test_rehearse_supabase_restore.sh
+          bash -n scripts/test_rehearse_supabase_restore_integration.sh
+      - name: Rehearse restoring a synthetic PostgreSQL 17 archive
+        working-directory: .
+        run: |
+          docker pull postgres:17
+          bash scripts/test_rehearse_supabase_restore_integration.sh
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build

@@ -93,3 +93,9 @@ role-based deny sonuçları ve denetim kuralları TEST_REPORT.md'de.
 `abidin/historical-fx-foundation` dalının `58446cd` tabanından PostgreSQL 17 yedek aracı ve regresyonları hazırlandı. Cloud ortamında üretim session pooler TCP bağlantısı reddedildi ve güvenli parola girişi mevcut değildi. Gerçek üretim arşivi yok. Üretimde eksik üç kira RPC'sinin kurulum adayı değişmedi.
 
 **Devam noktası:** `scripts/README.backup.md` ve `RENTAL_BACKUP_TECHNICAL_REPORT_2026-12-12.md` üzerinden erişilebilir ortamda gizli girişli salt okunur ön kontrol, üretim arşivi ve bağımsız geri yükleme provası. Açık yayın onayı gelene kadar `BLOCKED_ON_VERIFIED_RESTORE`. Bu aşamada yeni modüle geçilmez.
+
+## Kira yedeği için bağımsız geri yükleme provası
+
+`scripts/rehearse_supabase_restore.sh`, özel arşiv dizinini denetler ve PostgreSQL 17 geri yüklemesini yeni, ağsız, geçici bir Docker veritabanında çalıştırır. Kira tablolarının RLS durumu ile şirket, sözleşme ve para birimi bağlantıları denetlenir. GitHub doğrulaması sentetik arşivle çalışır.
+
+Üretim kataloğu üç kira rapor fonksiyonunun hâlâ eksik olduğunu gösterdi. Üretim session pooler bağlantısı Cloud ortamından TCP 5432'de reddedildi ve güvenli parola girişi mevcut değildi. Üretim arşivi ve bu arşivin provası bekliyor. Durum `BLOCKED_ON_VERIFIED_RESTORE`. Sonraki adım, ağ erişimi olan yetkili ortamda gizli girişle salt okunur ön kontrol, üretim arşivi ve bağımsız prova. [Operatör kılavuzu](scripts/README.backup.md) · [Teknik rapor](RENTAL_BACKUP_TECHNICAL_REPORT_2026-12-12.md)

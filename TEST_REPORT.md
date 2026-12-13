@@ -376,3 +376,10 @@ Başarılı SQL kabul dosyaları ve kapsamı:
 ## 12 Aralık 2026 — Kira yedekleme aracı
 
 Yalıtılmış Bash regresyon paketi ve gerçek çevrimdışı PostgreSQL 17.12 sentetik yedek/geri yükleme provası geçti. Uygulamada 236 test, tip kontrolü, derleme ve HTTP smoke geçti. Lint mevcut iki uyarıyla tamamlandı. Üretim kimlik doğrulaması ve üretim arşivi doğrulanmadı. Ayrıntılar için [yedekleme teknik raporu](RENTAL_BACKUP_TECHNICAL_REPORT_2026-12-12.md).
+
+## Bağımsız kira geri yükleme provası
+
+- Yedek ve geri yükleme araçlarının Bash sözdizimi ve simülasyon kontrolleri geçti.
+- PostgreSQL 17.12 entegrasyonunda sağlam sentetik arşiv geri yüklendi. Dört olumsuz durum beklendiği gibi reddedildi. Bunlar SHA-256 uyuşmazlığı, kapalı RLS, şirketler arası sözleşme bağı ve yanlış mahsup para birimiydi.
+- `npm test` 236/236, `npm run typecheck` ve `npm run build` başarılı. Lint sıfır hata ve mevcut iki uyarıyla tamamlandı.
+- Supabase PostgreSQL imajı yerel disk alanı nedeniyle kurulamadı. Üretim arşivi ve gerçek üretim provası bekliyor. [Teknik rapor](RENTAL_BACKUP_TECHNICAL_REPORT_2026-12-12.md#bağımsız-geri-yükleme-provası)
