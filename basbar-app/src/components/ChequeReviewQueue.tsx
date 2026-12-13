@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
+import { readPostgrestMoney } from "../lib/postgrest-money";
 import { formatCents, parseTryCents } from "../lib/tcmb-fx";
 
 type Currency = "TRY" | "USD" | "EUR";
@@ -74,7 +75,7 @@ export default function ChequeReviewQueue({
       try {
         const [rows, existing, bankAccess, projectAccess] = await Promise.all([
           db.from("finance_bank_statement_rows")
-            .select("id,bank_account_code,bank_transaction_id,transaction_date,currency,signed_amount,description")
+            .select("id,bank_account_code,bank_transaction_id,transaction_date,currency,signed_amount::text,description")
             .eq("company_id",companyId).eq("currency",currency)
             .lt("signed_amount",0)
             .order("transaction_date",{ascending:false}).limit(200),
@@ -92,7 +93,10 @@ export default function ChequeReviewQueue({
           setReviews([]);
           return;
         }
-        setBankRows((rows.data ?? []) as BankRow[]);
+        const exactBankRows = ((rows.data ?? []) as BankRow[]).map((row) => ({
+          ...row, signed_amount: readPostgrestMoney(row.signed_amount),
+        }));
+        setBankRows(exactBankRows);
         setReviews((existing.data ?? []) as Review[]);
         setWriteAccess(
           !bankAccess.error && bankAccess.data === true &&

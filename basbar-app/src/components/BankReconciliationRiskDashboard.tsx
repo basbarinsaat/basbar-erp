@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { readPostgrestMoney } from "../lib/postgrest-money";
 import {
   summarizeReconciliationRisk,
   exportReconciliationRiskCsv,
@@ -42,11 +43,11 @@ const matchDescriptions = {
 type ChequeRecord = {
   id: string; company_id: string; project_id: string;
   reference: string; issue_date: string; due_date: string | null;
-  cleared_date: string | null; currency: string; amount: string | number;
+  cleared_date: string | null; currency: string; amount: string;
 };
 type BankRecord = {
   id: string; company_id: string; bank_account_code: string;
-  transaction_date: string; currency: string; signed_amount: string | number;
+  transaction_date: string; currency: string; signed_amount: string;
 };
 type ReviewRecord = {
   id: string; company_id: string; cheque_payment_id: string;
@@ -148,14 +149,14 @@ function BankReconciliationRiskDashboardInner({
         const [cheques, bankRows, reviews] = await Promise.all([
           loadCompleteFinanceRows<ChequeRecord>((from, to) =>
             db.from("project_cost_payments")
-              .select("id,company_id,project_id,reference,issue_date,due_date,cleared_date,currency,amount", { count: "exact" })
+              .select("id,company_id,project_id,reference,issue_date,due_date,cleared_date,currency,amount::text", { count: "exact" })
               .eq("company_id", companyId).eq("kind", "cheque")
               .order("issue_date", { ascending: false }).order("id")
               .range(from, to),
           ),
           loadCompleteFinanceRows<BankRecord>((from, to) =>
             db.from("finance_bank_statement_rows")
-              .select("id,company_id,bank_account_code,transaction_date,currency,signed_amount", { count: "exact" })
+              .select("id,company_id,bank_account_code,transaction_date,currency,signed_amount::text", { count: "exact" })
               .eq("company_id", companyId)
               .order("transaction_date", { ascending: false }).order("id")
               .range(from, to),
@@ -181,14 +182,14 @@ function BankReconciliationRiskDashboardInner({
               reference: x.reference, issueDate: x.issue_date,
               // Null maturities were rejected above for the entire batch.
               dueDate: x.due_date as string, clearedDate: x.cleared_date,
-              currency: x.currency as RiskCurrency, amount: String(x.amount),
+              currency: x.currency as RiskCurrency, amount: readPostgrestMoney(x.amount),
             })),
           bankRows: (bankRows).map((x) => ({
             id: x.id, companyId: x.company_id,
             bankAccountCode: x.bank_account_code,
             transactionDate: x.transaction_date,
             currency: x.currency as RiskCurrency,
-            signedAmount: String(x.signed_amount),
+            signedAmount: readPostgrestMoney(x.signed_amount),
             sourceStatus: "unverified" as const,
           })),
           reviews: (reviews).map((x) => ({
