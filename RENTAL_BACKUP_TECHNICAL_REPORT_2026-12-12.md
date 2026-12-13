@@ -34,3 +34,9 @@ Sentetik test iki şirketin on kira ve yetki tablosunu geri yükledi. Aynı boyu
 Üretim salt okunur katalog sorgusu PostgreSQL 17.12, `supabase_vault` 0.3.2 ve üç hedef fonksiyonun 0/3 olduğunu yeniden doğruladı. Önceki Codespaces erişimi 403 ile sınırlı, Cloud'dan üretim TCP 5432 bağlantısı reddediliyor. Üretim şifresi sağlanmadı. Üretim yedeği, manifesti ve gerçek geri yükleme provası yok. Mevcut üretim ve test projelerine arşiv ya da migration uygulanmadı.
 
 Özeti `sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92` olan resmî `supabase/postgres:17.12.0.002` imajı disk alanı yetersizliği nedeniyle bu ortamda açılamadı. Supabase uzantılarıyla uçtan uca prova bekliyor. [İmaj kaydı](https://hub.docker.com/v2/repositories/supabase/postgres/tags/17.12.0.002)
+
+## Supabase imajı uyumluluğu
+
+PR 36'nın birleştirme commit'i `13d47fdd4b6a631d6c5b07653f34cbac257a4a68` üzerinden yapılan inceleme, resmî imajın PostgreSQL araçlarını Nix dizininden bulduğunu gösterdi. Prova artık imajın `PATH` ayarını korur. Küme standart `C` yerel ayarı ve UTF-8 kodlamasıyla başlatılır. Veritabanı kaynak yerel ayarının yeniden kurulumu ayrıca doğrulanmalıdır.
+
+GitHub Actions'ta sabitlenmiş resmî imajla boş Vault şeması içeren sentetik arşiv oluşturulur ve bağımsız, ağsız hedefe geri yüklenir. Üretim bağlantısı ve şifre kullanılmaz. Gerçek Vault sırrının çözülmesi, üretim verisinin kurtarılması ve canlı yayın onayı ayrı adımlardır.

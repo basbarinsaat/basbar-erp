@@ -383,3 +383,9 @@ Yalıtılmış Bash regresyon paketi ve gerçek çevrimdışı PostgreSQL 17.12 
 - PostgreSQL 17.12 entegrasyonunda sağlam sentetik arşiv geri yüklendi. Dört olumsuz durum beklendiği gibi reddedildi. Bunlar SHA-256 uyuşmazlığı, kapalı RLS, şirketler arası sözleşme bağı ve yanlış mahsup para birimiydi.
 - `npm test` 236/236, `npm run typecheck` ve `npm run build` başarılı. Lint sıfır hata ve mevcut iki uyarıyla tamamlandı.
 - Supabase PostgreSQL imajı yerel disk alanı nedeniyle kurulamadı. Üretim arşivi ve gerçek üretim provası bekliyor. [Teknik rapor](RENTAL_BACKUP_TECHNICAL_REPORT_2026-12-12.md#bağımsız-geri-yükleme-provası)
+
+## Supabase PostgreSQL 17 imaj uyumluluğu
+
+- Prova artık imajın kendi PostgreSQL araç yolunu kullanıyor. Bash regresyonu, `PATH` değişkeninin üzerine yazılmadığını doğruladı.
+- Standart PostgreSQL 17 sentetik arşivi için kabul ve dört ret senaryosu korundu. Uygulamada 236 test, tip kontrolü ve derleme geçti. Lint sıfır hata ve mevcut iki uyarıyla tamamlandı.
+- GitHub Actions, sabitlenmiş resmî Supabase imajıyla Vault 0.3.2 ve diğer veritabanı uzantılarını içeren sentetik arşiv için ayrı bir prova çalıştırır. GitHub'a üretim arşivi, parola veya Vault anahtarı verilmez.

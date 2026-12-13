@@ -99,3 +99,5 @@ role-based deny sonuçları ve denetim kuralları TEST_REPORT.md'de.
 `scripts/rehearse_supabase_restore.sh`, özel arşiv dizinini denetler ve PostgreSQL 17 geri yüklemesini yeni, ağsız, geçici bir Docker veritabanında çalıştırır. Kira tablolarının RLS durumu ile şirket, sözleşme ve para birimi bağlantıları denetlenir. GitHub doğrulaması sentetik arşivle çalışır.
 
 Üretim kataloğu üç kira rapor fonksiyonunun hâlâ eksik olduğunu gösterdi. Üretim session pooler bağlantısı Cloud ortamından TCP 5432'de reddedildi ve güvenli parola girişi mevcut değildi. Üretim arşivi ve bu arşivin provası bekliyor. Durum `BLOCKED_ON_VERIFIED_RESTORE`. Sonraki adım, ağ erişimi olan yetkili ortamda gizli girişle salt okunur ön kontrol, üretim arşivi ve bağımsız prova. [Operatör kılavuzu](scripts/README.backup.md) · [Teknik rapor](RENTAL_BACKUP_TECHNICAL_REPORT_2026-12-12.md)
+
+Supabase imajının PostgreSQL araç dizinini koruyan düzeltme ve Vault şemalı sentetik PostgreSQL 17 provası eklendi. GitHub Actions sabitlenmiş resmî imajı kullanır. Prova gerçek Vault sırları veya üretim verisi kullanmaz. [Test raporu](TEST_REPORT.md#supabase-postgresql-17-imaj-uyumluluğu)
