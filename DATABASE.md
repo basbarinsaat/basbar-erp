@@ -35,6 +35,8 @@ Migration yeni Supabase projesinin sağladığı `auth` şemasına ve yönetilen
 
 `get_finance_counterparties(uuid, text)` kesinleşmiş fişlerden seçili para birimindeki tüm bakiyeyi ve son 50 hesap hareketini döndürür. Alıcıda pozitif değer alacağı, satıcıda pozitif değer borcu gösterir. Cari Hesaplar departmanı kendi şirketindeki cari raporu okuyabilir. Tanımlama ve güncelleme finans yazma yetkisi gerektirir.
 
+`get_finance_counterparty_statement(uuid, text, text, date, date)` tek şirket, cari hesap ve para birimi için kesinleşmiş fişlerden dönem ekstresi üretir. Açılış seçilen başlangıçtan önceki kayıtlardan hesaplanır. Dönem iki tarih dahil borç ve alacak bacaklarını içerir. Orijinal ve ters fiş kendi işlem tarihinde görünür. Ekstre bakiyesi borç eksi alacak yönündedir. Tutarlar ondalık metin olarak döndürülür. 500 hareketi aşan dönem için tarih aralığı daraltılır. Uygulama, tutarları kuruş tamsayılarıyla mutabık kılar.
+
 `finance_invoices` harici fatura numarasını ve vadesini, mevcut kesinleşmiş cari fişe bağlar. Tutar, tarih ve para birimi kaynak fişten gelir. Yeni bir mali fiş veya e-fatura düzenlenmez. `finance_invoice_allocations`, faturaya aynı şirket, cari hesap ve para birimindeki banka/kasa ödeme fişini bağlar. Fatura borcu ve ödeme limiti aşılmaz. Tekrar gönderim aynı mahsup kaydını döndürür. Kaynak fişlerden biri terslenirse ilgili mahsup bakiye hesabından çıkar, ancak denetim geçmişinde kalır.
 
 ## Proje ve İnşaat maliyet defteri — 10 Aralık 2026, izole tasarım

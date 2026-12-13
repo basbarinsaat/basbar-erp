@@ -397,3 +397,10 @@ Yalıtılmış Bash regresyon paketi ve gerçek çevrimdışı PostgreSQL 17.12 
 - Cari okuma doğrulaması bozuk tarih, yanlış para temsili, mükerrer veya cari kaydı olmayan hareketi reddetti. Kayıt teyidi yanlış hesap kodunu reddetti.
 - PostgREST sorgularında sayısal değer metne çevrildi. Supabase istemcisi isteğini ve 16 basamaklı tam tutarın korunmasını doğrulayan sentetik testler geçti. Yetkili gerçek tarayıcı oturumu ayrı kabul kapsamındadır.
 - Uygulama testleri 246/246, tip kontrolü ve derleme başarılı. Lint sıfır hata ve iki mevcut uyarıyla tamamlandı. Bu turda veritabanı migration'ı uygulanmadı.
+
+## Cari dönem ekstresi
+
+- Ağsız PostgreSQL 17'de gerçek SQL fonksiyonu test edildi. Açılış ve kapanış, dönem sınırları, ters kaydın kendi tarihi, TRY/USD/EUR ayrımı, büyük tutarlarda tam kuruş ve 500/501 hareket davranışı geçti.
+- FIN ve CARI okuma yetkileri, pasif cari kart erişimi, pasif departman üyeliği, anonim erişim ve şirket izolasyonu doğrulandı. Sentetik veriler geri alındı ve konteyner kaldırıldı.
+- Kapsam, yürüyen bakiye, 500 satır sınırı ve CSV formül koruması dahil 252/252 uygulama testi geçti. Tip kontrolü ve derleme başarılı. Lint iki mevcut uyarı ve sıfır hata verdi.
+- Üretim ve mevcut Supabase test projesine migration uygulanmadı. Gerçek oturumla arayüz kabulü ve canlı kurulum ayrı adımlardır.

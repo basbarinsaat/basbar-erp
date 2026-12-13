@@ -4,6 +4,7 @@
 
 - Cari Hesaplara seçili cari için açık fatura ve gecikmiş tutar görünümü eklendi. Cari kaydında sunucu hesap kodu teyidi ve rapor doğrulaması eklendi.
 - Proje, çek portföyü, alınan çek/senet, çek inceleme ve banka risk ekranları kuruş hassasiyeti için PostgreSQL tutarlarını metin olarak okuyor.
+- Cari Hesaplar ekranına tarih aralıklı dönem ekstresi, kaynak fiş, yürüyen bakiye ve CSV dışa aktarımı eklendi.
 
 ## 2026-12-09
 
