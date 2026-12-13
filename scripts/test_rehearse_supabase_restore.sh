@@ -59,6 +59,7 @@ case ${1-} in
     done
     [[ ${1-} == "$image_id" ]] || exit 24
     options_text=" ${options[*]} "
+    [[ $options_text != *' PATH='* ]] || exit 48
     [[ $options_text == *' --network none '* || $options_text == *' --network=none '* ]] || exit 25
     [[ $options_text == *' --pull never '* || $options_text == *' --pull=never '* ]] || exit 26
     [[ $options_text == *' --tmpfs '* || $options_text == *' --mount type=tmpfs,'* ]] || exit 27
@@ -77,6 +78,7 @@ case ${1-} in
     done
     if [[ $options_text == *' type=bind,'* || $options_text == *' type=volume,'* ]]; then exit 31; fi
     [[ "$*" == *initdb* && "$*" == *'--auth-local=trust --auth-host=reject'* &&
+       "$*" == *' restore-init --locale=C' &&
        "$*" == *'exec postgres -c listen_addresses= -c unix_socket_directories=/var/run/postgresql'* ]] || exit 40
     printf 'run isolated\n' >> "$RESTORE_MOCK_LOG"
     printf '%s\n' "$container_id"
@@ -92,15 +94,9 @@ case ${1-} in
     command_name=$2
     shift 2
     args=" $* "
-    if [[ $command_name != sh ]]; then
-      [[ $args == *' --host=/var/run/postgresql '* ||
-         $args == *' -h /var/run/postgresql '* ]] || exit 42
-    fi
+    [[ $args == *' --host=/var/run/postgresql '* ||
+       $args == *' -h /var/run/postgresql '* ]] || exit 42
     case "$command_name" in
-      sh)
-        [[ $args == *'/proc/1/comm'* && $args == *postgres* ]] || exit 43
-        printf 'check final PostgreSQL process\n' >> "$RESTORE_MOCK_LOG"
-        ;;
       pg_isready)
         printf 'pg_isready\n' >> "$RESTORE_MOCK_LOG"
         ;;
@@ -208,7 +204,6 @@ run_restore ok --archive-dir "$fixture" --image postgres:17 --scratch-mb 256 ||
   fail "valid archive rejected: $(cat "$output")"
 assert_event 'image inspect'
 assert_event 'run isolated'
-assert_event 'check final PostgreSQL process'
 assert_event 'pg_isready'
 assert_event 'psql version'
 assert_event 'psql socket only'

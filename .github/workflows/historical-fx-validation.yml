@@ -90,3 +90,16 @@ jobs:
             exit 1
           fi
           echo "HTTP smoke passed: login 200, anonymous home redirect $redirect, anonymous FX redirect $anonymous_fx"
+  restore-supabase:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      SUPABASE_POSTGRES_IMAGE: supabase/postgres@sha256:0b64586fb84124b9070525a6528616594a1aa84a75d84cd4c3d43acc8de3ba92
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - name: Rehearse restoring a synthetic Supabase PostgreSQL 17 archive
+        run: |
+          docker pull "$SUPABASE_POSTGRES_IMAGE"
+          bash scripts/test_rehearse_supabase_restore_integration.sh --image "$SUPABASE_POSTGRES_IMAGE"

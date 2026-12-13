@@ -33,6 +33,11 @@ done
 [[ "$image" == postgres:17 ||
    "$image" =~ ^(supabase/postgres|public\.ecr\.aws/supabase/postgres)@sha256:[0-9a-f]{64}$ ]] ||
   fail 'Yalnız postgres:17 veya özeti sabitlenmiş resmî Supabase PostgreSQL imajı desteklenir.'
+initdb_locale=(--locale=C)
+if [[ "$image" != postgres:17 ]]; then
+  # This is the database locale read from the BAŞBAR production catalog.
+  initdb_locale=(--locale-provider=icu --icu-locale=en-US --locale=en_US.UTF-8)
+fi
 [[ "$scratch_mb" =~ ^[1-9][0-9]{2,3}$ ]] &&
   ((scratch_mb >= 256 && scratch_mb <= 8192)) ||
   fail 'Geçici alan 256 ile 8192 MiB arasında olmalı.'
@@ -89,7 +94,7 @@ docker_local() (
 command -v docker >/dev/null && [[ "$docker_socket" == /* && -S "$docker_socket" ]] ||
   fail 'Güvenilir yerel Unix Docker soketi gerekli.'
 image_details=$(docker_local image inspect --format \
-  '{{.Id}}{{range $path, $volume := .Config.Volumes}}{{println}}{{print $path}}{{end}}' "$image" 2>/dev/null) ||
+  '{{.Id}}{{range $path, $volume := index .Config "Volumes"}}{{println}}{{print $path}}{{end}}' "$image" 2>/dev/null) ||
   fail 'Prova imajı yerel Docker ortamında hazır bulunmalı. Arşiv işlenirken imaj indirilmez.'
 mapfile -t image_fields <<<"$image_details"
 image_id=${image_fields[0]}
@@ -119,12 +124,11 @@ if ! container_id=$(docker_local run --rm --detach --pull=never --network none \
     --tmpfs /var/run/postgresql:rw,nosuid,nodev,mode=1777,size=16m \
     --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=64m \
     -e PGDATA=/var/lib/postgresql/data/pgdata \
-    -e PATH=/usr/lib/postgresql/17/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     --entrypoint /bin/sh "$image_id" -eu -c '
       initdb --username=postgres --auth-local=trust --auth-host=reject \
-        --encoding=UTF8 --locale=C.UTF-8 >/dev/null
+        --encoding=UTF8 "$@" >/dev/null
       exec postgres -c listen_addresses= -c unix_socket_directories=/var/run/postgresql
-    ' 2>/dev/null); then
+    ' restore-init "${initdb_locale[@]}" 2>/dev/null); then
   fail 'Ağsız geçici PostgreSQL ortamı oluşturulamadı.'
 fi
 [[ "$container_id" =~ ^[0-9a-f]{64}$ ]] || {
@@ -134,8 +138,7 @@ fi
 
 ready=false
 for ((attempt=0; attempt<40; attempt++)); do
-  if docker_local exec "$container_id" sh -c 'test "$(cat /proc/1/comm)" = postgres' >/dev/null 2>&1 &&
-     docker_local exec "$container_id" pg_isready -q --host=/var/run/postgresql -U postgres -d postgres >/dev/null 2>&1; then
+  if docker_local exec "$container_id" pg_isready -q --host=/var/run/postgresql -U postgres -d postgres >/dev/null 2>&1; then
     ready=true
     break
   fi
@@ -180,6 +183,13 @@ SQL
 docker_local exec "$container_id" createdb --no-password --host=/var/run/postgresql -U postgres \
   --template=template0 basbar_restore_drill >/dev/null 2>&1 ||
   fail 'Boş prova veritabanı oluşturulamadı.'
+if [[ "$image" != postgres:17 ]]; then
+  database_locale=$(sql basbar_restore_drill -c \
+    "SELECT datlocprovider, datlocale, datcollate, datctype, pg_encoding_to_char(encoding)
+       FROM pg_database WHERE datname = current_database();" 2>/dev/null) &&
+    [[ "$database_locale" == 'i|en-US|en_US.UTF-8|en_US.UTF-8|UTF8' ]] ||
+    fail 'Supabase prova veritabanı üretimin ICU yerel ayarıyla eşleşmiyor.'
+fi
 docker_local exec -i "$container_id" pg_restore --no-password --host=/var/run/postgresql -U postgres \
   --dbname=basbar_restore_drill --no-owner --no-acl --exit-on-error --single-transaction \
   <"$archive" >/dev/null 2>&1 ||
