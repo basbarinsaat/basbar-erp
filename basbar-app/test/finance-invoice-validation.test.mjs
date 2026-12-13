@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  summarizeCounterpartyOpenInvoices,
   validateFinanceInvoiceOverview,
 } from "../src/lib/finance-invoice-validation.ts";
 
@@ -111,4 +112,22 @@ test("Bilinmeyen sunucu kaynak sınırı veya sahte sürüm bilgisi reddedilir",
   const r = overview();
   r.source_row_limit = 1000000;
   assert.throws(() => validateFinanceInvoiceOverview(r), /sunucu sürümü/);
+});
+
+test("Cari açık faturalar mahsup sonrası tam kuruşla ve sadece seçili hesap için toplanır", () => {
+  const report = overview();
+  report.invoices = [
+    invoice("large", { amount: "9999999999999999.99", allocated: "0.00", remaining: "9999999999999999.99" }),
+    invoice("late", { status: "overdue", due_date: "2026-12-13" }),
+    invoice("other", { account_code: "120.02" }),
+    invoice("settled", { status: "settled", remaining: "0", allocated: "1000.25" }),
+    invoice("reversed", { status: "reversed", remaining: "0", allocated: "0" }),
+  ];
+  const rows = validateFinanceInvoiceOverview(report).invoices;
+  const result = summarizeCounterpartyOpenInvoices(rows, { code: "120.01", kind: "customer" });
+  assert.deepEqual(result.rows.map(({ id }) => id), ["late", "large"]);
+  assert.equal(result.totalCents, 1000000000000040014n);
+  assert.equal(result.overdueCents, 40015n);
+  assert.throws(() => summarizeCounterpartyOpenInvoices(rows, { code: "120.01", kind: "supplier" }),
+    /Cari hesap türü/);
 });

@@ -125,3 +125,28 @@ export function validateFinanceInvoiceOverview(raw: unknown): InvoiceOverview {
   }
   return o as InvoiceOverview;
 }
+
+export function summarizeCounterpartyOpenInvoices(
+  invoices: readonly InvoiceOverviewItem[],
+  party: { code: string; kind: InvoiceOverviewItem["kind"] },
+) {
+  const rows = invoices.filter((invoice) =>
+    invoice.account_code === party.code &&
+    (invoice.status === "open" || invoice.status === "overdue"),
+  );
+  let totalCents = BigInt(0);
+  let overdueCents = BigInt(0);
+
+  for (const invoice of rows) {
+    if (invoice.kind !== party.kind) {
+      throw new Error("Cari hesap türü ile açık fatura kaynağı uyuşmuyor.");
+    }
+    const remaining = money(invoice.remaining);
+    totalCents += remaining;
+    if (invoice.status === "overdue") overdueCents += remaining;
+  }
+
+  rows.sort((left, right) => left.due_date.localeCompare(right.due_date) ||
+    left.id.localeCompare(right.id));
+  return { rows, totalCents, overdueCents };
+}

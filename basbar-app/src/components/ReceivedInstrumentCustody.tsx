@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 import { requireReceivedInstrumentReceipt } from "../lib/received-instrument-receipt";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { readPostgrestMoney } from "../lib/postgrest-money";
 import { formatCents, isValidIsoDate, parseTryCents } from "../lib/tcmb-fx";
 import {
   summarizeReceivedInstruments,
@@ -33,7 +34,7 @@ type Stored = {
   issue_date: string;
   due_date: string;
   currency: ReceivedInstrumentCurrency;
-  nominal_amount: string | number;
+  nominal_amount: string;
   custody_status: string;
 };
 
@@ -86,7 +87,7 @@ function CustodyInner({ companyId }: { companyId: string }) {
           loadCompleteFinanceRows<Stored>(
             (from, to) => db.from("finance_received_instruments")
               .select(
-                "id,company_id,kind,reference,counterparty,issue_date,due_date,currency,nominal_amount,custody_status",
+                "id,company_id,kind,reference,counterparty,issue_date,due_date,currency,nominal_amount::text,custody_status",
                 { count: "exact" },
               )
               .eq("company_id", companyId)
@@ -124,7 +125,7 @@ function CustodyInner({ companyId }: { companyId: string }) {
           counterparty: item.counterparty,
           issueDate: item.issue_date, dueDate: item.due_date,
           currency: item.currency,
-          amount: String(item.nominal_amount),
+          amount: readPostgrestMoney(item.nominal_amount),
         }));
         // Server custody can contain up to the full bounded page count;
         // the independent offline JSON draft stays limited to 500 records.

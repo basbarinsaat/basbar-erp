@@ -390,3 +390,10 @@ Yalıtılmış Bash regresyon paketi ve gerçek çevrimdışı PostgreSQL 17.12 
 - Standart PostgreSQL 17 sentetik arşivi için kabul ve dört ret senaryosu korundu. Uygulamada 236 test, tip kontrolü ve derleme geçti. Lint sıfır hata ve mevcut iki uyarıyla tamamlandı.
 - Sabitlenmiş resmî Supabase PostgreSQL 17.12 imajında Vault 0.3.2 ve diğer veritabanı uzantılarını içeren sentetik arşiv geri yüklendi. Bozuk SHA-256, kapalı RLS, şirketler arası sözleşme bağı ve hatalı mahsup para birimi reddedildi. GitHub'a üretim arşivi, parola veya Vault anahtarı verilmedi. [Supabase prova sonucu](https://github.com/basbarinsaat/basbar-erp/actions/runs/49066802977/job/150930941498)
 - İlk CI koşularında imajın eksik `Volumes` alanı ve Nix çalıştırıcısının farklı süreç adı yeniden üretildi. İmaj denetimi eksik alanı kabul edecek şekilde düzeltildi ve hazır olma kontrolü Unix soketine taşındı.
+
+## Cari açık fatura ve mali tutar aktarımı
+
+- Açık kalemler başka hesap, kapanmış ve terslenmiş faturaları dışarıda bıraktı. Gecikmiş tutar ayrı toplandı. Büyük tutarlarda bir kuruş farkı korundu.
+- Cari okuma doğrulaması bozuk tarih, yanlış para temsili, mükerrer veya cari kaydı olmayan hareketi reddetti. Kayıt teyidi yanlış hesap kodunu reddetti.
+- PostgREST sorgularında sayısal değer metne çevrildi. Supabase istemcisi isteğini ve 16 basamaklı tam tutarın korunmasını doğrulayan sentetik testler geçti. Yetkili gerçek tarayıcı oturumu ayrı kabul kapsamındadır.
+- Uygulama testleri 246/246, tip kontrolü ve derleme başarılı. Lint sıfır hata ve iki mevcut uyarıyla tamamlandı. Bu turda veritabanı migration'ı uygulanmadı.

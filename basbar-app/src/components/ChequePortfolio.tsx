@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { readPostgrestMoney } from "../lib/postgrest-money";
 import { assertProjectScope } from "../lib/project-ledger-scope";
 import { formatCents, isValidIsoDate } from "../lib/tcmb-fx";
 import {
@@ -37,7 +38,7 @@ type Filter = "all" | "open" | "overdue" | "closed";
 type ChequeRecord = {
   id: string; company_id: string; project_id: string;
   reference: string; issue_date: string; due_date: string | null;
-  cleared_date: string | null; currency: string; amount: number | string;
+  cleared_date: string | null; currency: string; amount: string;
 };
 type ProjectRecord = { id: string; company_id: string; name: string };
 
@@ -112,7 +113,7 @@ function ChequePortfolioInner({ companyId }: { companyId: string }) {
         const [cheques, projects] = await Promise.all([
           loadCompleteFinanceRows<ChequeRecord>((from, to) =>
             db.from("project_cost_payments")
-              .select("id,company_id,project_id,reference,issue_date,due_date,cleared_date,currency,amount", { count: "exact" })
+              .select("id,company_id,project_id,reference,issue_date,due_date,cleared_date,currency,amount::text", { count: "exact" })
               .eq("company_id", companyId).eq("kind", "cheque")
               .order("issue_date", { ascending: false }).order("id")
               .range(from, to),
@@ -148,7 +149,7 @@ function ChequePortfolioInner({ companyId }: { companyId: string }) {
           dueDate: row.due_date as string,
           clearedDate: row.cleared_date,
           currency: row.currency as ChequeCurrency,
-          amount: String(row.amount),
+          amount: readPostgrestMoney(row.amount),
         }));
         // Validate financial data before showing ANY live totals.
         summarizeIssuedCheques(companyId, mapped, today());

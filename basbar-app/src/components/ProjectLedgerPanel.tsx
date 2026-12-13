@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { readPostgrestMoney } from "../lib/postgrest-money";
 import { assertProjectScope } from "../lib/project-ledger-scope";
 import ProjectHistoricalFxReport from "./ProjectHistoricalFxReport";
 import BankStatementPreview from "./BankStatementPreview";
@@ -113,7 +114,7 @@ function ProjectLedgerPanelInner({ companyId }: { companyId: string }) {
         const [docRows, payRows] = await Promise.all([
           loadCompleteFinanceRows<Document>((from, to) =>
             db.from("project_cost_documents")
-              .select("id,company_id,project_id,kind,document_date,reference,description,currency,amount", { count: "exact" })
+              .select("id,company_id,project_id,kind,document_date,reference,description,currency,amount::text", { count: "exact" })
               .eq("company_id", companyId).eq("project_id", projectId)
               .eq("currency", currency)
               .order("document_date", { ascending: true }).order("id")
@@ -121,7 +122,7 @@ function ProjectLedgerPanelInner({ companyId }: { companyId: string }) {
           ),
           loadCompleteFinanceRows<Payment>((from, to) =>
             db.from("project_cost_payments")
-              .select("id,company_id,project_id,document_id,kind,issue_date,due_date,cleared_date,reference,currency,amount", { count: "exact" })
+              .select("id,company_id,project_id,document_id,kind,issue_date,due_date,cleared_date,reference,currency,amount::text", { count: "exact" })
               .eq("company_id", companyId).eq("project_id", projectId)
               .eq("currency", currency)
               .order("issue_date", { ascending: true }).order("id")
@@ -131,8 +132,10 @@ function ProjectLedgerPanelInner({ companyId }: { companyId: string }) {
         if (!live) return;
         assertProjectScope(docRows, { companyId, projectId, currency });
         assertProjectScope(payRows, { companyId, projectId, currency });
-        setDocuments(docRows);
-        setPayments(payRows);
+        const exactDocuments = docRows.map((row) => ({ ...row, amount: readPostgrestMoney(row.amount) }));
+        const exactPayments = payRows.map((row) => ({ ...row, amount: readPostgrestMoney(row.amount) }));
+        setDocuments(exactDocuments);
+        setPayments(exactPayments);
         setLedgerReady(true);
       } catch {
         if (live) setError("Proje maliyet/ödeme hareketleri eksiksiz getirilemedi. Kısmi rapor gösterilmeyecek.");
