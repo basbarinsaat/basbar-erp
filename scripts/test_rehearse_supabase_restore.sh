@@ -59,6 +59,7 @@ case ${1-} in
     done
     [[ ${1-} == "$image_id" ]] || exit 24
     options_text=" ${options[*]} "
+    [[ $options_text != *' PATH='* ]] || exit 48
     [[ $options_text == *' --network none '* || $options_text == *' --network=none '* ]] || exit 25
     [[ $options_text == *' --pull never '* || $options_text == *' --pull=never '* ]] || exit 26
     [[ $options_text == *' --tmpfs '* || $options_text == *' --mount type=tmpfs,'* ]] || exit 27
@@ -77,6 +78,7 @@ case ${1-} in
     done
     if [[ $options_text == *' type=bind,'* || $options_text == *' type=volume,'* ]]; then exit 31; fi
     [[ "$*" == *initdb* && "$*" == *'--auth-local=trust --auth-host=reject'* &&
+       "$*" == *'--encoding=UTF8 --locale=C '* &&
        "$*" == *'exec postgres -c listen_addresses= -c unix_socket_directories=/var/run/postgresql'* ]] || exit 40
     printf 'run isolated\n' >> "$RESTORE_MOCK_LOG"
     printf '%s\n' "$container_id"

@@ -2,15 +2,28 @@
 set -Eeuo pipefail
 umask 077
 
-# Opt-in test using only synthetic rows and a preloaded, local PostgreSQL 17 image.
+# Opt-in test using only synthetic rows and a preloaded PostgreSQL 17 image.
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 runner="$script_dir/rehearse_supabase_restore.sh"
 docker_socket=${BASBAR_BACKUP_DOCKER_SOCKET:-/var/run/docker.sock}
+image=postgres:17
+vault_fixture=false
 
 fail() {
   printf '%s\n' "$*" >&2
   exit 1
 }
+
+if [[ $# -eq 2 && $1 == --image ]]; then
+  image=$2
+elif (($# != 0)); then
+  fail 'Usage: test_rehearse_supabase_restore_integration.sh [--image IMAGE]'
+fi
+if [[ "$image" =~ ^(supabase/postgres|public\.ecr\.aws/supabase/postgres)@sha256:[0-9a-f]{64}$ ]]; then
+  vault_fixture=true
+elif [[ "$image" != postgres:17 ]]; then
+  fail 'Use postgres:17 or an official Supabase PostgreSQL image pinned by SHA-256 digest.'
+fi
 
 docker_local() (
   unset DOCKER_HOST DOCKER_CONTEXT DOCKER_TLS_VERIFY DOCKER_CERT_PATH
@@ -19,8 +32,18 @@ docker_local() (
 
 command -v docker >/dev/null && [[ "$docker_socket" == /* && -S "$docker_socket" ]] ||
   fail 'A local Unix Docker socket is required.'
-docker_local image inspect postgres:17 >/dev/null 2>&1 ||
-  fail 'The postgres:17 image must already be available locally.'
+image_details=$(docker_local image inspect --format \
+  '{{.Id}}{{range $path, $volume := .Config.Volumes}}{{println}}{{print $path}}{{end}}' "$image") ||
+  fail 'The selected PostgreSQL 17 image must already be available locally.'
+mapfile -t image_fields <<<"$image_details"
+image_id=${image_fields[0]}
+[[ "$image_id" =~ ^sha256:[0-9a-f]{64}$ ]] || fail 'The local image ID could not be verified.'
+for volume in "${image_fields[@]:1}"; do
+  case "$volume" in
+    /var/lib/postgresql/data|/var/run/postgresql|/tmp) ;;
+    *) fail 'The image declares a Docker volume without an in-memory override.' ;;
+  esac
+done
 
 scratch=$(mktemp -d /tmp/basbar-restore-integration.XXXXXX)
 origin_id=
@@ -38,16 +61,29 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 trap 'exit 129' HUP
 
-origin_id=$(docker_local run --rm --detach --pull=never --network none --log-driver none \
+origin_id=$(docker_local run --rm --detach --pull=never --network none \
+  --no-healthcheck --read-only --cap-drop ALL --security-opt no-new-privileges --user postgres \
   --label com.basbar.purpose=rental-restore-fixture \
-  --tmpfs /var/lib/postgresql/data:rw,nosuid,nodev,size=256m \
-  -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17 postgres -c listen_addresses=)
+  --log-driver none \
+  --tmpfs /var/lib/postgresql/data:rw,nosuid,nodev,mode=1777,size=256m \
+  --tmpfs /var/run/postgresql:rw,nosuid,nodev,mode=1777,size=16m \
+  --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=64m \
+  -e PGDATA=/var/lib/postgresql/data/pgdata \
+  --entrypoint /bin/sh "$image_id" -eu -c '
+    initdb --username=postgres --auth-local=trust --auth-host=reject \
+      --locale=C --encoding=UTF8 >/dev/null
+    exec postgres -c listen_addresses= -c unix_socket_directories=/var/run/postgresql
+  ')
+[[ "$origin_id" =~ ^[0-9a-f]{64}$ ]] || {
+  origin_id=
+  fail 'The synthetic source container ID could not be verified.'
+}
 
 wait_for_postgres() {
   local attempt
   for ((attempt=0; attempt<30; attempt++)); do
-    if docker_local exec "$origin_id" sh -c 'test "$(cat /proc/1/comm)" = postgres' >/dev/null 2>&1 &&
-       docker_local exec "$origin_id" pg_isready -q -U postgres -d postgres; then
+    if docker_local exec "$origin_id" /bin/sh -c 'test "$(cat /proc/1/comm)" = postgres' >/dev/null 2>&1 &&
+       docker_local exec "$origin_id" pg_isready -q --host=/var/run/postgresql -U postgres -d postgres; then
       return 0
     fi
     sleep 1
@@ -57,9 +93,28 @@ wait_for_postgres() {
 wait_for_postgres
 
 source_sql() {
-  docker_local exec -i "$origin_id" psql -X --no-password -U postgres -d postgres \
+  docker_local exec -i "$origin_id" psql -X --no-password --host=/var/run/postgresql -U postgres -d postgres \
     -v ON_ERROR_STOP=1 "$@" >/dev/null
 }
+
+docker_local exec "$origin_id" pg_dump --version | grep -Eq '^pg_dump \(PostgreSQL\) 17([.[:space:]]|$)' ||
+  fail 'The fixture source is not using PostgreSQL 17 tools.'
+if [[ "$vault_fixture" == true ]]; then
+  source_sql <<'SQL'
+CREATE SCHEMA extensions;
+CREATE SCHEMA vault;
+CREATE EXTENSION pgcrypto WITH SCHEMA extensions;
+CREATE EXTENSION "uuid-ossp" WITH SCHEMA extensions;
+CREATE EXTENSION pg_stat_statements WITH SCHEMA extensions;
+CREATE EXTENSION supabase_vault WITH SCHEMA vault VERSION '0.3.2';
+SQL
+  vault_state=$(docker_local exec "$origin_id" psql -X -A -t --no-password \
+    --host=/var/run/postgresql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+    -c "SELECT default_version, installed_version, NOT EXISTS (SELECT FROM vault.secrets)
+        FROM pg_available_extensions WHERE name = 'supabase_vault';")
+  [[ "$vault_state" == '0.3.2|0.3.2|t' ]] ||
+    fail 'The image must install Vault 0.3.2 by default, with an empty vault.secrets table.'
+fi
 
 source_sql <<'SQL'
 CREATE ROLE authenticated NOLOGIN;
@@ -140,7 +195,8 @@ SQL
 create_archive() {
   local destination=$1
   mkdir -- "$destination"
-  docker_local exec "$origin_id" pg_dump --no-password -U postgres -d postgres -Fc --no-owner --no-acl \
+  docker_local exec "$origin_id" pg_dump --no-password --host=/var/run/postgresql \
+    -U postgres -d postgres -Fc --no-owner --no-acl \
     >"$destination/database.dump"
   (
     cd -- "$destination"
@@ -153,7 +209,7 @@ create_archive() {
 
 expect_rejection() {
   local case_name=$1 expected=$2 output
-  if output=$("$runner" --archive-dir "$scratch/$case_name" --scratch-mb 256 2>&1) ||
+  if output=$("$runner" --archive-dir "$scratch/$case_name" --image "$image" --scratch-mb 256 2>&1) ||
      [[ "$output" != *"$expected"* ]]; then
     printf '%s\n' "$output" >&2
     fail "Unexpected restore result for fixture $case_name."
@@ -163,10 +219,20 @@ expect_rejection() {
 
 schema_message='Geri yüklenen kira tabloları, RLS veya şirket bağlantıları doğrulanamadı.'
 create_archive "$scratch/valid"
-valid_output=$("$runner" --archive-dir "$scratch/valid" --scratch-mb 256)
+if [[ "$vault_fixture" == true ]]; then
+  docker_local exec -i "$origin_id" pg_restore --list <"$scratch/valid/database.dump" >"$scratch/vault-toc.txt"
+  grep -Eq ' EXTENSION .* supabase_vault( |$)' "$scratch/vault-toc.txt" ||
+    fail 'The fixture archive is missing the Supabase Vault extension.'
+  grep -Eq ' TABLE DATA vault secrets( |$)' "$scratch/vault-toc.txt" ||
+    fail 'The fixture archive is missing the empty Vault configuration table data entry.'
+fi
+valid_output=$("$runner" --archive-dir "$scratch/valid" --image "$image" --scratch-mb 256)
 [[ "$valid_output" == 'RESTORE_DRILL_PASSED: PostgreSQL 17'* ]] ||
   fail 'The valid synthetic archive did not produce the PostgreSQL 17 success marker.'
 printf '%s\n' "$valid_output"
+if [[ "$vault_fixture" == true ]]; then
+  printf '%s\n' 'PASS restored a synthetic Supabase PostgreSQL 17 archive containing Vault 0.3.2.'
+fi
 
 cp -r -- "$scratch/valid" "$scratch/corrupt-checksum"
 printf 'Z' | dd of="$scratch/corrupt-checksum/database.dump" bs=1 conv=notrunc status=none

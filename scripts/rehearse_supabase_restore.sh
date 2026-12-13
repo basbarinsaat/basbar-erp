@@ -119,10 +119,9 @@ if ! container_id=$(docker_local run --rm --detach --pull=never --network none \
     --tmpfs /var/run/postgresql:rw,nosuid,nodev,mode=1777,size=16m \
     --tmpfs /tmp:rw,nosuid,nodev,mode=1777,size=64m \
     -e PGDATA=/var/lib/postgresql/data/pgdata \
-    -e PATH=/usr/lib/postgresql/17/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
     --entrypoint /bin/sh "$image_id" -eu -c '
       initdb --username=postgres --auth-local=trust --auth-host=reject \
-        --encoding=UTF8 --locale=C.UTF-8 >/dev/null
+        --encoding=UTF8 --locale=C >/dev/null
       exec postgres -c listen_addresses= -c unix_socket_directories=/var/run/postgresql
     ' 2>/dev/null); then
   fail 'Ağsız geçici PostgreSQL ortamı oluşturulamadı.'
