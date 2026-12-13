@@ -39,4 +39,4 @@ Sentetik test iki şirketin on kira ve yetki tablosunu geri yükledi. Aynı boyu
 
 PR 36'nın birleştirme commit'i `13d47fdd4b6a631d6c5b07653f34cbac257a4a68` üzerinden yapılan inceleme, resmî imajın PostgreSQL araçlarını Nix dizininden bulduğunu gösterdi. Prova artık imajın `PATH` ayarını korur. Küme standart `C` yerel ayarı ve UTF-8 kodlamasıyla başlatılır. Veritabanı kaynak yerel ayarının yeniden kurulumu ayrıca doğrulanmalıdır.
 
-GitHub Actions'ta sabitlenmiş resmî imajla boş Vault şeması içeren sentetik arşiv oluşturulur ve bağımsız, ağsız hedefe geri yüklenir. Üretim bağlantısı ve şifre kullanılmaz. Gerçek Vault sırrının çözülmesi, üretim verisinin kurtarılması ve canlı yayın onayı ayrı adımlardır.
+GitHub Actions'ta sabitlenmiş resmî imajla boş Vault 0.3.2 şeması içeren sentetik arşiv oluşturuldu ve bağımsız, ağsız hedefe geri yüklendi. Arşivde `pgcrypto`, `uuid-ossp` ve `pg_stat_statements` de yer aldı. Üretim bağlantısı ve şifre kullanılmadı. Gerçek Vault sırrının çözülmesi, üretim verisinin kurtarılması ve canlı yayın onayı ayrı adımlardır. [CI sonucu](https://github.com/basbarinsaat/basbar-erp/actions/runs/49066802977/job/150930941498)
