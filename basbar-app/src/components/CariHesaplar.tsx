@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import CounterpartyOpenInvoices from "./CounterpartyOpenInvoices";
+import CounterpartyStatement from "./CounterpartyStatement";
 import {
   validateFinanceCounterpartyReport,
   type FinanceCounterparty as Party,
@@ -319,11 +320,19 @@ function CariReport({
         <p>Bu şirket için tanımlı cari hesap bulunmuyor.</p>
       )}
       {report.parties.length > 0 && (
-        <CounterpartyOpenInvoices
-          companyId={companyId}
-          currency={currency}
-          parties={report.parties}
-        />
+        <>
+          <CounterpartyStatement
+            key={companyId + ":" + currency}
+            companyId={companyId}
+            currency={currency}
+            parties={report.parties}
+          />
+          <CounterpartyOpenInvoices
+            companyId={companyId}
+            currency={currency}
+            parties={report.parties}
+          />
+        </>
       )}
       <div className="space-y-2 overflow-x-auto">
         <h3 className="font-semibold">Son cari hesap hareketleri</h3>

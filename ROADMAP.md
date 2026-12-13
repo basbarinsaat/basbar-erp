@@ -25,5 +25,5 @@ Geliştirme dalı kaynak kodu, CI, güvenlik sınırları ve kalan işlerin kaps
 
 ## Cari, proje ve çek raporlarının devamı
 
-- Cari hesaba mahsup sonrası açık fatura ve gecikmiş kalem görünümü eklendi. Genel cari bakiye kesinleşmiş fişlerden hesaplanmaya devam eder. Cari dönem ekstresi ve şirketler arası eliminasyon bekliyor.
+- Cari hesaba mahsup sonrası açık fatura ve gecikmiş kalem görünümü eklendi. Cari dönem ekstresi hesap, tarih ve para birimiyle kesinleşmiş fişlere bağlandı. Üretim kurulumu ve şirketler arası eliminasyon bekliyor.
 - Proje, banka ve çek ekranlarında PostgreSQL tutarlarının ondalık metin olarak okunması doğrulandı. Alınan çek/senet için geliştirme dalında ayrıca yetki kontrollü kalıcı muhafaza defteri bulunur. Üretim kurulumu ve bağımsız banka teyidi açık.

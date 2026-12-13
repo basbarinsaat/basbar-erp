@@ -107,3 +107,7 @@ Vault 0.3.2 şemalı sentetik arşiv, GitHub Actions'ta sabitlenmiş resmî Supa
 Cari Hesaplar, seçili cari ve para biriminde açık fatura kalemlerini, mahsup sonrası kalan tutarları ve gecikmiş toplamı gösterir. Fatura yetkisi mevcut şirket kapsamlı RPC tarafından kontrol edilir. Cari raporu geçersiz veya eksik yanıtı durdurur. Cari kayıt başarılı sayılmadan önce sunucunun döndürdüğü hesap kodu doğrulanır.
 
 Proje ve İnşaat defteri, çek portföyü, alınan çek/senet defteri, çek inceleme kuyruğu ve banka risk görünümü hassas tutarları PostgreSQL'den ondalık metin olarak okur. Bu değişikliklerde yeni veritabanı migration'ı yoktur. Çek ödeme teyidi, şirketler arası eliminasyon ve üretim kurulumları açık işlerdir.
+
+## Cari dönem ekstresi
+
+Cari Hesaplar ekranında hesap, para birimi ve tarih seçimiyle açılış, dönem hareketi, yürüyen bakiye ve kapanış gösterilir. Ekstre ve CSV, kesinleşmiş fişlerin kaynak belgesini taşır. Şirket, rol, tarih ve tutar kontrolleri izole PostgreSQL 17'de doğrulandı. Yeni salt okunur RPC `20261213201050_add_finance_counterparty_statement.sql` migration'ında kayıtlıdır. Üretim kurulumu ayrı yayın kapısında bekliyor. Açık işlerden biri, yetkili konsolide rapor için şirketler arası işlemlerin kaynak eşleştirmesidir.
