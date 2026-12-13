@@ -78,7 +78,7 @@ case ${1-} in
     done
     if [[ $options_text == *' type=bind,'* || $options_text == *' type=volume,'* ]]; then exit 31; fi
     [[ "$*" == *initdb* && "$*" == *'--auth-local=trust --auth-host=reject'* &&
-       "$*" == *'--encoding=UTF8 --locale=C '* &&
+       "$*" == *' restore-init --locale=C' &&
        "$*" == *'exec postgres -c listen_addresses= -c unix_socket_directories=/var/run/postgresql'* ]] || exit 40
     printf 'run isolated\n' >> "$RESTORE_MOCK_LOG"
     printf '%s\n' "$container_id"

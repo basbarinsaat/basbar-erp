@@ -8,6 +8,7 @@ runner="$script_dir/rehearse_supabase_restore.sh"
 docker_socket=${BASBAR_BACKUP_DOCKER_SOCKET:-/var/run/docker.sock}
 image=postgres:17
 vault_fixture=false
+initdb_locale=(--locale=C)
 
 fail() {
   printf '%s\n' "$*" >&2
@@ -21,6 +22,7 @@ elif (($# != 0)); then
 fi
 if [[ "$image" =~ ^(supabase/postgres|public\.ecr\.aws/supabase/postgres)@sha256:[0-9a-f]{64}$ ]]; then
   vault_fixture=true
+  initdb_locale=(--locale-provider=icu --icu-locale=en-US --locale=en_US.UTF-8)
 elif [[ "$image" != postgres:17 ]]; then
   fail 'Use postgres:17 or an official Supabase PostgreSQL image pinned by SHA-256 digest.'
 fi
@@ -71,9 +73,9 @@ origin_id=$(docker_local run --detach --pull=never --network none \
   -e PGDATA=/var/lib/postgresql/data/pgdata \
   --entrypoint /bin/sh "$image_id" -eu -c '
     initdb --username=postgres --auth-local=trust --auth-host=reject \
-      --locale=C --encoding=UTF8 >/dev/null
+      --encoding=UTF8 "$@" >/dev/null
     exec postgres -c listen_addresses= -c unix_socket_directories=/var/run/postgresql
-  ')
+  ' restore-init "${initdb_locale[@]}")
 [[ "$origin_id" =~ ^[0-9a-f]{64}$ ]] || {
   origin_id=
   fail 'The synthetic source container ID could not be verified.'
@@ -116,6 +118,10 @@ SQL
         FROM pg_available_extensions WHERE name = 'supabase_vault';")
   [[ "$vault_state" == '0.3.2|0.3.2|t' ]] ||
     fail 'The image must install Vault 0.3.2 by default, with an empty vault.secrets table.'
+  collation_version=$(docker_local exec "$origin_id" psql -X -A -t --no-password \
+    --host=/var/run/postgresql -U postgres -d postgres -v ON_ERROR_STOP=1 \
+    -c "SELECT datcollversion FROM pg_database WHERE datname = current_database();")
+  printf 'Synthetic Supabase ICU collation version: %s\n' "$collation_version"
 fi
 
 source_sql <<'SQL'

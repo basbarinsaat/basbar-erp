@@ -37,6 +37,6 @@ Sentetik test iki şirketin on kira ve yetki tablosunu geri yükledi. Aynı boyu
 
 ## Supabase imajı uyumluluğu
 
-PR 36'nın birleştirme commit'i `13d47fdd4b6a631d6c5b07653f34cbac257a4a68` üzerinden yapılan inceleme, resmî imajın PostgreSQL araçlarını Nix dizininden bulduğunu gösterdi. Prova artık imajın `PATH` ayarını korur. Küme standart `C` yerel ayarı ve UTF-8 kodlamasıyla başlatılır. Veritabanı kaynak yerel ayarının yeniden kurulumu ayrıca doğrulanmalıdır.
+PR 36'nın birleştirme commit'i `13d47fdd4b6a631d6c5b07653f34cbac257a4a68` üzerinden yapılan inceleme, resmî imajın PostgreSQL araçlarını Nix dizininden bulduğunu gösterdi. Prova imajın `PATH` ayarını korur. İlk sentetik koşuda UTF-8 ve `C` yerel ayarı kullanıldı. Salt okunur üretim kataloğu UTF-8, ICU `en-US`, `en_US.UTF-8` ve sıralama sürümü `153.121` değerlerini verdi. Supabase provası bu sağlayıcı, kodlama ve yerel ayarlarla başlar. Sıralama sürümünü sentetik çalışma günlüğünde raporlar.
 
 GitHub Actions'ta sabitlenmiş resmî imajla boş Vault 0.3.2 şeması içeren sentetik arşiv oluşturuldu ve bağımsız, ağsız hedefe geri yüklendi. Arşivde `pgcrypto`, `uuid-ossp` ve `pg_stat_statements` de yer aldı. Üretim bağlantısı ve şifre kullanılmadı. Gerçek Vault sırrının çözülmesi, üretim verisinin kurtarılması ve canlı yayın onayı ayrı adımlardır. [CI sonucu](https://github.com/basbarinsaat/basbar-erp/actions/runs/49066802977/job/150930941498)
