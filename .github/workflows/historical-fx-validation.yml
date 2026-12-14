@@ -56,6 +56,11 @@ jobs:
       - name: Verify counterparty statements and department operations with synthetic PostgreSQL 17 data
         working-directory: .
         run: bash scripts/test_counterparty_statement_sql.sh
+      - name: Verify offline rental release candidate and three report RPCs
+        working-directory: .
+        run: |
+          bash -n scripts/test_rental_release_candidate_sql.sh
+          bash scripts/test_rental_release_candidate_sql.sh
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
