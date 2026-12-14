@@ -17,9 +17,12 @@ fail() {
 usage() {
   cat <<'HELP'
 Kullanım: backup_supabase_prod.sh [--check-tools | --preflight] [--backend auto|native|docker]
-                                 [--backup-dir DİZİN] [--password-fd NUMARA]
+                                 [--backup-dir DİZİN] [--password-fd NUMARA] [--ca-cert DOSYA]
 --check-tools  Proje hedefini ve PostgreSQL 17 araçlarını denetler. Bağlanmaz.
 --preflight    Parola ve sunucu kimliğini salt okunur SELECT ile doğrular.
+--ca-cert      Supabase Dashboard > Database > Settings > SSL Configuration
+               bölümünden indirilen resmî CA sertifikasının yerel dosya yolu.
+               Varsayılan: $HOME/basbar-private-certs/prod-ca-2021.crt.
 Varsayılan     Ön doğrulama sonrası özel bir dizine doğrulanmış mantıksal arşiv yazar.
 Parola         Gizli terminal girişi, --password-fd veya secret manager tarafından
                sağlanan BASBAR_BACKUP_PASSWORD değişkeni. CLI argümanı kullanmayın.
@@ -30,6 +33,8 @@ mode=backup
 backend=auto
 backup_dir=
 password_fd=
+ca_cert=${BASBAR_BACKUP_CA_CERT-}
+unset BASBAR_BACKUP_CA_CERT
 partial_dir=
 unset backup_password
 backup_password=${BASBAR_BACKUP_PASSWORD-}
@@ -41,12 +46,13 @@ while (($#)); do
       [[ "$mode" == backup ]] || fail 'Tek bir çalışma kipi seçin.'
       mode=${1#--}
       shift ;;
-    --backend|--backup-dir|--password-fd)
+    --backend|--backup-dir|--password-fd|--ca-cert)
       (($# >= 2)) || fail 'Seçeneğin değeri eksik.'
       case "$1" in
         --backend) backend=$2 ;;
         --backup-dir) backup_dir=$2 ;;
         --password-fd) password_fd=$2 ;;
+        --ca-cert) ca_cert=$2 ;;
       esac
       shift 2 ;;
     --help|-h) usage; exit 0 ;;
@@ -103,7 +109,7 @@ docker_local() (
 )
 
 check_docker() {
-  local tool version candidate
+  local tool version
   command -v docker >/dev/null || return 1
   [[ "$docker_socket" == /* && -S "$docker_socket" ]] || return 1
   for tool in psql pg_dump pg_restore; do
@@ -111,17 +117,10 @@ check_docker() {
     version_is_17 "$version" || return 1
     if [[ "$tool" == pg_dump ]]; then dump_version=$version; fi
   done
-  for candidate in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/cert.pem; do
-    if [[ -r "$candidate" && -s "$candidate" ]]; then
-      ca_bundle=$candidate
-      return 0
-    fi
-  done
-  return 1
+  return 0
 }
 
 docker_socket=${BASBAR_BACKUP_DOCKER_SOCKET:-/var/run/docker.sock}
-ca_bundle=
 dump_version=
 if [[ "$backend" == native || "$backend" == auto ]] && check_native; then
   backend=native
@@ -133,6 +132,18 @@ fi
 printf 'Hedef: %s:%s / %s / %s\nPostgreSQL araçları: %s (%s)\n' \
   "$production_host" "$production_port" "$production_user" "$production_db" "$backend" "$dump_version"
 if [[ "$mode" == check-tools ]]; then exit 0; fi
+
+# The shared Supabase pooler's root CA is not necessarily trusted by the
+# operating-system certificate store. Refuse credential submission unless
+# the operator supplied the official project CA; never weaken verify-full.
+if [[ -z "$ca_cert" ]]; then
+  [[ -n "${HOME-}" ]] || fail 'CA sertifika yolu için HOME bulunamadı.'
+  ca_cert=$HOME/basbar-private-certs/prod-ca-2021.crt
+fi
+[[ -f "$ca_cert" && -r "$ca_cert" && -s "$ca_cert" ]] ||
+  fail 'BLOCKED_ON_SUPABASE_CA: Proje CA sertifikası bulunamadı. Supabase Dashboard > Database > Settings > SSL Configuration bölümünden indirip --ca-cert DOSYA ile belirtin. Şifreyi sıfırlamayın.'
+grep -q -- '-----BEGIN CERTIFICATE-----' "$ca_cert" ||
+  fail 'BLOCKED_ON_SUPABASE_CA: Geçerli PEM sertifikası görünmüyor. Supabase CA dosyasını yeniden indirin.'
 
 if [[ -n "$password_fd" ]]; then
   if ! { IFS= read -r -u "$password_fd" backup_password; } 2>/dev/null; then
@@ -172,7 +183,7 @@ database_client() {
   if [[ "$backend" == native ]]; then
     (
       export PGPASSWORD="$backup_password" PGPASSFILE=/dev/null
-      export PGSSLMODE=verify-full PGSSLROOTCERT=system PGCONNECT_TIMEOUT=10
+      export PGSSLMODE=verify-full PGSSLROOTCERT="$ca_cert" PGCONNECT_TIMEOUT=10
       exec "$@"
     )
     return
@@ -184,7 +195,7 @@ database_client() {
   {
     printf '%s:%s:%s:%s:%s\n' \
       "$production_host" "$production_port" "$production_db" "$production_user" "$escaped_password"
-    cat -- "$ca_bundle"
+    cat -- "$ca_cert"
   } | docker_local run --rm -i --read-only --tmpfs /tmp:rw,noexec,nosuid,nodev,mode=1777 \
     "$pg_image" sh -eu -c '
       umask 077
@@ -207,7 +218,7 @@ if ! identity=$(database_client psql -X -A -t -v ON_ERROR_STOP=1 "${connection[@
     *"authentication failed"*|*"password is required"*|*"no password supplied"*)
       fail 'Bağlantı reddedildi. Üretim veritabanı parolasını güvenli kaynakta ve session pooler hedefini kontrol edin. Yedek başlatılmadı.' ;;
     *"certificate"*|*"SSL error"*)
-      fail 'TLS doğrulaması başarısız. Sistem CA güvenini ve izinli pooler hedefini kontrol edin. Yedek başlatılmadı.' ;;
+      fail 'TLS doğrulaması başarısız. Supabase proje CA sertifikası, geçerlilik tarihi ve pooler hedefini kontrol edin. Şifreyi sıfırlamayın. Yedek başlatılmadı.' ;;
     *)
       fail 'Üretim bağlantısı doğrulanamadı. DNS, TCP 5432, Docker ağı ve session pooler erişimini kontrol edin. Yedek başlatılmadı.' ;;
   esac
