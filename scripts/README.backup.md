@@ -10,6 +10,26 @@ Bu araç yalnızca BAŞBAR üretim projesinin Supabase **session pooler** bağla
 | `scripts/backup_supabase_prod.sh --preflight` | Şifreli bağlantıyla tek bir salt okunur sorgu çalıştırır, arşiv yazmaz. |
 | `scripts/backup_supabase_prod.sh` | Kimlik doğrulamasından sonra özel dizine arşiv ve doğrulama dosyaları yazar. |
 
+## TLS sertifikası: şifreyi sıfırlamadan çözüm
+
+Shared Supabase session pooler için sistemdeki genel CA paketi her zaman yeterli değildir. `verify-full` sunucu kimliğini doğrularken Supabase'in **kendi proje kök CA sertifikasına** ihtiyaç duyar. `TLS doğrulaması başarısız` hatasını veritabanı parolasını değiştirerek gidermeye çalışmayın.
+
+1. **Canlı proje:** `https://supabase.com/dashboard/project/hpsyrxealsizqrxyjuoc/database/settings` → **SSL Configuration** → **Download Certificate** ile `prod-ca-2021.crt` dosyasını alın.
+2. Codespaces VS Code **Explorer** bölümünden geçici olarak depo köküne bu dosyayı yükleyin. Terminalde `cd /workspaces/basbar-erp` konumundayken:
+
+   ```bash
+   mkdir -p "$HOME/basbar-private-certs"
+   chmod 700 "$HOME/basbar-private-certs"
+   mv -- "prod-ca-2021.crt" "$HOME/basbar-private-certs/prod-ca-2021.crt"
+   chmod 600 "$HOME/basbar-private-certs/prod-ca-2021.crt"
+   bash scripts/backup_supabase_prod.sh --preflight
+   ```
+
+3. Girişte yeni belirlediğiniz DB şifresini ekrana yazdırmadan/gizli olarak girin. Ön kontrol başarılıysa, ayrı bir işlem olarak yedeği alın.
+4. Sertifika başka güvenilir bir konumdaysa `--ca-cert /tam/yol/prod-ca-2021.crt` veya `BASBAR_BACKUP_CA_CERT` yol ayarını kullanabilirsiniz.
+
+Araç bu dosyayı bulamıyorsa **şifre istemeden** durur, TLS doğrulama seviyesini düşürmez. `sslmode=require` ile kimlik doğrulamayı devre dışı bırakmak, SSL enforcement ayarını kapatmak veya sunucu sertifikası uyarısını görmezden gelmek güvenli çözüm değildir. CA sertifikası bir parola değildir; buna rağmen özel yerde saklamak ve Git'e eklememek düzen açısından uygundur.
+
 `--backend auto` ilk olarak yerel PostgreSQL 17 istemcilerini dener. Gerekirse güvenilir yerel Unix Docker soketi üzerinden resmî `postgres:17` imajını kullanır. Rootless yerel Docker için `BASBAR_BACKUP_DOCKER_SOCKET` ile Unix soket yolu verilebilir. Uzak Docker bağlamı bu iş için kullanılmaz. Her iki bağlantı yolunda TLS sertifikası ve sunucu adı doğrulanır.
 
 Parola sessiz terminal girişinden, `--password-fd N` ile güvenli bir tanıtıcıdan veya secret manager tarafından enjekte edilen `BASBAR_BACKUP_PASSWORD` değişkeninden okunur. Tanıtıcı, satır sonuyla biten tek bir parola satırı taşımalıdır. Parola komut argümanına, bağlantı URL'sine, Git'e, CI çıktısına veya sohbete konmaz. İnteraktif olmayan çalışmada güvenli giriş yoksa araç bağlantı kurmadan durur. Docker kipinde geçici parola dosyası yalnızca konteynerin bellekteki özel dizinindedir. Yerel kipte kimlik bilgisi yalnızca ilgili PostgreSQL istemci ortamına aktarılır. Süreçleri başka güvenilmeyen yerel kullanıcılarla paylaşmayın.
