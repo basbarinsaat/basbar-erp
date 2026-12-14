@@ -111,3 +111,9 @@ Proje ve İnşaat defteri, çek portföyü, alınan çek/senet defteri, çek inc
 ## Cari dönem ekstresi
 
 Cari Hesaplar ekranında hesap, para birimi ve tarih seçimiyle açılış, dönem hareketi, yürüyen bakiye ve kapanış gösterilir. Ekstre ve CSV, kesinleşmiş fişlerin kaynak belgesini taşır. Şirket, rol, tarih ve tutar kontrolleri izole PostgreSQL 17'de doğrulandı. Yeni salt okunur RPC `20261213201050_add_finance_counterparty_statement.sql` migration'ında kayıtlıdır. Üretim kurulumu ayrı yayın kapısında bekliyor. Açık işlerden biri, yetkili konsolide rapor için şirketler arası işlemlerin kaynak eşleştirmesidir.
+
+## Departman iş takibi ve yönetim görünümü
+
+Site, Personel, Hukuk ve Bilgi Teknolojileri için kaynak numarası ve son tarih içeren kalıcı iş kayıtları, durum geçişleri ve denetim kaydı geliştirildi. ABİDİN gecikmiş, 7 gün ve 30 gün içindeki yetkili iş kayıtlarını gösterir. Yönetim Paneli kesinleşmiş fişlerden cari alacak ve borcu, banka ve kasa muhasebe bakiyesini gösterir. Analiz ve Raporlar tamamlanan finans dönemlerini aylık ve yıllık karşılaştırır.
+
+Departman şeması `20261213201759_add_department_operations.sql` dosyasında yer alır. Canlı kurulum için doğrulanmış üretim yedeği ve bağımsız geri yükleme bekleniyor. Ayrıntılı bordro, site aidatı, belge depolama ve imza, banka teyidi, şirketler arası mali eliminasyon ve ABİDİN yapay zekâ raporları ayrıca geliştirilip kabul edilmelidir. [Yol haritası](ROADMAP.md#modül-programı)

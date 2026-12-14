@@ -16,3 +16,7 @@ GitHub deposu herkese açıktır. Kaynak kodu ve Git geçmişi görülebilir. Ca
 ## Cari dönem ekstresi yetkisi
 
 `public` şemasındaki `get_finance_counterparty_statement` çağıran rolün yetkileriyle çalışır. Şirket kapsamlı salt okunur veri erişimi `finance_reporting_internal` şemasında tutulur. Bu şema Data API'ye açılmaz. İç okuyucu oturum kimliğini ve etkin şirket ile finans veya Cari Hesaplar üyeliğini doğrular. Anonim çalıştırma kapalıdır. Mevcut mali fiş tablosunun RLS politikası korunur.
+
+## Departman işleri
+
+Etkin şirket üyeliği zorunludur. Şirket sahibi ve yöneticisi şirketin dört iş defterine erişebilir. Departman üyeleri yalnız kendi departmanlarını okur. Departman müdürleri kendi departmanlarına kayıt ekleyebilir ve durum değiştirebilir. Tarayıcı rolleri tabloda doğrudan yazamaz. Yazma RPC'leri `operations_internal` şemasındaki şirket ve departman kapsamlı fonksiyonlara gider. Bu şema Data API'ye açılmaz. Kayıt ve durum değişikliği `audit_logs` içinde izlenir. ABİDİN aynı RLS okuma sınırlarını kullanır.

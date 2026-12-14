@@ -404,3 +404,9 @@ Yalıtılmış Bash regresyon paketi ve gerçek çevrimdışı PostgreSQL 17.12 
 - FIN ve CARI okuma yetkileri, pasif cari kart erişimi, pasif departman üyeliği, anonim erişim ve şirket izolasyonu doğrulandı. Sentetik veriler geri alındı ve konteyner kaldırıldı.
 - Kapsam, yürüyen bakiye, 500 satır sınırı ve CSV formül koruması dahil 252/252 uygulama testi geçti. Tip kontrolü ve derleme başarılı. Lint iki mevcut uyarı ve sıfır hata verdi.
 - Üretim ve mevcut Supabase test projesine migration uygulanmadı. Gerçek oturumla arayüz kabulü ve canlı kurulum ayrı adımlardır.
+
+## Departman iş defterleri ve yönetim görünümü
+
+- Ağsız PostgreSQL 17'de cari ekstre ve departman iş kayıtları SQL testleri geçti. Test; şirket, departman ve rol izolasyonunu, aynı referansın güvenli tekrarını, denetim kayıtlarını, geçersiz ve eski sürümle durum geçişlerinin reddini kapsadı.
+- 262 uygulama testi, tip kontrolü ve derleme geçti. Lint sıfır hata ve iki mevcut uyarıyla tamamlandı. Yeni regresyonlar departman ve tarih kurallarını, cari/banka/kasa toplamlarını ve aylık/yıllık finans karşılaştırmasını doğruladı.
+- Canlı veritabanı, mevcut Supabase test projesi ve gerçek belgeler kullanılmadı. Canlıya geçiş ve gerçek kullanıcı kabulü ayrı adımlardır.
