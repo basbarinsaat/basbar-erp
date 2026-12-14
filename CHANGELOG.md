@@ -1,5 +1,11 @@
 # Değişiklik günlüğü
 
+## 2026-12-14
+
+- Site, Personel, Hukuk ve Bilgi Teknolojileri ekranlarına şirket ve departman yetkisiyle kalıcı iş takibi eklendi.
+- ABİDİN, yetki kapsamındaki gecikmiş ve yaklaşan iş kayıtlarını kaynak numaralarıyla gösteriyor.
+- Yönetim Paneli cari alacak, cari borç, banka ve kasa muhasebe bakiyelerini gösteriyor. Analiz ve Raporlara tamamlanan finans dönemleri için aylık ve yıllık karşılaştırma eklendi.
+
 ## 2026-12-13
 
 - Cari Hesaplara seçili cari için açık fatura ve gecikmiş tutar görünümü eklendi. Cari kaydında sunucu hesap kodu teyidi ve rapor doğrulaması eklendi.
