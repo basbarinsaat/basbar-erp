@@ -67,3 +67,7 @@ done
 sql --single-transaction -f - < "${statement_migration[0]}"
 sql -f - < "$repo/supabase/tests/finance_counterparty_statement.sql"
 printf '%s\n' 'PASS PostgreSQL 17 counterparty statement totals, roles and company isolation.'
+
+sql --single-transaction -f - < "$migrations/20261213201759_add_department_operations.sql"
+sql -f - < "$repo/supabase/tests/department_operations.sql"
+printf '%s\n' 'PASS PostgreSQL 17 department operations, roles and audit.'

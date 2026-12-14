@@ -53,7 +53,7 @@ jobs:
         run: |
           docker pull postgres:17
           bash scripts/test_rehearse_supabase_restore_integration.sh
-      - name: Verify counterparty statements with synthetic PostgreSQL 17 data
+      - name: Verify counterparty statements and department operations with synthetic PostgreSQL 17 data
         working-directory: .
         run: bash scripts/test_counterparty_statement_sql.sh
       - run: npm run typecheck
