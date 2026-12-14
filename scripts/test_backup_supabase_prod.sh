@@ -19,6 +19,8 @@ with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as endpoint:
     endpoint.bind(sys.argv[1])
 PY_SOCKET
 test_password='fixture:back\slash$only'
+ca_file="$scratch/supabase-project-ca.crt"
+printf '%s\n' '-----BEGIN CERTIFICATE-----' 'SUPABASE-TEST-CA-ONLY' '-----END CERTIFICATE-----' > "$ca_file"
 mkdir -p -- "$mock_bin"
 touch "$mock_log"
 
@@ -49,7 +51,7 @@ if [[ $client != pg_restore ]]; then
   [[ "$*" == *"--host=aws-1-eu-west-1.pooler.supabase.com"* ]] || exit 34
   [[ "$*" == *"--port=5432"* ]] || exit 35
   [[ "$*" == *"--dbname=postgres"* && "$*" == *"--no-password"* ]] || exit 36
-  [[ ${PGSSLMODE:-} == verify-full && ${PGSSLROOTCERT:-} == system ]] || exit 37
+  [[ ${PGSSLMODE:-} == verify-full && ${PGSSLROOTCERT:-} == "$BACKUP_MOCK_CA_FILE" ]] || exit 37
   [[ -z ${PGHOSTADDR:-} && -z ${PGSERVICE:-} && -z ${PGOPTIONS:-} ]] || exit 38
 fi
 
@@ -200,6 +202,8 @@ run_backup() {
     "BACKUP_MOCK_SOCKET=$mock_socket"
     "BASBAR_BACKUP_DOCKER_SOCKET=$mock_socket"
     "BACKUP_MOCK_PASSWORD=$test_password"
+    "BACKUP_MOCK_CA_FILE=$ca_file"
+    "BASBAR_BACKUP_CA_CERT=$ca_file"
   )
   setsid --wait env -i "${environment[@]}" "$@" </dev/null >"$output" 2>&1
 }
@@ -239,6 +243,14 @@ bash -n "$script"
 reset_log
 run_backup bash "$script" --backend native --check-tools || fail "tools-only check"
 grep -Fxq 'pg_dump version' "$mock_log" || fail "pg_dump version was not checked"
+assert_no_invocation psql
+assert_no_invocation pg_dump
+
+# The official project CA is required before any credential collection/network access.
+reset_log
+expect_failure "missing project CA" "BASBAR_BACKUP_CA_CERT=$scratch/no-such-ca.crt" \
+  "BASBAR_BACKUP_PASSWORD=$test_password" bash "$script" --backend native --preflight
+grep -Fq 'BLOCKED_ON_SUPABASE_CA' "$output" || fail "missing CA message absent"
 assert_no_invocation psql
 assert_no_invocation pg_dump
 
