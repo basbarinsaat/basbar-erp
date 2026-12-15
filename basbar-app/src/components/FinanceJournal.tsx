@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import FinanceAccountPlan from "./FinanceAccountPlan";
 import FinanceTrialBalance from "./FinanceTrialBalance";
+import FinanceJournalExport from "./FinanceJournalExport";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
 import { requireFinanceWriteReceipt } from "../lib/financial-write-receipt";
@@ -445,11 +446,10 @@ export default function FinanceJournal({ companyId }: { companyId: string }) {
         </button>
       </nav>
       {view === "journals" ? (
-        <JournalEntries
-          key={companyId + ":" + currency}
-          companyId={companyId}
-          currency={currency}
-        />
+        <div key={companyId + ":" + currency} className="space-y-5">
+          <JournalEntries companyId={companyId} currency={currency} />
+          <FinanceJournalExport companyId={companyId} currency={currency} />
+        </div>
       ) : view === "accounts" ? (
         <FinanceAccountPlan key={companyId} companyId={companyId} />
       ) : (
