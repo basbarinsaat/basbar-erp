@@ -1,13 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  cents, formatMoney, summarizeFamily, nextFamilyDue, sqlAmount,
+  cents, formatMoney, summarizeFamily, nextFamilyDue, sqlAmount, parseFamilyInputCents,
 } from "../src/lib/family-finance.ts";
 
 test("family currency decimals never lose cents", () => {
   assert.equal(cents("125000.50"), 12500050n);
   assert.equal(formatMoney(12500050n,"TRY"),"125.000,50 TRY");
   assert.equal(sqlAmount("1250.50"),"1250.50");
+  assert.equal(sqlAmount("1.250,50"),"1250.50");
+  assert.equal(sqlAmount("1250,50"),"1250.50");
+  assert.equal(parseFamilyInputCents("1.250.000,01"),125000001n);
+  assert.throws(()=>sqlAmount("12,345"));
   assert.throws(()=>cents("0.001"));
   assert.throws(()=>cents("1e6"));
 });

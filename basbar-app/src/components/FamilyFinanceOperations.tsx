@@ -118,7 +118,7 @@ export default function FamilyFinanceOperations({
     const value=String(f.get("limit")??"");
     try{
       if(category.length<2||category.length>100||!currencies.includes(currency)||
-        cents(value)<=BigInt(0))throw Error("Kategoriyi ve tutarı kontrol edin.");
+        cents(sqlAmount(value))<=BigInt(0))throw Error("Kategoriyi ve tutarı kontrol edin.");
       const current=budgets.find(b=>b.currency===currency&&
         b.category.trim().toLocaleLowerCase("tr-TR")===category.toLocaleLowerCase("tr-TR"));
       const result=current?await db.from("family_budgets")
