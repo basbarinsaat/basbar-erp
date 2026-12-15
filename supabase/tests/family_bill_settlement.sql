@@ -28,6 +28,10 @@ BEGIN
    PERFORM public.register_family_bill_settlement(h,bill,'2026-12-10',other_tx);
  EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'Unrelated expense paid bill'; END IF;
+ denied:=false;
+ BEGIN PERFORM public.register_family_bill_settlement(h,bill,'2026-12-11',tx);
+ EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'Invalid recurring bill date accepted'; END IF;
  settlement:=public.register_family_bill_settlement(h,bill,'2026-12-10',tx);
  IF NOT EXISTS(SELECT 1 FROM public.family_bill_settlements WHERE id=settlement
   AND registered_by=auth.uid()) THEN RAISE EXCEPTION 'Settlement missing'; END IF;
