@@ -9,6 +9,8 @@ import FamilyRecordsManagement from "./FamilyRecordsManagement";
 import FamilyStatementImportPanel from "./FamilyStatementImportPanel";
 import FamilyBillCenter from "./FamilyBillCenter";
 import FamilyProviderOnboarding from "./FamilyProviderOnboarding";
+import FamilyAssetCatalog from "./FamilyAssetCatalog";
+import FamilyInstitutions from "./FamilyInstitutions";
 import {
   cents, currencies, formatMoney, nextFamilyDue, sqlAmount,
   summarizeFamily, type FamilyAccount, type FamilyObligation,
@@ -17,20 +19,18 @@ import {
 
 type Household = { id: string; name: string; base_currency: string; owner_user_id: string };
 type Person = { id: string; display_name: string; relationship: string };
-type Asset = { id: string; label: string; category: "property" | "vehicle" | "other"; owner_person_id: string | null; used_by_person_id: string | null; detail: string; currency: FamilyCurrency; estimated_value: string | null };
+type Asset = { id: string; label: string; category: "property" | "vehicle" | "other"; owner_person_id: string | null; used_by_person_id: string | null; owner_name: string; used_by_name: string; location_or_plate: string; detail: string; currency: FamilyCurrency; estimated_value: string | null };
 type Account = FamilyAccount & { owner_person_id: string | null; institution: string; credit_limit: string | null; due_day: number | null; statement_day: number | null; is_active: boolean };
 type Obligation = FamilyObligation & { payer_person_id: string | null; asset_id: string | null; account_id: string | null; category: string; provider: string };
 type Transaction = FamilyTransaction & { category: string; description: string; person_id: string | null; asset_id: string | null; obligation_id: string | null };
 type Data = { people: Person[]; assets: Asset[]; accounts: Account[]; obligations: Obligation[]; transactions: Transaction[] };
-type Section = "overview" | "people" | "accounts" | "assets" | "obligations" | "transactions" | "budget" | "manage" | "providers";
+type Section = "overview" | "accounts" | "properties" | "vehicles" | "institutions" | "obligations" | "transactions" | "budget" | "manage" | "providers";
 const initialData: Data = { people: [], assets: [], accounts: [], obligations: [], transactions: [] };
 const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
 const button = "rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
 const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" }).format(new Date());
 const yyyymm = () => today().slice(0, 7);
 const kinds = { cash:"Nakit", bank:"Banka", credit_card:"Kredi kartı", loan:"Kredi", other:"Diğer" } as const;
-const assetKinds = { property:"Gayrimenkul", vehicle:"Araç", other:"Diğer varlık" } as const;
-const relationshipLabels = { self:"Kendim", spouse:"Eş", child:"Çocuk", parent:"Ebeveyn", sibling:"Kardeş", other:"Diğer" } as const;
 const obligationKinds = {
   electricity:"Elektrik", water:"Su", gas:"Doğalgaz", internet:"İnternet", telephone:"Telefon",
   dues:"Aidat", rent:"Kira", insurance:"Sigorta/Kasko", tax:"Vergi/MTV",
@@ -41,11 +41,6 @@ const expenseKinds = { income:"Gelir", expense:"Gider", transfer_in:"Transfer gi
 
 function CurrencySelect({ name = "currency" }: { name?: string }) {
   return <select name={name} className={input}>{currencies.map((c)=><option key={c}>{c}</option>)}</select>;
-}
-function OptionalPerson({ people, name = "owner_person_id" }: { people: Person[]; name?: string }) {
-  return <select name={name} className={input}>
-    <option value="">Belirtilmedi</option>{people.map((p)=><option key={p.id} value={p.id}>{p.display_name}</option>)}
-  </select>;
 }
 function Caption({ children }: { children: React.ReactNode }) {
   return <h2 className="mb-3 text-xl font-semibold text-slate-900">{children}</h2>;
@@ -120,7 +115,7 @@ export default function FamilyFinanceDashboard() {
         const [people, assets, accounts, obligations, transactions, access] = await Promise.all([
           db.from("family_people").select("id,display_name,relationship")
             .eq("household_id",householdId).order("display_name").limit(2000),
-          db.from("family_assets").select("id,label,category,owner_person_id,used_by_person_id,detail,currency,estimated_value::text")
+          db.from("family_assets").select("id,label,category,owner_person_id,used_by_person_id,owner_name,used_by_name,location_or_plate,detail,currency,estimated_value::text")
             .eq("household_id",householdId).order("label").limit(2000),
           db.from("family_accounts").select("id,label,kind,owner_person_id,institution,currency,opening_balance::text,credit_limit::text,due_day,statement_day,is_active")
             .eq("household_id",householdId).order("label").limit(2000),
@@ -204,7 +199,6 @@ export default function FamilyFinanceDashboard() {
         row.acquisition_date=optional("acquisition_date");
       } else if(table==="family_accounts") {
         row.label=get("label");row.kind=get("kind");
-        row.owner_person_id=optional("owner_person_id");
         row.institution=get("institution");row.currency=get("currency");
         row.opening_balance=sqlAmount(get("opening_balance")||"0");
         row.credit_limit=get("credit_limit")?sqlAmount(get("credit_limit")):null;
@@ -212,7 +206,6 @@ export default function FamilyFinanceDashboard() {
         row.due_day=get("due_day")?Number(get("due_day")):null;
       } else if(table==="family_obligations") {
         row.label=get("label");row.category=get("category");
-        row.payer_person_id=optional("payer_person_id");
         row.asset_id=optional("asset_id");row.account_id=optional("account_id");
         row.provider=get("provider");row.reference_hint=get("reference_hint");
         row.currency=get("currency");row.expected_amount=get("expected_amount")?sqlAmount(get("expected_amount")):null;
@@ -221,7 +214,7 @@ export default function FamilyFinanceDashboard() {
         row.occurred_on=get("occurred_on");row.kind=get("kind");
         row.category=get("category");row.description=get("description");
         row.amount=sqlAmount(get("amount"));row.currency=get("currency");
-        row.person_id=optional("person_id");row.account_id=optional("account_id");
+        row.account_id=optional("account_id");
         row.obligation_id=optional("obligation_id");row.asset_id=optional("asset_id");
         row.external_ref=optional("external_ref");row.recorded_by=userId;
         if(cents(String(row.amount))<=BigInt(0)) throw Error("Pozitif tutar girin.");
@@ -232,7 +225,7 @@ export default function FamilyFinanceDashboard() {
       setVersion((n)=>n+1);
       form.reset();
     } catch {
-      setError("Kayıt eklenemedi. Tutar, para birimi, ilgili kişi/hesap ve tekrar referansını kontrol edin.");
+      setError("Kayıt eklenemedi. Tutar, para birimi, hesap ve tekrar referansını kontrol edin.");
     } finally {busy.current=false;}
   }
 
@@ -269,7 +262,6 @@ export default function FamilyFinanceDashboard() {
         .sort((a,b)=>a.next.localeCompare(b.next)).slice(0,20);
     } catch { return []; }
   },[data.obligations,ready]);
-  const names=new Map(data.people.map((p)=>[p.id,p.display_name]));
   const assetNames=new Map(data.assets.map((p)=>[p.id,p.label]));
   const accountNames=new Map(data.accounts.map((p)=>[p.id,p.label]));
   const obligationNames=new Map(data.obligations.map((p)=>[p.id,p.label]));
@@ -292,12 +284,16 @@ export default function FamilyFinanceDashboard() {
     wealth[account.currency]+=(account.kind==="credit_card"||account.kind==="loan")?-balance:balance;
   }
   const sections: {code:Section;title:string}[]=[
-    {code:"overview",title:"Genel durum"},{code:"people",title:"Aile bireyleri"},
-    {code:"accounts",title:"Banka ve kartlar"},{code:"assets",title:"Araç ve taşınmazlar"},
-    {code:"obligations",title:"Faturalar ve ödemeler"},{code:"transactions",title:"Gelir-gider"},
-    {code:"budget",title:"Bütçe ve aile paylaşımı"},
-    {code:"manage",title:"Kayıt düzenleme"},
-    {code:"providers",title:"Banka ve kurum bağlantıları"},
+    {code:"overview",title:"Genel durum"},
+    {code:"properties",title:"Gayrimenkuller"},
+    {code:"vehicles",title:"Araçlar"},
+    {code:"accounts",title:"Banka ve kartlar"},
+    {code:"institutions",title:"Kurumlar"},
+    {code:"obligations",title:"Ödeme takvimi"},
+    {code:"transactions",title:"Gelir-gider"},
+    {code:"budget",title:"Bütçe ve erişim"},
+    {code:"manage",title:"Kayıt düzeltme"},
+    {code:"providers",title:"Bağlantı hazırlığı"},
   ];
 
   return <main className="mx-auto max-w-7xl space-y-5 p-4 text-slate-900 md:p-8">
@@ -392,22 +388,16 @@ export default function FamilyFinanceDashboard() {
         obligations={data.obligations} transactions={data.transactions} canWrite={canWrite}
       />}
       {section==="providers" && <FamilyProviderOnboarding key={householdId+":"+userId} householdId={householdId} userId={userId} />}
-      {section==="people" && <section className="rounded-xl border bg-white p-5">
-        <Caption>Aile bireyleri ve mali sorumlulukları</Caption>
-        {canWrite && <form className="mb-4 grid gap-3 md:grid-cols-3" onSubmit={(e)=>{void createRecord(e,"family_people");}}>
-          <Field label="Ad veya aile içi isim"><input className={input} name="display_name" required minLength={2} maxLength={120}/></Field>
-          <Field label="Yakınlık"><SelectOptions values={relationshipLabels} name="relationship"/></Field>
-          <button className={button} type="submit">Kişi ekle</button>
-        </form>}
-        {data.people.map((p)=><p key={p.id} className="border-t py-3 text-sm"><strong>{p.display_name}</strong> · {relationshipLabels[p.relationship as keyof typeof relationshipLabels]??p.relationship}</p>)}
-        {!data.people.length && <p className="text-sm">İlk aile bireyini ekleyin.</p>}
-      </section>}
+      {section==="properties" && <FamilyAssetCatalog householdId={householdId}
+        category="property" assets={data.assets} people={data.people} canWrite={canWrite} onRefresh={()=>setVersion(n=>n+1)}/>}
+      {section==="vehicles" && <FamilyAssetCatalog householdId={householdId}
+        category="vehicle" assets={data.assets} people={data.people} canWrite={canWrite} onRefresh={()=>setVersion(n=>n+1)}/>}
+      {section==="institutions" && <FamilyInstitutions householdId={householdId} canWrite={canWrite}/>} 
       {section==="accounts" && <section className="rounded-xl border bg-white p-5">
         <Caption>Banka, nakit, kredi kartları ve krediler</Caption>
         {canWrite && <form className="mb-4 grid gap-3 md:grid-cols-3" onSubmit={(e)=>{void createRecord(e,"family_accounts");}}>
           <Field label="Hesap / kart adı (tam numara yazmayın)"><input name="label" required minLength={2} maxLength={160} className={input} placeholder="Ör. Kişisel kredi kartı"/></Field>
           <Field label="Hesap türü"><SelectOptions values={kinds} name="kind"/></Field>
-          <Field label="Mali sorumlu"><OptionalPerson people={data.people}/></Field>
           <Field label="Banka / kurum"><input name="institution" maxLength={160} className={input}/></Field>
           <Field label="Para birimi"><CurrencySelect/></Field>
           <Field label="Açılış bakiyesi / kredi kartı borcu"><input name="opening_balance" defaultValue="0" className={input} inputMode="decimal" required/></Field>
@@ -417,39 +407,19 @@ export default function FamilyFinanceDashboard() {
           <button className={button} type="submit">Hesap / kart ekle</button>
         </form>}
         <div className="overflow-x-auto"><table className="w-full min-w-[40rem] text-left text-sm"><thead><tr>
-          {["Hesap","Tür","Sorumlu","Kurum","Kayıtlı bakiye","Kart limiti / son gün"].map((x)=><th className="p-2" key={x}>{x}</th>)}
+          {["Hesap","Tür","Kurum","Kayıtlı bakiye","Kart limiti / son gün"].map((x)=><th className="p-2" key={x}>{x}</th>)}
         </tr></thead><tbody>{data.accounts.map((a)=><tr key={a.id} className="border-t [&>td]:p-2">
-          <td>{a.label}</td><td>{kinds[a.kind]}</td><td>{a.owner_person_id?names.get(a.owner_person_id):"—"}</td>
+          <td>{a.label}</td><td>{kinds[a.kind]}</td>
           <td>{a.institution||"—"}</td><td>{summary?formatMoney(summary.balances.get(a.id)??BigInt(0),a.currency):"—"}</td>
           <td>{a.credit_limit?money(a.credit_limit,a.currency):"—"} / {a.due_day??"—"}</td>
         </tr>)}</tbody></table></div>
         <p className="mt-3 text-xs text-slate-500">Güvenlik için banka şifresi, CVV, kartın tamamı veya giriş bilgileri kaydedilmez.</p>
-      </section>}
-      {section==="assets" && <section className="rounded-xl border bg-white p-5">
-        <Caption>Gayrimenkuller, araçlar ve diğer varlıklar</Caption>
-        {canWrite && <form className="mb-4 grid gap-3 md:grid-cols-3" onSubmit={(e)=>{void createRecord(e,"family_assets");}}>
-          <Field label="Varlık adı"><input name="label" required minLength={2} maxLength={160} className={input} placeholder="Ör. Oturulan ev / aile aracı"/></Field>
-          <Field label="Varlık türü"><SelectOptions values={assetKinds} name="category"/></Field>
-          <Field label="Maliki"><OptionalPerson people={data.people}/></Field>
-          <Field label="Kullanan / oturan"><OptionalPerson people={data.people} name="used_by_person_id"/></Field>
-          <Field label="Açıklama (plaka/konum genel bilgisi)"><input name="detail" maxLength={500} className={input}/></Field>
-          <Field label="Para birimi"><CurrencySelect/></Field>
-          <Field label="Tahmini güncel değer (varsa)"><input name="estimated_value" inputMode="decimal" className={input}/></Field>
-          <Field label="Edinme tarihi"><input name="acquisition_date" type="date" className={input} max={today()}/></Field>
-          <button className={button} type="submit">Varlık ekle</button>
-        </form>}
-        <div className="grid gap-3 md:grid-cols-2">{data.assets.map((a)=><div className="rounded-lg border p-4" key={a.id}>
-          <strong>{a.label}</strong><p className="text-sm text-slate-600">{assetKinds[a.category]} · Malik: {a.owner_person_id?names.get(a.owner_person_id):"Belirtilmedi"} · Kullanıcı: {a.used_by_person_id?names.get(a.used_by_person_id):"Belirtilmedi"}</p>
-          <p className="mt-1 text-sm">{a.detail}</p><p className="mt-2 font-semibold">{money(a.estimated_value,a.currency)}</p>
-        </div>)}</div>
-        <p className="mt-4 text-xs text-slate-500">Mülkiyet, ödemeyi yapan kişi ve ilgili kurum faturası ayrı ilişkilendirilebilir. Tahmini değer banka ekspertizi veya tapu kaydı değildir.</p>
       </section>}
       {section==="obligations" && <section className="rounded-xl border bg-white p-5">
         <Caption>Elektrik, su, doğalgaz, internet, MTV, sigorta ve diğer ödemeler</Caption>
         {canWrite && <form className="mb-4 grid gap-3 md:grid-cols-3" onSubmit={(e)=>{void createRecord(e,"family_obligations");}}>
           <Field label="Ödeme / abonelik adı"><input name="label" required minLength={2} maxLength={180} className={input}/></Field>
           <Field label="Kategori"><SelectOptions values={obligationKinds} name="category"/></Field>
-          <Field label="Ödemeyi yapan"><OptionalPerson name="payer_person_id" people={data.people}/></Field>
           <Field label="İlgili araç/taşınmaz"><select name="asset_id" className={input}><option value="">Yok</option>{data.assets.map((a)=><option key={a.id} value={a.id}>{a.label}</option>)}</select></Field>
           <Field label="Ödeme hesabı/kartı"><select name="account_id" className={input}><option value="">Belirtilmedi</option>{data.accounts.map((a)=><option key={a.id} value={a.id}>{a.label}</option>)}</select></Field>
           <Field label="Kurum / sağlayıcı"><input name="provider" className={input} maxLength={160}/></Field>
@@ -461,10 +431,9 @@ export default function FamilyFinanceDashboard() {
           <button className={button} type="submit">Ödeme planı ekle</button>
         </form>}
         <div className="overflow-x-auto"><table className="w-full min-w-[42rem] text-left text-sm"><thead><tr>
-          {["Ödeme","Kategori/Kurum","Sorumlu","İlgili varlık","Sonraki beklenen vade","Tutar"].map((x)=><th className="p-2" key={x}>{x}</th>)}
+          {["Ödeme","Kategori/Kurum","İlgili varlık","Sonraki beklenen vade","Tutar"].map((x)=><th className="p-2" key={x}>{x}</th>)}
         </tr></thead><tbody>{upcoming.map((o)=><tr key={o.id} className="border-t [&>td]:p-2">
           <td>{o.label}</td><td>{obligationKinds[o.category as keyof typeof obligationKinds]??o.category} · {o.provider}</td>
-          <td>{o.payer_person_id?names.get(o.payer_person_id):"—"}</td>
           <td>{o.asset_id?assetNames.get(o.asset_id):"—"}</td>
           <td>{o.next} · {frequencies[o.frequency]}</td><td>{money(o.expected_amount,o.currency)}</td>
         </tr>)}</tbody></table></div>
@@ -479,7 +448,6 @@ export default function FamilyFinanceDashboard() {
         {canWrite && <form className="mb-4 grid gap-3 md:grid-cols-3" onSubmit={(e)=>{void createRecord(e,"family_transactions");}}>
           <Field label="İşlem türü"><SelectOptions values={expenseKinds} name="kind"/></Field>
           <Field label="Tarih"><input name="occurred_on" type="date" required max={today()} defaultValue={today()} className={input}/></Field>
-          <Field label="Kişi"><OptionalPerson name="person_id" people={data.people}/></Field>
           <Field label="Hesap/kart"><select name="account_id" className={input}><option value="">Hesapsız hareket</option>{data.accounts.map((a)=><option key={a.id} value={a.id}>{a.label} ({a.currency})</option>)}</select></Field>
           <Field label="Para birimi (seçilen hesapla aynı olmalı)"><CurrencySelect/></Field>
           <Field label="Tutar"><input name="amount" required inputMode="decimal" className={input} placeholder="1250.50"/></Field>
@@ -491,10 +459,10 @@ export default function FamilyFinanceDashboard() {
           <button className={button} type="submit">Hareket kaydet</button>
         </form>}
         <p className="mb-4 text-xs text-slate-500">Transfer yaparken çıkış ve giriş ayrı kaydedilir; iki transfer gelir/gider toplamını artırmaz. Aynı para birimindeki hesabı seçin. Kart harcaması kartın kayıtlı borcunu artırır, karta transfer borcu azaltır.</p>
-        <div className="overflow-x-auto"><table className="w-full min-w-[44rem] text-left text-sm"><thead><tr>{["Tarih","Tür","Kategori","Kişi/Hesap","İlgili ödeme/varlık","Tutar"].map((x)=><th className="p-2" key={x}>{x}</th>)}</tr></thead>
+        <div className="overflow-x-auto"><table className="w-full min-w-[44rem] text-left text-sm"><thead><tr>{["Tarih","Tür","Kategori","Hesap","İlgili ödeme/varlık","Tutar"].map((x)=><th className="p-2" key={x}>{x}</th>)}</tr></thead>
           <tbody>{monthTx.map((t)=><tr key={t.id} className="border-t [&>td]:p-2">
             <td>{t.occurred_on}</td><td>{expenseKinds[t.kind]}{t.reverses_transaction_id?" · Ters kayıt":data.transactions.some(row=>row.reverses_transaction_id===t.id)?" · Düzeltilmiş":""}</td><td>{t.category}<span className="block text-xs text-slate-500">{t.description}</span></td>
-            <td>{t.person_id?names.get(t.person_id):"—"} / {t.account_id?accountNames.get(t.account_id):"—"}</td>
+            <td>{t.account_id?accountNames.get(t.account_id):"—"}</td>
             <td>{t.obligation_id?obligationNames.get(t.obligation_id):t.asset_id?assetNames.get(t.asset_id):"—"}</td>
             <td>{money(String(t.amount),t.currency)}</td>
             <td>{canWrite&&!t.reverses_transaction_id&&!data.transactions.some(row=>row.reverses_transaction_id===t.id)&&
