@@ -54,7 +54,11 @@ export default function FamilyBillCenter({
    catch{return null;}
  },[ready,obligations,settlements,householdId,enabled,daysBefore]);
  const alerts=calendar?summarizeBillAlerts(calendar):null;
- const shown=calendar?.filter(x=>x.status!=="later").slice(0,40)??[];
+ const shown=calendar ? [
+   ...calendar.filter(x=>x.status==="overdue")
+     .sort((a,b)=>b.due_date.localeCompare(a.due_date)).slice(0,20),
+   ...calendar.filter(x=>x.status==="upcoming").slice(0,20),
+ ] : [];
  const selectedItem=calendar?.find(x=>x.obligation_id+":"+x.due_date===selected);
  const reversals=new Set(transactions.filter(t=>t.reverses_transaction_id).map(t=>t.reverses_transaction_id));
  const expenses=transactions.filter(t=>selectedItem&&t.kind==="expense"&&
