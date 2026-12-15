@@ -39,6 +39,7 @@ export default function BankStatementPreview({
   async function importCsv(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     if (!file) return;
+    setRows([]);
     setError("");
     setMessage("");
     try {
