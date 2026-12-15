@@ -89,9 +89,9 @@ CREATE TABLE public.audit_logs(
   action text,table_name text,record_id text,old_data jsonb,new_data jsonb);
 CREATE FUNCTION public.can_access_finance_journal(p_company_id uuid,p_post boolean)
 RETURNS boolean LANGUAGE sql STABLE AS
-$ SELECT EXISTS (SELECT 1 FROM public.company_memberships cm
+$journal$ SELECT EXISTS (SELECT 1 FROM public.company_memberships cm
     WHERE cm.company_id=p_company_id AND cm.user_id=auth.uid()
-    AND cm.role IN ('owner','admin') AND cm.is_active) $;
+    AND cm.role IN ('owner','admin') AND cm.is_active) $journal$;
 GRANT USAGE ON SCHEMA public,auth TO authenticated,anon;
 GRANT SELECT ON public.companies,public.company_memberships,
   public.departments,public.department_memberships,public.finance_accounts
