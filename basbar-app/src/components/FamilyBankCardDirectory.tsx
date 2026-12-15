@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {createClient} from "../lib/supabase/client";
-import {BANKS,cardLastFour,normalizeTurkishIban,maskedIban,type BankCode} from "../lib/family-bank";
+import {BANKS,cardLastFour,normalizeTurkishIban,maskedIban,guessLegacyBank,type BankCode} from "../lib/family-bank";
 import {sqlAmount,type FamilyCurrency} from "../lib/family-finance";
 type Person={id:string;display_name:string};
 type Account={id:string;label:string;kind:string;institution:string;owner_person_id:string|null;currency:FamilyCurrency;is_active:boolean;opening_balance:string};
@@ -155,7 +155,7 @@ export default function FamilyBankCardDirectory({
   {ready&&Object.entries(BANKS).map(([code,name])=>{
    const accountsAtBank=bankAccounts.filter(a=>{
     const d=details.find(x=>x.account_id===a.id);
-    return d?d.bank_code===code:a.institution.toLocaleLowerCase("tr").includes(name.toLocaleLowerCase("tr"));
+    return d?d.bank_code===code:guessLegacyBank(a.institution)===code;
    });
    if(!accountsAtBank.length)return null;
    return <div key={code} className="overflow-x-auto rounded-xl border bg-white">

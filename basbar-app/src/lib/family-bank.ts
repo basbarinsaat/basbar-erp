@@ -31,3 +31,14 @@ export function cardLastFour(pan:string):string{
 }
 export function maskedIban(s:string|null){return s?"TR•• •••• •••• •••• •••• "+s.slice(-4):"—";}
 export function maskedCard(last4:string|null){return last4?"•••• •••• •••• "+last4:"—";}
+
+export function guessLegacyBank(institution:string):BankCode{
+ const value=institution.toLocaleLowerCase("tr").replace(/[^a-zçğıöşü0-9]/g,"");
+ const checks:readonly [string,BankCode][]=[
+  ["garanti","garanti"],["yapıkredi","yapi_kredi"],["ziraat","ziraat"],
+  ["enpara","enpara"],["işbank","isbank"],["işbankası","isbank"],
+  ["akbank","akbank"],["vakıf","vakifbank"],["halk","halkbank"],
+  ["qnb","qnb"],["deniz","denizbank"],["teb","teb"],["kuveyt","kuveyt_turk"]
+ ];
+ return checks.find(([token])=>value.includes(token))?.[1]??"other";
+}
