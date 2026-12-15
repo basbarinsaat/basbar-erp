@@ -9,11 +9,17 @@ CREATE TABLE public.family_bill_settlements (
  transaction_id uuid NOT NULL,
  registered_by uuid NOT NULL REFERENCES auth.users(id),
  registered_at timestamptz NOT NULL DEFAULT now(),
- UNIQUE(household_id,obligation_id,due_date),
+ voided_at timestamptz,
+ void_reason text,
  UNIQUE(household_id,transaction_id),
+ CHECK ((voided_at IS NULL AND void_reason IS NULL) OR
+        (voided_at IS NOT NULL AND char_length(void_reason) BETWEEN 10 AND 200)),
  FOREIGN KEY(household_id,obligation_id) REFERENCES public.family_obligations(household_id,id),
  FOREIGN KEY(household_id,transaction_id) REFERENCES public.family_transactions(household_id,id)
 );
+CREATE UNIQUE INDEX family_bill_settlement_one_active_due
+ ON public.family_bill_settlements(household_id,obligation_id,due_date)
+ WHERE voided_at IS NULL;
 CREATE INDEX family_bill_settlements_household_idx
  ON public.family_bill_settlements(household_id,due_date DESC);
 ALTER TABLE public.family_bill_settlements ENABLE ROW LEVEL SECURITY;
@@ -109,3 +115,31 @@ REVOKE ALL ON FUNCTION public.register_family_bill_settlement(uuid,uuid,date,uui
  FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.register_family_bill_settlement(uuid,uuid,date,uuid)
  TO authenticated;
+
+-- If a paid expense is corrected later, the matching bill can no longer
+-- truthfully be shown as settled. Preserve its historical settlement row.
+CREATE FUNCTION public.invalidate_reversed_family_bill_settlement()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $fn$
+DECLARE v_id uuid;
+BEGIN
+ IF NEW.reverses_transaction_id IS NULL THEN RETURN NEW; END IF;
+ UPDATE public.family_bill_settlements
+ SET voided_at=now(),void_reason='Gider ters kayıt ile düzeltildi'
+ WHERE household_id=NEW.household_id AND transaction_id=NEW.reverses_transaction_id
+   AND voided_at IS NULL
+ RETURNING id INTO v_id;
+ IF v_id IS NOT NULL THEN
+  INSERT INTO public.family_change_audit(household_id,actor_id,record_table,record_id,
+    action,after_record)
+  VALUES(NEW.household_id,NEW.recorded_by,'family_bill_settlements',v_id,'update',
+    jsonb_build_object('voided_at',now(),'reason','source transaction reversed'));
+ END IF;
+ RETURN NEW;
+END $fn$;
+REVOKE ALL ON FUNCTION public.invalidate_reversed_family_bill_settlement()
+ FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER family_bill_reverse_guard
+ AFTER INSERT ON public.family_transactions
+ FOR EACH ROW WHEN (NEW.reverses_transaction_id IS NOT NULL)
+ EXECUTE FUNCTION public.invalidate_reversed_family_bill_settlement();
