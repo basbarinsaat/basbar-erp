@@ -16,6 +16,9 @@ on:
       - 'basbar-app/src/components/RealEstateManagement.tsx'
       - 'basbar-app/src/lib/family-asset-catalog.ts'
       - 'supabase/migrations/2026121523*.sql'
+      - 'supabase/tests/company_vehicle_invoice_plate_allocation.sql'
+      - 'supabase/tests/family_bank_statement_permissions.sql'
+      - 'basbar-app/src/components/ERPHouseholdProperties.tsx'
       - 'supabase/migrations/*family*'
       - 'supabase/migrations/*simple_family*'
       - 'basbar-app/src/app/page.tsx'
@@ -48,7 +51,7 @@ jobs:
           cache-dependency-path: basbar-app/package-lock.json
       - run: npm ci
       - name: Finance core and statement tests
-        run: node --experimental-strip-types --test test/family-finance.test.mjs test/family-statement.test.mjs test/family-bills.test.mjs test/family-ical.test.mjs
+        run: node --experimental-strip-types --test test/family-finance.test.mjs test/family-statement.test.mjs test/family-bills.test.mjs test/family-ical.test.mjs test/family-bank.test.mjs test/family-statement-reminders.test.mjs
       - name: TypeScript
         run: npx next typegen && npx tsc --noEmit
       - name: Lint
