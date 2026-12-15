@@ -41,6 +41,7 @@ CREATE TABLE public.family_assets (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  household_id uuid NOT NULL REFERENCES public.family_households(id) ON DELETE CASCADE,
  owner_person_id uuid,
+ used_by_person_id uuid,
  category text NOT NULL CHECK (category IN ('property','vehicle','other')),
  label text NOT NULL CHECK (char_length(btrim(label)) BETWEEN 2 AND 160),
  detail text NOT NULL DEFAULT '' CHECK (char_length(detail)<=500),
@@ -49,7 +50,8 @@ CREATE TABLE public.family_assets (
  acquisition_date date,
  created_at timestamptz NOT NULL DEFAULT now(),
  UNIQUE(household_id,id),
- FOREIGN KEY(household_id,owner_person_id) REFERENCES public.family_people(household_id,id)
+ FOREIGN KEY(household_id,owner_person_id) REFERENCES public.family_people(household_id,id),
+ FOREIGN KEY(household_id,used_by_person_id) REFERENCES public.family_people(household_id,id)
 );
 CREATE TABLE public.family_accounts (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),

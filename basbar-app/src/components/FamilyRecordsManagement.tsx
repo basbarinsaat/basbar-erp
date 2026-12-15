@@ -4,7 +4,7 @@ import { createClient } from "../lib/supabase/client";
 import { sqlAmount } from "../lib/family-finance";
 
 type Person={id:string;display_name:string;relationship:string};
-type Asset={id:string;label:string;detail:string;estimated_value:string|null;owner_person_id:string|null;currency:string;category:string};
+type Asset={id:string;label:string;detail:string;estimated_value:string|null;owner_person_id:string|null;used_by_person_id:string|null;currency:string;category:string};
 type Account={id:string;label:string;institution:string;credit_limit:string|null;statement_day:number|null;due_day:number|null;is_active:boolean;owner_person_id:string|null;currency:string;kind:string};
 type Obligation={id:string;label:string;provider:string;reference_hint?:string;expected_amount:string|null;frequency:string;next_due_date:string;is_active:boolean;payer_person_id:string|null;asset_id:string|null;account_id:string|null;currency:string};
 type FamilyRecords={people:Person[];assets:Asset[];accounts:Account[];obligations:Obligation[]};
@@ -58,6 +58,7 @@ export default function FamilyRecordsManagement({
         values.detail=get("detail");
         values.estimated_value=get("estimated_value")?sqlAmount(get("estimated_value")):null;
         values.owner_person_id=optional("owner_person_id");
+        values.used_by_person_id=optional("used_by_person_id");
       } else if(table==="family_accounts") {
         values.institution=get("institution");
         values.credit_limit=get("credit_limit")?sqlAmount(get("credit_limit")):null;
@@ -124,6 +125,8 @@ export default function FamilyRecordsManagement({
             <label className="grid gap-1 text-sm">Varlık adı<input name="label" required minLength={2} maxLength={160} defaultValue={item.label} className={field}/></label>
             <label className="grid gap-1 text-sm">Kayıtlı malik
               {lookupPerson("owner_person_id",item.owner_person_id)}</label>
+            <label className="grid gap-1 text-sm">Kullanan / oturan
+              {lookupPerson("used_by_person_id",item.used_by_person_id)}</label>
             <label className="grid gap-1 text-sm">Açıklama
               <input name="detail" className={field} maxLength={500} defaultValue={item.detail}/></label>
             <label className="grid gap-1 text-sm">Tahmini değer ({item.currency})

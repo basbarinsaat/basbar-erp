@@ -14,7 +14,7 @@ import {
 
 type Household = { id: string; name: string; base_currency: string; owner_user_id: string };
 type Person = { id: string; display_name: string; relationship: string };
-type Asset = { id: string; label: string; category: "property" | "vehicle" | "other"; owner_person_id: string | null; detail: string; currency: FamilyCurrency; estimated_value: string | null };
+type Asset = { id: string; label: string; category: "property" | "vehicle" | "other"; owner_person_id: string | null; used_by_person_id: string | null; detail: string; currency: FamilyCurrency; estimated_value: string | null };
 type Account = FamilyAccount & { owner_person_id: string | null; institution: string; credit_limit: string | null; due_day: number | null; statement_day: number | null; is_active: boolean };
 type Obligation = FamilyObligation & { payer_person_id: string | null; asset_id: string | null; account_id: string | null; category: string; provider: string };
 type Transaction = FamilyTransaction & { category: string; description: string; person_id: string | null; asset_id: string | null; obligation_id: string | null };
@@ -114,7 +114,7 @@ export default function FamilyFinanceDashboard() {
         const [people, assets, accounts, obligations, transactions, access] = await Promise.all([
           db.from("family_people").select("id,display_name,relationship")
             .eq("household_id",householdId).order("display_name").limit(2000),
-          db.from("family_assets").select("id,label,category,owner_person_id,detail,currency,estimated_value::text")
+          db.from("family_assets").select("id,label,category,owner_person_id,used_by_person_id,detail,currency,estimated_value::text")
             .eq("household_id",householdId).order("label").limit(2000),
           db.from("family_accounts").select("id,label,kind,owner_person_id,institution,currency,opening_balance::text,credit_limit::text,due_day,statement_day,is_active")
             .eq("household_id",householdId).order("label").limit(2000),
@@ -192,7 +192,7 @@ export default function FamilyFinanceDashboard() {
         row.display_name=get("display_name");row.relationship=get("relationship");
       } else if(table==="family_assets") {
         row.label=get("label");row.category=get("category");
-        row.owner_person_id=optional("owner_person_id");row.detail=get("detail");
+        row.owner_person_id=optional("owner_person_id");row.used_by_person_id=optional("used_by_person_id");row.detail=get("detail");
         row.currency=get("currency");
         row.estimated_value=get("estimated_value") ? sqlAmount(get("estimated_value")) : null;
         row.acquisition_date=optional("acquisition_date");
@@ -365,6 +365,7 @@ export default function FamilyFinanceDashboard() {
           <Field label="Varlık adı"><input name="label" required minLength={2} maxLength={160} className={input} placeholder="Ör. Oturulan ev / aile aracı"/></Field>
           <Field label="Varlık türü"><SelectOptions values={assetKinds} name="category"/></Field>
           <Field label="Maliki"><OptionalPerson people={data.people}/></Field>
+          <Field label="Kullanan / oturan"><OptionalPerson people={data.people} name="used_by_person_id"/></Field>
           <Field label="Açıklama (plaka/konum genel bilgisi)"><input name="detail" maxLength={500} className={input}/></Field>
           <Field label="Para birimi"><CurrencySelect/></Field>
           <Field label="Tahmini güncel değer (varsa)"><input name="estimated_value" inputMode="decimal" className={input}/></Field>
@@ -372,7 +373,7 @@ export default function FamilyFinanceDashboard() {
           <button className={button} type="submit">Varlık ekle</button>
         </form>}
         <div className="grid gap-3 md:grid-cols-2">{data.assets.map((a)=><div className="rounded-lg border p-4" key={a.id}>
-          <strong>{a.label}</strong><p className="text-sm text-slate-600">{assetKinds[a.category]} · Malik: {a.owner_person_id?names.get(a.owner_person_id):"Belirtilmedi"}</p>
+          <strong>{a.label}</strong><p className="text-sm text-slate-600">{assetKinds[a.category]} · Malik: {a.owner_person_id?names.get(a.owner_person_id):"Belirtilmedi"} · Kullanıcı: {a.used_by_person_id?names.get(a.used_by_person_id):"Belirtilmedi"}</p>
           <p className="mt-1 text-sm">{a.detail}</p><p className="mt-2 font-semibold">{money(a.estimated_value,a.currency)}</p>
         </div>)}</div>
         <p className="mt-4 text-xs text-slate-500">Mülkiyet, ödemeyi yapan kişi ve ilgili kurum faturası ayrı ilişkilendirilebilir. Tahmini değer banka ekspertizi veya tapu kaydı değildir.</p>

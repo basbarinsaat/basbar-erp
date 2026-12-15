@@ -54,7 +54,7 @@ CREATE POLICY family_obligations_update ON public.family_obligations
  FOR UPDATE TO authenticated USING(public.family_can_access(household_id,true))
  WITH CHECK(public.family_can_access(household_id,true));
 GRANT UPDATE(display_name,relationship) ON public.family_people TO authenticated;
-GRANT UPDATE(label,detail,estimated_value,acquisition_date,owner_person_id)
+GRANT UPDATE(label,detail,estimated_value,acquisition_date,owner_person_id,used_by_person_id)
  ON public.family_assets TO authenticated;
 GRANT UPDATE(label,institution,credit_limit,statement_day,due_day,is_active,owner_person_id)
  ON public.family_accounts TO authenticated;
