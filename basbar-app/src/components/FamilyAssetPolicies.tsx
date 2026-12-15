@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 import { cents, currencies, formatMoney, sqlAmount, type FamilyCurrency } from "../lib/family-finance";
+import {currentFamilyPolicies,familyPolicyWarnings,familyPolicyRemainingDays} from "../lib/family-policy-alerts";
 type Kind="traffic"|"casco"|"dask";
 type Policy={id:string;household_id:string;asset_id:string;policy_kind:Kind;
  insurer_name:string;policy_number:string;start_date:string;end_date:string;
@@ -9,16 +10,6 @@ type Policy={id:string;household_id:string;asset_id:string;policy_kind:Kind;
 const names:Record<Kind,string>={traffic:"Trafik sigortası",casco:"Kasko",dask:"DASK"};
 const input="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
 const day=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date());
-function daysUntil(end:string,now:string){return Math.floor((Date.parse(end+"T00:00:00Z")-Date.parse(now+"T00:00:00Z"))/86400000);}
-function newestPolicies(records:Policy[]){
- const map=new Map<string,Policy>();
- for(const p of records){
-  const key=p.asset_id+":"+p.policy_kind;
-  const existing=map.get(key);
-  if(!existing||p.end_date>existing.end_date)map.set(key,p);
- }
- return [...map.values()];
-}
 function money(p:Policy){
  try{return p.premium===null?"—":formatMoney(cents(String(p.premium)),p.currency);}
  catch{return "—";}
@@ -70,9 +61,8 @@ export default function FamilyAssetPolicies({
   }
   void load();return()=>{active=false;};
  },[db,householdId,assetId,revision]);
- const latest=useMemo(()=>newestPolicies(policies),[policies]);
- const warnings=latest.filter(p=>daysUntil(p.end_date,day())<=30)
-  .sort((a,b)=>a.end_date.localeCompare(b.end_date));
+ const latest=useMemo(()=>currentFamilyPolicies(policies),[policies]);
+ const warnings=familyPolicyWarnings(latest,day(),30);
  const selected=policies.find(p=>p.id===editing);
  const nameById=new Map(assets.map(a=>[a.id,a.label]));
  async function save(e:FormEvent<HTMLFormElement>){
@@ -116,7 +106,7 @@ export default function FamilyAssetPolicies({
   {loading&&<p role="status" className="text-sm">Sigortalar yükleniyor…</p>}
   {!!warnings.length&&<div className="space-y-2">
    {warnings.map(p=>{
-     const diff=daysUntil(p.end_date,day());
+     const diff=familyPolicyRemainingDays(p.end_date,day());
      return <p key={p.id} role="status" className={"rounded-lg border p-3 text-sm "+(diff<0?"border-red-200 text-red-800":"border-amber-200 text-amber-900")}>
       <strong>{names[p.policy_kind]}</strong> · {nameById.get(p.asset_id)??"Varlık"} ·
       {p.insurer_name} · {p.end_date} · {diff<0?"Süresi doldu":diff===0?"Bugün sona eriyor":diff+" gün kaldı"}
