@@ -72,3 +72,15 @@ Bu düzeltme **ilerideki taze kurulumlar** içindir. İzole test DB'sinde
 önceki migration zaten uygulanmış olup banka arşivi migration'ının
 koruyucu REVOKE'u da yürürlüktedir. Halihazırda canlı Supabase projesine
 proje/banka/çek şeması kurulmamış, gerçek mali kayıt değiştirilmemiştir.
+
+## 15 Aralık 2026 — Belirsiz ekstre aktarımı için tekrar-gönderim kilidi
+
+Banka ve Kasa içindeki `BankStatementImportPanel` mevcut işlevinde bir önemli koruma daha kazandı:
+
+- Eşzamanlı iki kaydetme isteği bileşen içindeki senkron `writeLock` ile engellenir; yalnız React `busy` durumuna güvenilmez.
+- PostgreSQL kesin retleri (`42501`, `22023`, `23505`) diğer bağlantı ve sunucu yanıtı belirsizliklerinden ayrılır.
+- Ağ kopması, zaman aşımı, eksik yanıt veya bozuk RPC onayı sonrasında **aynı dosyanın yeniden gönderimi kilitlenir**. Önce şirket, banka hesabı, para birimi ve dosya SHA-256 kapsamlı, RLS denetimli arşiv sorgusu yapılır.
+- Arşiv kaydı varsa dosya yeniden gönderilmez. Sorgu başarısızsa kilit açılmaz. Kayıt bulunmazsa bu, önceki isteğin tamamlanmadığının kesin kanıtı sayılmaz; kullanıcı arşivi ayrıca incelediğini belirterek yeni dosya seçebilir, otomatik tekrar denemesi yapılmaz.
+- Yeni `bank-statement-import-validation` regresyon testleri kesin ret ile belirsiz sonucu ayırır ve arayüz güvenlik şartlarını korur.
+- **Canlı üretim kapsamı:** 15.12.2026 itibarıyla `finance_bank_statement_imports` ve `finance_bank_statement_rows` tabloları henüz kurulu değil. Canlıya banka arşivi migration'ı uygulanmadı; finansal kayıt eklenmedi, silinmedi veya değiştirilmedi. Bunun için ayrı şema/güvenlik incelemesi ve açık yayın onayı gerekir.
+
