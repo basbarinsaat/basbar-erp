@@ -93,7 +93,8 @@ CREATE POLICY company_vehicle_expenses_read ON public.company_vehicle_expenses
  FOR SELECT TO authenticated USING(public.can_read_properties(company_id));
 CREATE POLICY company_vehicle_expenses_insert ON public.company_vehicle_expenses
  FOR INSERT TO authenticated WITH CHECK(
-  public.can_manage_properties(company_id) AND recorded_by=auth.uid());
+  public.can_manage_properties(company_id) AND recorded_by=auth.uid()
+  AND source='manual');
 REVOKE ALL ON public.company_vehicle_expenses FROM PUBLIC,anon,authenticated,service_role;
 GRANT SELECT,INSERT ON public.company_vehicle_expenses TO authenticated;
 
