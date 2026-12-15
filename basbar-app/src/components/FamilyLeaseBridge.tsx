@@ -85,20 +85,20 @@ export default function FamilyLeaseBridge({
    if(res.error||!res.data)throw Error("Draft denied");
    setNotice("Tek girişle ERP Kira Sözleşmeleri modülünde TASLAK sözleşme oluştu. Şirket kira yönetiminde kontrol/aktivasyon gerekir.");
    setConfirmed(false);setVersion(v=>v+1);form.reset();
-  }catch{setError("ERP'de kira taslağı oluşturulamadı. Mevcut sözleşme, kiracı ve şirket kira yönetimi yetkisini kontrol edin.");}
+  }catch{setError("ERP&apos;de kira taslağı oluşturulamadı. Mevcut sözleşme, kiracı ve şirket kira yönetimi yetkisini kontrol edin.");}
   finally{busy.current=false;}
  }
  return <section className="space-y-3 rounded-xl border bg-white p-4">
   <h3 className="text-lg font-semibold">ERP Kira Yönetimi bağlantısı</h3>
   <p className="text-xs text-slate-600">
    Aile gayrimenkulüyle aynı olan şirket taşınmazını bir kez seçin.
-   ERP'de mevcut kira sözleşmesi varsa kiracı ve kira bedeli burada otomatik görünür.
+   ERP&apos;de mevcut kira sözleşmesi varsa kiracı ve kira bedeli burada otomatik görünür.
    Kira tutarını aile ekranına ikinci kez yazmanız gerekmez.
    Yalnız yetkili olduğunuz şirket kayıtları listelenir.
   </p>
   {loading&&<p role="status">Yetkili ERP taşınmazları yükleniyor…</p>}
   {!matched&&!loading&&<div className="space-y-2">
-   <label className="grid gap-1 text-sm">ERP'deki karşılık gelen taşınmazı seç
+   <label className="grid gap-1 text-sm">ERP&apos;deki karşılık gelen taşınmazı seç
     <select className={input} value={mapping} onChange={e=>setMapping(e.target.value)}>
      <option value="">Şirket taşınmazı seç</option>
      {properties.map(p=><option key={p.id} value={p.id}>{p.property_code} · {p.name}</option>)}
@@ -122,7 +122,7 @@ export default function FamilyLeaseBridge({
    {!activeLease&&canWrite&&<form onSubmit={e=>{void draft(e);}} className="grid gap-3 sm:grid-cols-2">
     <h4 className="font-semibold sm:col-span-2">Yeni ERP kira sözleşmesi taslağı</h4>
     <p className="text-xs text-slate-600 sm:col-span-2">
-     ERP'de bu taşınmaz için aktif/taslak kira bulunamadı. Kiracıyı seçip kira bedelini
+     ERP&apos;de bu taşınmaz için aktif/taslak kira bulunamadı. Kiracıyı seçip kira bedelini
      yalnız burada bir kez girerseniz şirketin mevcut Kira Sözleşmeleri modülüne taslak olarak işlenir.
      Taslak otomatik tahakkuk veya tahsilat oluşturmaz.
     </p>
@@ -147,7 +147,7 @@ export default function FamilyLeaseBridge({
     </label>
     <button type="submit" disabled={!confirmed||!eligibleTenants.length}
      className="rounded-lg bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-50 sm:col-span-2">
-     ERP Kira Sözleşmeleri'ne taslak kaydet
+     ERP Kira Sözleşmeleri&apos;ne taslak kaydet
     </button>
    </form>}
   </>}
