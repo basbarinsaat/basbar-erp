@@ -29,6 +29,8 @@ BEGIN
  THEN RAISE EXCEPTION 'Rent amount, date or currency invalid' USING ERRCODE='22023'; END IF;
  IF p_currency <> asset.currency THEN
   RAISE EXCEPTION 'Personal property and lease currencies differ' USING ERRCODE='22023'; END IF;
+ -- Serialize simultaneous drafts for the same corporate property.
+ PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(asset.erp_property_id::text,0));
  SELECT id INTO existing FROM public.lease_contracts
  WHERE company_id=company AND property_id=asset.erp_property_id
    AND status IN ('active','draft') LIMIT 1 FOR UPDATE;
