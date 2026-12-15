@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useMemo, useRef, useState, type ChangeEvent } from "react";
 import {
   parseStatementCsv,
   suggestBankReconciliation,
@@ -30,6 +30,7 @@ export default function BankStatementPreview({
   const [rows, setRows] = useState<StatementRow[]>([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const fileRequestVersion = useRef(0);
 
   const report = useMemo(
     () => suggestBankReconciliation(payments, rows, companyId, asOf),
@@ -37,6 +38,7 @@ export default function BankStatementPreview({
   );
 
   async function importCsv(event: ChangeEvent<HTMLInputElement>) {
+    const requestVersion = ++fileRequestVersion.current;
     const file = event.currentTarget.files?.[0];
     if (!file) return;
     setRows([]);
@@ -47,11 +49,13 @@ export default function BankStatementPreview({
         throw new Error("Dosya 1 MB sınırını aşıyor; küçük bir dönem seçin.");
       }
       const parsed = parseStatementCsv(await file.text(), companyId);
+      if (requestVersion !== fileRequestVersion.current) return;
       setRows(parsed);
       setMessage(
         parsed.length + " ekstre hareketi yalnızca tarayıcı belleğinde inceleniyor.",
       );
     } catch (e) {
+      if (requestVersion !== fileRequestVersion.current) return;
       setError(e instanceof Error ? e.message : "Ekstre dosyası okunamadı.");
     } finally {
       event.currentTarget.value = "";
@@ -59,6 +63,7 @@ export default function BankStatementPreview({
   }
 
   function loadExample() {
+    fileRequestVersion.current += 1;
     if (!payments.length) {
       setError("Önce yukarıdaki örnek maliyet ve ödeme senaryosunu yükleyin.");
       return;
@@ -131,6 +136,7 @@ export default function BankStatementPreview({
           type="button"
           className="rounded-lg border border-slate-400 px-3 py-2 text-sm"
           onClick={() => {
+            fileRequestVersion.current += 1;
             setRows([]);
             setError("");
             setMessage("Banka ön izlemesi temizlendi.");
