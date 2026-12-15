@@ -52,6 +52,13 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'Invalid maturity accepted'; END IF;
  denied:=false;
  BEGIN
+   PERFORM public.register_finance_instrument(
+     ca,'cheque','received','INS-000005','Müşteri A',null,
+     current_day,current_day+10,'TRY',100.001,'Küsurat kontrolü');
+ EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'Fractional precision was silently rounded'; END IF;
+ denied:=false;
+ BEGIN
    PERFORM public.cancel_finance_instrument(ca,instrument,'kısa');
  EXCEPTION WHEN invalid_parameter_value THEN denied:=true; END;
  IF NOT denied THEN RAISE EXCEPTION 'Short cancel reason accepted'; END IF;
