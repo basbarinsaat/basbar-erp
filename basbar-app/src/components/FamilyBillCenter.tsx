@@ -35,7 +35,7 @@ export default function FamilyBillCenter({
        const [s,p]=await Promise.all([
          db.from("family_bill_settlements")
            .select("id,household_id,obligation_id,due_date,transaction_id")
-           .eq("household_id",householdId).order("due_date",{ascending:false}).limit(5001),
+           .eq("household_id",householdId).is("voided_at",null).order("due_date",{ascending:false}).limit(5001),
          db.from("family_reminder_preferences").select("days_before,enabled")
            .eq("household_id",householdId).eq("user_id",userId).maybeSingle(),
        ]);
