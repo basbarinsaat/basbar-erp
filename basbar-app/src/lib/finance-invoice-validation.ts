@@ -150,3 +150,15 @@ export function summarizeCounterpartyOpenInvoices(
     left.id.localeCompare(right.id));
   return { rows, totalCents, overdueCents };
 }
+
+// Bir faturaya yalnızca aynı hesap ve cari türündeki ödeme fişi bağlanabilir.
+// Bu bir kullanıcı deneyimi filtresidir; nihai yetki ve mahsup doğrulaması
+// sunucunun company_id / account_code / kind kontrollerinde kalmalıdır.
+export function eligibleInvoicePaymentSources(
+  invoice: Pick<InvoiceOverviewItem, "account_code" | "kind">,
+  sources: readonly (InvoiceOverviewSource & { available: string })[],
+) {
+  return sources.filter((source) =>
+    source.account_code === invoice.account_code && source.kind === invoice.kind,
+  );
+}
