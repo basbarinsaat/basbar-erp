@@ -3,20 +3,22 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 import Link from "next/link";
+import FamilyFinanceOperations from "./FamilyFinanceOperations";
+import FamilyPendingInvites from "./FamilyPendingInvites";
 import {
   cents, currencies, formatMoney, nextFamilyDue, sqlAmount,
   summarizeFamily, type FamilyAccount, type FamilyObligation,
   type FamilyTransaction, type FamilyCurrency,
 } from "../lib/family-finance";
 
-type Household = { id: string; name: string; base_currency: string };
+type Household = { id: string; name: string; base_currency: string; owner_user_id: string };
 type Person = { id: string; display_name: string; relationship: string };
 type Asset = { id: string; label: string; category: "property" | "vehicle" | "other"; owner_person_id: string | null; detail: string; currency: FamilyCurrency; estimated_value: string | null };
 type Account = FamilyAccount & { owner_person_id: string | null; institution: string; credit_limit: string | null; due_day: number | null; statement_day: number | null; is_active: boolean };
 type Obligation = FamilyObligation & { payer_person_id: string | null; asset_id: string | null; account_id: string | null; category: string; provider: string };
 type Transaction = FamilyTransaction & { category: string; description: string; person_id: string | null; asset_id: string | null; obligation_id: string | null };
 type Data = { people: Person[]; assets: Asset[]; accounts: Account[]; obligations: Obligation[]; transactions: Transaction[] };
-type Section = "overview" | "people" | "accounts" | "assets" | "obligations" | "transactions";
+type Section = "overview" | "people" | "accounts" | "assets" | "obligations" | "transactions" | "budget";
 const initialData: Data = { people: [], assets: [], accounts: [], obligations: [], transactions: [] };
 const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
 const button = "rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
@@ -70,6 +72,7 @@ export default function FamilyFinanceDashboard() {
   const [message, setMessage] = useState("");
   const [version, setVersion] = useState(0);
   const [month, setMonth] = useState(yyyymm);
+  const [householdRefresh, setHouseholdRefresh] = useState(0);
   const busy = useRef(false);
 
   useEffect(() => {
@@ -83,7 +86,7 @@ export default function FamilyFinanceDashboard() {
       }
       setUserId(auth.data.user.id);
       const rows = await db.from("family_households")
-        .select("id,name,base_currency").order("created_at", { ascending: true });
+        .select("id,name,base_currency,owner_user_id").order("created_at", { ascending: true });
       if (!active) return;
       if (rows.error) {
         setError("Aile finans veritabanı henüz kurulmadı veya erişim yetkiniz bulunmuyor.");
@@ -97,7 +100,7 @@ export default function FamilyFinanceDashboard() {
     }
     void start();
     return () => { active = false; };
-  }, [db]);
+  }, [db,householdRefresh]);
 
   useEffect(() => {
     if (!householdId || !userId) return;
@@ -163,7 +166,7 @@ export default function FamilyFinanceDashboard() {
     try {
       const result=await db.rpc("create_family_household",{p_name:value});
       if(result.error||!result.data) throw Error("Aile oluşturulamadı.");
-      const h={id:String(result.data),name:value,base_currency:"TRY"};
+      const h={id:String(result.data),name:value,base_currency:"TRY",owner_user_id:userId};
       setHouseholds((old)=>[...old,h]);
       setHouseholdId(h.id);
       setMessage("Özel aile finans alanı oluşturuldu. Şirket kayıtlarından tamamen ayrıdır.");
@@ -249,6 +252,7 @@ export default function FamilyFinanceDashboard() {
     {code:"overview",title:"Genel durum"},{code:"people",title:"Aile bireyleri"},
     {code:"accounts",title:"Banka ve kartlar"},{code:"assets",title:"Araç ve taşınmazlar"},
     {code:"obligations",title:"Faturalar ve ödemeler"},{code:"transactions",title:"Gelir-gider"},
+    {code:"budget",title:"Bütçe ve aile paylaşımı"},
   ];
 
   return <main className="mx-auto max-w-7xl space-y-5 p-4 text-slate-900 md:p-8">
@@ -274,6 +278,7 @@ export default function FamilyFinanceDashboard() {
         <button type="submit" className={button}>Aile oluştur</button>
       </form>
     </div>}
+    {userId && <FamilyPendingInvites userId={userId} onAccepted={()=>setHouseholdRefresh(n=>n+1)}/>}
     {householdId && <div className="flex flex-wrap gap-2">
       {sections.map((s)=><button key={s.code} type="button"
         className={"rounded-lg border px-3 py-2 text-sm " + (section===s.code?"bg-slate-900 text-white":"bg-white")}
@@ -313,6 +318,10 @@ export default function FamilyFinanceDashboard() {
           </div>
         </div>
       </section>}
+      {section==="budget" && household && <FamilyFinanceOperations
+        key={householdId+":"+month} householdId={householdId} householdName={household.name}
+        userId={userId} ownerId={household.owner_user_id} canWrite={canWrite}
+        month={month} records={data} onRefresh={()=>setVersion(n=>n+1)} />}
       {section==="people" && <section className="rounded-xl border bg-white p-5">
         <Caption>Aile bireyleri ve mali sorumlulukları</Caption>
         {canWrite && <form className="mb-4 grid gap-3 md:grid-cols-3" onSubmit={(e)=>{void createRecord(e,"family_people");}}>
