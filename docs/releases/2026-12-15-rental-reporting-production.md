@@ -55,3 +55,7 @@ Kurulumdan sonra Supabase güvenlik danışmanı üç yeni RPC için uyarı üre
 
 **Canlı kira raporları dağıtımı ve temel canlı çalışma/yetki kontrolleri: BAŞARILI.**
 Kullanıcı arayüzünün giriş oturumuyla uçtan uca kontrolü ayrıca yapılmalıdır.
+
+## Kullanıcı arayüzü kabulü — 15 Aralık 2026
+
+Kullanıcı, BAŞBAR ERP geliştirme önizlemesindeki kira ve gayrimenkul ekranlarını inceledikten sonra sohbet içinde **“herşey yerinde ve doğru”** diyerek mevcut görünümün ve kontrol ettiği işlevlerin doğru olduğunu bildirdi. Bu, kullanıcı tarafından gerçekleştirilen arayüz kabulüdür; asistan tarafından bağımsız tarayıcı otomasyonu veya gerçek banka dekontu mutabakatı yapıldığı anlamına gelmez. Kira tahsilatlarının banka kanıtı olmadan fiilen tahsil edilmiş sayılmaması ve diğer mali modüllerin bağımsız kabul kapsamları değişmemiştir.
