@@ -160,3 +160,9 @@ Proje maliyet defteri şeması ile `supabase/tests/construction_project_cost_led
 \`supabase/tests/finance_bank_statement_imports.sql\` sentetik testleri izole Supabase projesi \`vfdrmkxttwtolotxjcso\` üzerinde önceki proje defteri migration'ı + yeni banka import migration'ı + sentetik A/B şirketleri ile tek transaction \`BEGIN;... ROLLBACK;\` olarak çalıştırıldı; SQL hata döndürmedi. Doğrulananlar: yeni dosyada iki satır, aynı dosyanın tekrar yüklenmesi, farklı dosyada aynı banka hareketinin yeniden kullanılabilmesi fakat yeniden yazılmaması, aynı işlem numarası farklı içerikle geldiğinde reddetme, aynı dosya SHA ile farklı içerik engeli, farklı banka hesaplarının ayrı tutulması, dosya içi mükerrer satır, bilinmeyen hesap/boş dosya reddi, FIN/BNK yetkilendirme, şirketler arası veri izolasyonu, viewer doğrudan yazma yasağı ve banka importunun muhasebe fişi veya proje ödemesi oluşturmadığı. Önceki serbest metin referanslı çek kapatma RPC'sinin authenticated izni kaldırıldığı da test edildi.
 
 Bu testler banka kaynağının doğruluğunu, gerçek giriş/kullanıcı oturumunu, tarayıcıda CSV'nin UTF-8 çözümünü, banka API entegrasyonunu veya muhasebe mutabakatını doğrulamaz. Canlı projeye migration uygulanmadı. CI Node.js / Next.js sonuçları GitHub Actions üzerinden ayrıca kontrol edilmelidir.
+
+## 15 Aralık 2026 — Banka ekstreleri ek regresyon senaryoları
+
+- `supabase/tests/finance_bank_statement_imports.sql` dosyasına üç negatif vaka eklendi: sıfır tutarlı hareket, desteklenmeyen GBP para birimi ve gelecek tarihli banka hareketi.
+- Reddedilen aktarımın ekstre başlığı/satırı bırakmaması; muhasebe fişi ya da proje maliyet ödemesi üretmemesi ayrıca kontrol ediliyor.
+- **Çalıştırma durumu: Bekliyor.** Bu değişiklik GitHub geliştirme dalına kaydedildi; izole Supabase/PostgreSQL üzerinde test yürütülmedi. Dolayısıyla geçti olarak raporlanmıyor. Canlı Supabase şeması veya finansal kayıtlar değiştirilmedi.
