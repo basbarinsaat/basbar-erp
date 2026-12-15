@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { createClient } from "../lib/supabase/client";
 import CompanyManagement from "../components/CompanyManagement";
 import PropertyManagement from "../components/PropertyManagement";
@@ -259,6 +260,13 @@ export default function Home() {
           </button>
         ))}
 
+        <Link
+          href="/family"
+          className="mt-4 mb-3 flex items-center gap-3 w-full rounded-lg border border-[#c9a66b]/50 px-3 py-3 text-left text-sm text-[#e5c78c] hover:bg-white/10"
+        >
+          <House size={18} />
+          Aile ve Kişisel Finans
+        </Link>
         <div className="border-t border-white/10 mt-6 pt-5">
           <p className="text-sm font-semibold">{userName}</p>
           <p className="text-xs text-[#c9a66b] mt-1">{role}</p>
