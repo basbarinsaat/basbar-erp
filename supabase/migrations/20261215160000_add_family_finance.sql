@@ -66,6 +66,7 @@ CREATE TABLE public.family_accounts (
  is_active boolean NOT NULL DEFAULT true,
  created_at timestamptz NOT NULL DEFAULT now(),
  UNIQUE(household_id,id),
+ UNIQUE(household_id,id,currency),
  FOREIGN KEY(household_id,owner_person_id) REFERENCES public.family_people(household_id,id)
 );
 CREATE TABLE public.family_obligations (
@@ -85,9 +86,10 @@ CREATE TABLE public.family_obligations (
  is_active boolean NOT NULL DEFAULT true,
  created_at timestamptz NOT NULL DEFAULT now(),
  UNIQUE(household_id,id),
+ UNIQUE(household_id,id,currency),
  FOREIGN KEY(household_id,payer_person_id) REFERENCES public.family_people(household_id,id),
  FOREIGN KEY(household_id,asset_id) REFERENCES public.family_assets(household_id,id),
- FOREIGN KEY(household_id,account_id) REFERENCES public.family_accounts(household_id,id)
+ FOREIGN KEY(household_id,account_id,currency) REFERENCES public.family_accounts(household_id,id,currency)
 );
 CREATE TABLE public.family_transactions (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -108,8 +110,8 @@ CREATE TABLE public.family_transactions (
  UNIQUE(household_id,id),
  UNIQUE(household_id,external_ref),
  FOREIGN KEY(household_id,person_id) REFERENCES public.family_people(household_id,id),
- FOREIGN KEY(household_id,account_id) REFERENCES public.family_accounts(household_id,id),
- FOREIGN KEY(household_id,obligation_id) REFERENCES public.family_obligations(household_id,id),
+ FOREIGN KEY(household_id,account_id,currency) REFERENCES public.family_accounts(household_id,id,currency),
+ FOREIGN KEY(household_id,obligation_id,currency) REFERENCES public.family_obligations(household_id,id,currency),
  FOREIGN KEY(household_id,asset_id) REFERENCES public.family_assets(household_id,id)
 );
 CREATE INDEX family_transactions_date_idx ON public.family_transactions(household_id,occurred_on DESC);
