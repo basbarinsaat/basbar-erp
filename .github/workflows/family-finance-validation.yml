@@ -42,4 +42,8 @@ jobs:
       - name: Lint
         run: npm run lint
       - name: Build
+        # CI-only placeholders. No database request or production credentials in CI.
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-public-placeholder-only
         run: npm run build
