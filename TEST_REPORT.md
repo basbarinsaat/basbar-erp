@@ -173,3 +173,11 @@ Bu testler banka kaynağının doğruluğunu, gerçek giriş/kullanıcı oturumu
 - Şirket veya para birimi değiştiğinde bekleyen dosya ve onay temizleniyor. Kaydetmeden hemen önce seçilen şirket/hesap/döviz ile dosyadaki her satır yeniden karşılaştırılıyor; uyuşmazlıkta işlem reddediliyor.
 - GitHub commit: `f420adba86d10e9776cd07039651646886006bb3`.
 - **Doğrulama bekliyor:** React tarayıcı testi, lint, tip kontrolü, derleme ve izole PostgreSQL testleri bu oturumda çalıştırılamadı. Bu not test başarısı beyanı değildir. Canlı ortam değiştirilmedi.
+
+## 15 Aralık 2026 — Banka ve Ekstre modülü doğrulama sonucu
+
+- GitHub Actions koşusu [#867](https://github.com/basbarinsaat/basbar-erp/actions/runs/49533694371), `86736b9d2209f5acf3b3f696657b896586e05c51` commit'inde **başarılı**: `npm ci`, `npm test` (38/38), `npm run typecheck`, `npm run lint`, `npm run build`.
+- `supabase/tests/finance_bank_statement_imports.sql` dosyası yalnız `basbar-erp-test` projesinde, çakışmaları önlemek için farklı geçici UUID/e-posta/şirket kodları ile `BEGIN; ... ROLLBACK;` içinde çalıştırıldı; istisna oluşmadan tamamlandı.
+- SQL senaryoları ilk dosya aktarımı, idempotent tekrar, tutar çelişkisi, dosya özeti uyuşmazlığı, farklı banka hesapları, geçersiz/boş kayıtlar, mükerrer hareketler, FIN/BNK yetkileri, şirket izolasyonu ve manuel çek kapatma yetkisinin reddini kapsar. Yeni negatif senaryolar sıfır tutar, GBP ve gelecek tarihtir.
+- ROLLBACK sonrası geçici test şirketi ve geçici test kullanıcısı sayısı sıfır olarak doğrulandı. Mevcut test ortamındaki ekstre arşivleri korunmuştur.
+- **Kapsam sınırı:** Test ortamındaki korumalar doğrulandı; canlı veritabanına migration uygulanmadı, gerçek banka teyidi sağlanmadı, otomatik çek ödeme onayı açılmadı. Canlıya geçiş için ayrıca kontrollü onay ve doğrulama gerekir.
