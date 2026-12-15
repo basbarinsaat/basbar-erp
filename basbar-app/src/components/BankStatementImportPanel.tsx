@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type ChangeEvent } from "react";
 import { createClient } from "../lib/supabase/client";
-import { parseStatementCsv, type MoneyCurrency, type StatementRow } from "../lib/bank-reconciliation";
+import { parseStatementCsv, type StatementRow } from "../lib/bank-reconciliation";
 import { formatCents, parseTryCents } from "../lib/tcmb-fx";
 
 type Account = {
@@ -84,15 +84,6 @@ export default function BankStatementImportPanel({
   const [imports, setImports] = useState<Batch[]>([]);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
-
-  // A staged file belongs to exactly one company, account and currency.
-  // Clear it when any of those selections changes.
-  useEffect(() => {
-    setFile(null);
-    setApproved(false);
-    setSelectedAccount("");
-    setInfo("");
-  }, [companyId, currency]);
 
   useEffect(() => {
     let active = true;
