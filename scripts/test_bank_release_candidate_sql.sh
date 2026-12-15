@@ -135,10 +135,32 @@ BEGIN
     (ack->>'inserted')::int<>0 THEN RAISE EXCEPTION 'Replay created duplicate'; END IF;
  denied:=false;
  BEGIN
+   PERFORM public.import_finance_bank_statement(
+     ca,'102.01','TRY','TAMPER.csv',repeat('e',64),
+     jsonb_build_array(jsonb_build_object(
+       'transaction_id','BANK-000001','date','2026-12-10',
+       'signed_amount','-125.26','description','CHANGED')));
+ EXCEPTION WHEN unique_violation THEN denied:=true;
+ END;
+ IF NOT denied THEN RAISE EXCEPTION 'Conflicting bank transaction ID accepted'; END IF;
+ denied:=false;
+ BEGIN
   PERFORM public.import_finance_bank_statement(cb,'102.01','TRY','CROSS.csv',repeat('b',64),rows);
  EXCEPTION WHEN insufficient_privilege THEN denied:=true;
  END;
  IF NOT denied THEN RAISE EXCEPTION 'Cross company owner wrote import'; END IF;
+ PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000202',true);
+ IF EXISTS (SELECT 1 FROM public.finance_bank_statement_rows WHERE company_id=ca)
+ THEN RAISE EXCEPTION 'B owner read A company bank row'; END IF;
+ IF public.can_access_bank_statement(ca,true) IS DISTINCT FROM false
+ THEN RAISE EXCEPTION 'B owner gained A company import permission'; END IF;
+ ack:=public.import_finance_bank_statement(cb,'102.01','USD','B_USD.csv',
+   repeat('9',64),jsonb_build_array(jsonb_build_object(
+     'transaction_id','BANK-000002','date','2026-12-10',
+     'signed_amount','25.01','description','INDEPENDENT USD')));
+ IF (ack->>'inserted')::int<>1 THEN RAISE EXCEPTION 'Company B USD import failed'; END IF;
+ IF EXISTS (SELECT 1 FROM public.finance_bank_statement_rows WHERE company_id=ca)
+ THEN RAISE EXCEPTION 'B sees A while reading own USD bank archive'; END IF;
  PERFORM set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000203',true);
  denied:=false;
  BEGIN
