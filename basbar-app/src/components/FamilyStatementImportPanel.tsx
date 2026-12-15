@@ -29,6 +29,29 @@ export default function FamilyStatementImportPanel({
  const [accountId,setAccountId]=useState("");
  const [staged,setStaged]=useState<Staged|null>(null);
  const [approved,setApproved]=useState(false);
+ const [cycle,setCycle]=useState<1|3>(1);
+ const [period,setPeriod]=useState("");
+ const [pendingReceipt,setPendingReceipt]=useState<{
+  accountId:string;periodStart:string;periodEnd:string;refs:string[];cycle:1|3;
+ }|null>(null);
+ function coverage(){
+   if(!/^\\d{4}-\\d{2}$/.test(period))throw Error("Ekstrenin kapsadığı ilk ayı seçin.");
+   const start=period+"-01";
+   const [y,m]=period.split("-").map(Number);
+   if(m<1||m>12||y<2000)throw Error("Geçersiz ekstre dönemi");
+   const end=new Date(Date.UTC(y,m-1+cycle,0)).toISOString().slice(0,10);
+   if(end>today())throw Error("Gelecekte biten ekstre dönemini kapatamazsınız.");
+   return {start,end};
+ }
+ async function confirmReceipt(p:{accountId:string;periodStart:string;periodEnd:string;refs:string[];cycle:1|3}){
+  const result=await db.rpc("confirm_family_statement_import",{
+   p_household_id:householdId,p_account_id:p.accountId,
+   p_period_start:p.periodStart,p_period_end:p.periodEnd,
+   p_external_refs:p.refs,p_cycle_months:p.cycle,
+  });
+  if(result.error||!result.data)throw Error("Hareketler kaydedildi fakat ekstre dönemi takip kaydı tamamlanamadı. Aynı CSV'yi tekrar yüklemeyin; aşağıdaki 'Dönemi doğrula' düğmesini kullanın.");
+ }
+
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
  const [message,setMessage]=useState("");
@@ -56,6 +79,9 @@ export default function FamilyStatementImportPanel({
      const text=await file.text();
      if(selectionVersion.current!==request)return;
      const lines=parseFamilyStatementCsv(text,selected.currency,today());
+     const {start,end}=coverage();
+     if(lines.some(line=>line.date<start||line.date>end))
+       throw Error("CSV işlemlerinin tamamı seçilen 1 veya 3 aylık dönemde olmalı.");
      setStaged({account:selected,name:file.name,lines});
      setMessage(lines.length+" işlem yerel olarak doğrulandı; henüz aile veritabanına gönderilmedi.");
    }catch(cause){
@@ -79,6 +105,9 @@ export default function FamilyStatementImportPanel({
        external_ref:await stableRef(safeStaged.account.id,line.id),
        recorded_by:userId,
      })));
+     const {start,end}=coverage();
+     if(safeStaged.lines.some(line=>line.date<start||line.date>end))
+       throw Error("Seçilen ekstre dönemi ile hareket tarihleri uyuşmuyor.");
      // One PostgREST array insertion is transactional. A duplicate reference
      // rejects the whole batch. Unknown network acknowledgement is not retried.
      const r=await db.from("family_transactions").insert(payload)
@@ -98,9 +127,14 @@ export default function FamilyStatementImportPanel({
        uncertain.current=true;
        throw Error("Aktarımın sonucu doğrulanamadı. Aynı dosyayı tekrar göndermeyin.");
      }
+     const receipt={accountId:safeStaged.account.id,periodStart:start,periodEnd:end,
+       refs:payload.map(x=>x.external_ref),cycle};
+     setPendingReceipt(receipt);
+     await confirmReceipt(receipt);
+     setPendingReceipt(null);
      ++selectionVersion.current;
      setStaged(null);setApproved(false);
-     setMessage(payload.length+" hareket kaydedildi. Kart veya banka hareketleri manuel veridir; banka teyidi değildir.");
+     setMessage(payload.length+" hareket ve "+cycle+" aylık ekstre dönemi kaydedildi. Banka teyidi değildir.");
      onRefresh();
    }catch(cause){
      uncertain.current=true;setUncertainState(true);
@@ -116,6 +150,21 @@ export default function FamilyStatementImportPanel({
      Banka için eksi tutar gider, artı tutar gelir; kart için artı tutar harcama,
      eksi tutar karta alacak/borç azaltma hareketidir.</p>
    <div className="flex flex-wrap items-end gap-3">
+     <label className="grid gap-1 text-sm">Yükleme dönemi
+       <select className={input} value={cycle} onChange={e=>{
+        ++selectionVersion.current;setCycle(Number(e.target.value) as 1|3);
+        setStaged(null);setApproved(false);
+       }} disabled={busy}>
+        <option value={1}>1 aylık</option><option value={3}>3 aylık</option>
+       </select>
+     </label>
+     <label className="grid gap-1 text-sm">Dönemin ilk ayı
+       <input className={input} type="month" max={today().slice(0,7)}
+        value={period} onChange={e=>{
+         ++selectionVersion.current;setPeriod(e.target.value);
+         setStaged(null);setApproved(false);
+        }} disabled={busy}/>
+     </label>
      <label className="grid gap-1 text-sm">Aktarım hesabı
        <select className={input} value={accountId} onChange={e=>{
          ++selectionVersion.current;
@@ -126,7 +175,7 @@ export default function FamilyStatementImportPanel({
        </select>
      </label>
      <label className="grid gap-1 text-sm">CSV dosyası
-       <input type="file" className={input} accept=".csv,text/csv" disabled={!selected||busy||!canWrite||uncertainState}
+       <input type="file" className={input} accept=".csv,text/csv" disabled={!selected||!period||busy||!canWrite||uncertainState}
          onChange={e=>{void selectCsv(e);}}/>
      </label>
    </div>
@@ -147,6 +196,14 @@ export default function FamilyStatementImportPanel({
    </>}
    {error&&<p role="alert" className="text-sm text-red-800">{error}</p>}
    {message&&<p role="status" className="text-sm text-green-800">{message}</p>}
+   {pendingReceipt&&<button className="rounded-lg border px-3 py-2 text-sm" type="button"
+    onClick={()=>{void (async()=>{
+      try{await confirmReceipt(pendingReceipt);setPendingReceipt(null);
+       uncertain.current=false;setUncertainState(false);setError("");
+       setMessage("Ekstre yükleme dönemi doğrulandı; hatırlatma durumu güncellendi.");
+       onRefresh();
+      }catch(e){setError(e instanceof Error?e.message:"Ekstre doğrulanamadı.");}
+    })();}}>Yüklenen dönemi doğrula (yeniden hareket eklemez)</button>}
    {uncertainState&&<p className="text-sm text-amber-900">Aktarım sonucu belirsiz: güvenlik için otomatik tekrar devre dışı.</p>}
  </section>;
 }

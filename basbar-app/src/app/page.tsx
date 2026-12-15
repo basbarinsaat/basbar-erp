@@ -4,8 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { createClient } from "../lib/supabase/client";
 import CompanyManagement from "../components/CompanyManagement";
-import PropertyManagement from "../components/PropertyManagement";
 import RealEstateManagement from "../components/RealEstateManagement";
+import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import {
   LayoutDashboard, Building2, Users, Receipt,
   Landmark, Wallet, House, HardHat,
@@ -22,6 +22,7 @@ import {
   { name: "Banka ve Kasa", icon: Landmark, code: "BNK" },
   { name: "Çek ve Senet", icon: Wallet, code: "CEK" },
   { name: "Gayrimenkul ve Kira", icon: House, code: "GYM" },
+  { name: "Araçlar", icon: Wallet, code: "GYM" },
   { name: "Proje ve İnşaat", icon: HardHat, code: "PRJ" },
   { name: "Site Yönetimi", icon: Building, code: "STE" },
   { name: "Personel Yönetimi", icon: UserRound, code: "IK" },
@@ -240,7 +241,7 @@ export default function Home() {
         departments.some(d => d.code === "FIN")
       ) ||
       (
-        menu.name === "Gayrimenkul ve Kira" &&
+        (menu.name === "Gayrimenkul ve Kira" || menu.name === "Araçlar") &&
         departments.some(d => d.code === "FIN")
       )
     ))
@@ -328,6 +329,8 @@ export default function Home() {
   )?.role ?? ""}
   departmentCodes={departments.map(d => d.code)}
 />
+) : active === "Araçlar" && companyId ? (
+  <CompanyVehicleManagement key={companyId} companyId={companyId}/>
 ) : active === "Gayrimenkul ve Kira" && companyId ? (
   <RealEstateManagement
     key={companyId}

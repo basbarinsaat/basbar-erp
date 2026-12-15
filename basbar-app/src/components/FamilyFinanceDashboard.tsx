@@ -8,7 +8,9 @@ import FamilyPendingInvites from "./FamilyPendingInvites";
 import FamilyRecordsManagement from "./FamilyRecordsManagement";
 import FamilyStatementImportPanel from "./FamilyStatementImportPanel";
 import FamilyBillCenter from "./FamilyBillCenter";
-import FamilyProviderOnboarding from "./FamilyProviderOnboarding";
+import FamilyBankCardDirectory from "./FamilyBankCardDirectory";
+import FamilyStatementReminders from "./FamilyStatementReminders";
+import FamilyERPAllocationOverview from "./FamilyERPAllocationOverview";
 import FamilyAssetCatalog from "./FamilyAssetCatalog";
 import FamilyInstitutions from "./FamilyInstitutions";
 import {
@@ -20,11 +22,11 @@ import {
 type Household = { id: string; name: string; base_currency: string; owner_user_id: string };
 type Person = { id: string; display_name: string; relationship: string };
 type Asset = { id: string; label: string; category: "property" | "vehicle" | "other"; owner_person_id: string | null; used_by_person_id: string | null; owner_name: string; used_by_name: string; location_or_plate: string; detail: string; currency: FamilyCurrency; estimated_value: string | null };
-type Account = FamilyAccount & { owner_person_id: string | null; institution: string; credit_limit: string | null; due_day: number | null; statement_day: number | null; is_active: boolean };
+type Account = FamilyAccount & { owner_person_id: string | null; institution: string; credit_limit: string | null; due_day: number | null; statement_day: number | null; is_active: boolean; statement_cycle_months: number };
 type Obligation = FamilyObligation & { payer_person_id: string | null; asset_id: string | null; account_id: string | null; category: string; provider: string };
 type Transaction = FamilyTransaction & { category: string; description: string; person_id: string | null; asset_id: string | null; obligation_id: string | null };
 type Data = { people: Person[]; assets: Asset[]; accounts: Account[]; obligations: Obligation[]; transactions: Transaction[] };
-type Section = "overview" | "accounts" | "properties" | "vehicles" | "institutions" | "obligations" | "transactions" | "budget" | "manage" | "providers";
+type Section = "overview" | "accounts" | "properties" | "vehicles" | "institutions" | "obligations" | "transactions" | "budget" | "manage";
 const initialData: Data = { people: [], assets: [], accounts: [], obligations: [], transactions: [] };
 const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
 const button = "rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
@@ -117,7 +119,7 @@ export default function FamilyFinanceDashboard() {
             .eq("household_id",householdId).order("display_name").limit(2000),
           db.from("family_assets").select("id,label,category,owner_person_id,used_by_person_id,owner_name,used_by_name,location_or_plate,detail,currency,estimated_value::text")
             .eq("household_id",householdId).order("label").limit(2000),
-          db.from("family_accounts").select("id,label,kind,owner_person_id,institution,currency,opening_balance::text,credit_limit::text,due_day,statement_day,is_active")
+          db.from("family_accounts").select("id,label,kind,owner_person_id,institution,currency,opening_balance::text,credit_limit::text,due_day,statement_day,is_active,statement_cycle_months")
             .eq("household_id",householdId).order("label").limit(2000),
           db.from("family_obligations").select("id,label,category,payer_person_id,asset_id,account_id,provider,currency,expected_amount::text,frequency,next_due_date,is_active")
             .eq("household_id",householdId).order("next_due_date").limit(2000),
@@ -293,7 +295,7 @@ export default function FamilyFinanceDashboard() {
     {code:"transactions",title:"Gelir-gider"},
     {code:"budget",title:"Bütçe ve erişim"},
     {code:"manage",title:"Kayıt düzeltme"},
-    {code:"providers",title:"Bağlantı hazırlığı"},
+
   ];
 
   return <main className="mx-auto max-w-7xl space-y-5 p-4 text-slate-900 md:p-8">
@@ -329,6 +331,8 @@ export default function FamilyFinanceDashboard() {
     {ready && <>
       <p className="text-sm text-slate-600">{household?.name} · {canWrite?"Kayıt yetkisi var":"Salt okunur aile erişimi"} · TRY/USD/EUR ayrı hesaplanır.</p>
       {section==="overview" && <section className="space-y-4">
+        <FamilyERPAllocationOverview householdId={householdId} month={month}/>
+        <FamilyStatementReminders householdId={householdId} accounts={data.accounts} people={data.people} refresh={version}/>
         <FamilyBillCenter key={householdId} householdId={householdId}
           userId={userId} obligations={data.obligations}
           transactions={data.transactions} canWrite={canWrite} />
@@ -387,34 +391,18 @@ export default function FamilyFinanceDashboard() {
         key={householdId} householdId={householdId} userId={userId}
         obligations={data.obligations} transactions={data.transactions} canWrite={canWrite}
       />}
-      {section==="providers" && <FamilyProviderOnboarding key={householdId+":"+userId} householdId={householdId} userId={userId} />}
+
       {section==="properties" && <FamilyAssetCatalog householdId={householdId}
         category="property" assets={data.assets} people={data.people} canWrite={canWrite} onRefresh={()=>setVersion(n=>n+1)}/>}
       {section==="vehicles" && <FamilyAssetCatalog householdId={householdId}
         category="vehicle" assets={data.assets} people={data.people} canWrite={canWrite} onRefresh={()=>setVersion(n=>n+1)}/>}
       {section==="institutions" && <FamilyInstitutions householdId={householdId} canWrite={canWrite}/>} 
-      {section==="accounts" && <section className="rounded-xl border bg-white p-5">
-        <Caption>Banka, nakit, kredi kartları ve krediler</Caption>
-        {canWrite && <form className="mb-4 grid gap-3 md:grid-cols-3" onSubmit={(e)=>{void createRecord(e,"family_accounts");}}>
-          <Field label="Hesap / kart adı (tam numara yazmayın)"><input name="label" required minLength={2} maxLength={160} className={input} placeholder="Ör. Kişisel kredi kartı"/></Field>
-          <Field label="Hesap türü"><SelectOptions values={kinds} name="kind"/></Field>
-          <Field label="Banka / kurum"><input name="institution" maxLength={160} className={input}/></Field>
-          <Field label="Para birimi"><CurrencySelect/></Field>
-          <Field label="Açılış bakiyesi / kredi kartı borcu"><input name="opening_balance" defaultValue="0" className={input} inputMode="decimal" required/></Field>
-          <Field label="Kart limiti (varsa)"><input name="credit_limit" className={input} inputMode="decimal"/></Field>
-          <Field label="Ekstre kesim günü (1–28)"><input name="statement_day" type="number" min={1} max={28} className={input}/></Field>
-          <Field label="Son ödeme günü (1–28)"><input name="due_day" type="number" min={1} max={28} className={input}/></Field>
-          <button className={button} type="submit">Hesap / kart ekle</button>
-        </form>}
-        <div className="overflow-x-auto"><table className="w-full min-w-[40rem] text-left text-sm"><thead><tr>
-          {["Hesap","Tür","Kurum","Kayıtlı bakiye","Kart limiti / son gün"].map((x)=><th className="p-2" key={x}>{x}</th>)}
-        </tr></thead><tbody>{data.accounts.map((a)=><tr key={a.id} className="border-t [&>td]:p-2">
-          <td>{a.label}</td><td>{kinds[a.kind]}</td>
-          <td>{a.institution||"—"}</td><td>{summary?formatMoney(summary.balances.get(a.id)??BigInt(0),a.currency):"—"}</td>
-          <td>{a.credit_limit?money(a.credit_limit,a.currency):"—"} / {a.due_day??"—"}</td>
-        </tr>)}</tbody></table></div>
-        <p className="mt-3 text-xs text-slate-500">Güvenlik için banka şifresi, CVV, kartın tamamı veya giriş bilgileri kaydedilmez.</p>
-      </section>}
+      {section==="accounts" && <div className="space-y-4">
+        <FamilyBankCardDirectory householdId={householdId} accounts={data.accounts}
+         people={data.people} canWrite={canWrite} onRefresh={()=>setVersion(n=>n+1)}/>
+        <FamilyStatementReminders householdId={householdId} accounts={data.accounts}
+         people={data.people} refresh={version}/>
+      </div>}
       {section==="obligations" && <section className="rounded-xl border bg-white p-5">
         <Caption>Elektrik, su, doğalgaz, internet, MTV, sigorta ve diğer ödemeler</Caption>
         {canWrite && <form className="mb-4 grid gap-3 md:grid-cols-3" onSubmit={(e)=>{void createRecord(e,"family_obligations");}}>
