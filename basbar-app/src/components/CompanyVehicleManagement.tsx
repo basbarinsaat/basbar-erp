@@ -37,6 +37,8 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
  const [assignments,setAssignments]=useState<Attribution[]>([]);
  const [canWrite,setCanWrite]=useState(false);
  const [ready,setReady]=useState(false);
+ const [referenceDate,setReferenceDate]=useState("");
+ const [saving,setSaving]=useState(false);
  const [error,setError]=useState("");
  const [notice,setNotice]=useState("");
  const [revision,setRevision]=useState(0);
@@ -52,6 +54,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
  const [taxYear,setTaxYear]=useState(String(new Date().getFullYear()));
  const busy=useRef(false);
  useEffect(()=>{
+  setReferenceDate(today());
   let active=true;
   async function load(){
    setReady(false);setError("");
@@ -93,7 +96,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
  const expiring=vehicles.flatMap(v=>([
   {v,type:"Trafik",date:v.traffic_policy_end},
   {v,type:"Kasko",date:v.casco_policy_end},
- ])).filter(x=>x.date&&x.date<=new Date(Date.now()+30*86400000).toISOString().slice(0,10));
+ ])).filter(x=>x.date&&x.date<=referenceDate ? new Date(Date.parse(referenceDate+"T00:00:00Z")+30*86400000).toISOString().slice(0,10) : "");
  const fuelOptions=selected?.fuel_type==="electric"?["charging"]:
    selected?.fuel_type==="diesel"?["diesel"]:
    selected?.fuel_type==="lpg"?["lpg","petrol"]:
@@ -105,7 +108,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
  }
  async function saveVehicle(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(busy.current||!canWrite)return;
-  busy.current=true;setError("");setNotice("");
+  busy.current=true;setSaving(true);setError("");setNotice("");
   const fd=new FormData(e.currentTarget);
   const get=(key:string)=>String(fd.get(key)??"").trim();
   try{
@@ -133,7 +136,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
    chooseVehicle(res.data.id);setRevision(x=>x+1);
    setNotice("Araç kaydı oluşturuldu. MTV tutarını GİB'den doğruladıktan sonra taksitleri açın.");
   }catch(e){setError(e instanceof Error?e.message:"Kayıt oluşturulamadı.");}
-  finally{busy.current=false;}
+  finally{busy.current=false;setSaving(false);}
  }
  async function addMember(){
   if(!household||memberName.trim().length<2||busy.current)return;
@@ -141,7 +144,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
   const result=await db.from("family_people").insert({
    household_id:household,display_name:memberName.trim(),relationship:"other",
   }).select("id").single();
-  busy.current=false;
+  busy.current=false;setSaving(false);
   if(result.error||!result.data){setError("Aile üyesi ekleme yetkisi bulunmuyor.");return;}
   setPerson(result.data.id);setMemberName("");setRevision(x=>x+1);
  }
@@ -151,7 +154,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
   const res=await db.from("family_vehicle_beneficiaries").upsert({
    company_id:companyId,vehicle_id:selectedId,household_id:household,person_id:person,
   },{onConflict:"vehicle_id"}).select("vehicle_id").single();
-  busy.current=false;
+  busy.current=false;setSaving(false);
   if(res.error||!res.data){setError("Maliyet sahibi eşleştirilemedi; şirket ve aile yetkilerini kontrol edin.");return;}
   setNotice("MTV ve yakıt/şarj giderleri seçilen aile üyesinin maliyet raporunda görünecek.");
   setRevision(x=>x+1);
@@ -170,14 +173,14 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
    setNotice("Resmî kaynaktan doğruladığınız yıllık tutar iki taksit olarak planlandı.");
    setRevision(x=>x+1);
   }catch(e){setError(e instanceof Error?e.message:"MTV tutarı geçersiz.");}
-  finally{busy.current=false;}
+  finally{busy.current=false;setSaving(false);}
  }
  async function markPaid(m:MTV){
   if(busy.current||m.status==="paid"||!window.confirm(m.tax_year+" MTV "+m.installment+". taksitinin ödendiğini kaydetmek istiyor musunuz?"))return;
   busy.current=true;setError("");setNotice("");
   const res=await db.from("company_vehicle_mtv").update({status:"paid",paid_on:today()})
     .eq("company_id",companyId).eq("id",m.id).eq("status","planned").select("id").single();
-  busy.current=false;
+  busy.current=false;setSaving(false);
   if(res.error||!res.data){setError("MTV taksiti güncellenemedi.");return;}
   setNotice("MTV "+m.installment+". taksit ödendi olarak kaydedildi; aile maliyet görünümüne yansıyacak.");
   setRevision(x=>x+1);
@@ -201,7 +204,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
    setNotice("Araç gideri kaydedildi. Aile maliyet sahibi tanımlıysa aile raporuna otomatik yansıyacak.");
    setRevision(x=>x+1);e.currentTarget.reset();
   }catch(e){setError(e instanceof Error?e.message:"Gider kaydı başarısız.");}
-  finally{busy.current=false;}
+  finally{busy.current=false;setSaving(false);}
  }
  return <div className="space-y-5 text-white">
   <div className="rounded-xl bg-[#111E31] p-5">
@@ -254,16 +257,16 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
     <Field label="Kasko başlangıcı"><input className={input} name="casco_policy_start" type="date"/></Field>
     <Field label="Kasko bitişi"><input className={input} name="casco_policy_end" type="date"/></Field>
     <Field label="Not"><input className={input} name="notes" maxLength={600}/></Field>
-    <div className="md:col-span-2 xl:col-span-3"><button className={button} disabled={busy.current}>Araç kaydını oluştur</button></div>
+    <div className="md:col-span-2 xl:col-span-3"><button className={button} disabled={saving}>Araç kaydını oluştur</button></div>
    </form>}
    {!!selected&&<div className="grid gap-4 lg:grid-cols-2">
     <section className="space-y-3 rounded-xl bg-[#111E31] p-5">
      <h3 className="font-semibold text-[#B99755]">MTV · Ocak / Temmuz</h3>
-     <p className="text-xs text-slate-300">MTV tutarı yalnız model yılıyla kesinleşmez. GİB'deki tutarı doğrulayıp yıllık toplamı bir kez girin. Bu alan GİB'e bağlı değildir.</p>
+     <p className="text-xs text-slate-300">MTV tutarı yalnız model yılıyla kesinleşmez. GİB&apos;deki tutarı doğrulayıp yıllık toplamı bir kez girin. Bu alan GİB&apos;e bağlı değildir.</p>
      <a className="inline-block rounded border px-3 py-2 text-xs underline" href="https://dijital.gib.gov.tr/" target="_blank" rel="noopener noreferrer">GİB Dijital Vergi Dairesi'nde kontrol et</a>
      {canWrite&&<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{void createMTV(e);}}>
       <Field label="Vergi yılı"><input className={input} type="number" min={2020} max={2100} value={taxYear} onChange={e=>setTaxYear(e.target.value)} required/></Field>
-      <Field label="GİB'den doğrulanan yıllık MTV (TL)"><input className={input} inputMode="decimal" value={annualTax} onChange={e=>setAnnualTax(e.target.value)} required/></Field>
+      <Field label="GİB’den doğrulanan yıllık MTV (TL)"><input className={input} inputMode="decimal" value={annualTax} onChange={e=>setAnnualTax(e.target.value)} required/></Field>
       <button className={button}>İki taksiti oluştur</button>
      </form>}
      {installments.map(m=><div key={m.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3 text-sm">

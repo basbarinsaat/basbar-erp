@@ -68,7 +68,7 @@ export default function PropertyOccupancyFamily({companyId}:{companyId:string}){
  const selected=properties.find(x=>x.id===propertyId);
  const lease=leases.find(x=>x.property_id===propertyId&&x.status==="active")
    ??leases.find(x=>x.property_id===propertyId&&x.status==="draft");
- const current=occupancies.find(x=>x.property_id===propertyId);
+
  const allocation=allocations.find(x=>x.property_id===propertyId);
  const companyLeaseTenant=lease?tenants.find(x=>x.id===lease.tenant_id):null;
  const memberChoices=members.filter(x=>x.household_id===householdId);
