@@ -28,9 +28,10 @@ export default function FamilyRecordsManagement({
   busy.current=true;setError("");setMessage("");
   const form=event.currentTarget,fd=new FormData(form);
   const get=(key:string)=>String(fd.get(key)??"").trim();
-  const payload:Record<string,string|number|boolean|null>={label:get("label")};
+  const label=get("label");
+  const payload:Record<string,string|number|boolean|null>={label};
   try{
-   if(payload.label.length<2||payload.label.length>180)throw Error("Label invalid");
+   if(label.length<2||label.length>180)throw Error("Label invalid");
    if(table==="family_accounts"){
     payload.institution=get("institution");
     payload.credit_limit=get("credit_limit")?sqlAmount(get("credit_limit")):null;
