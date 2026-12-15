@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { createClient } from "../lib/supabase/client";
+import Link from "next/link";
 import CompanyManagement from "../components/CompanyManagement";
 import RealEstateManagement from "../components/RealEstateManagement";
 import ManagementReporting from "../components/ManagementReporting";
@@ -283,6 +284,10 @@ export default function Home() {
             {name}
           </button>
         ))}
+
+        <Link href="/family" className="mt-5 block rounded-lg border border-amber-400/50 px-3 py-3 text-sm font-semibold text-amber-200 hover:bg-white/10">
+          Aile ve Kişisel Finans
+        </Link>
 
         <div className="border-t border-white/10 mt-6 pt-5">
           <p className="text-sm font-semibold">{userName}</p>
