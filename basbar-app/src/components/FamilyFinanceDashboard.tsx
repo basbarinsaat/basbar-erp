@@ -86,7 +86,7 @@ export default function FamilyFinanceDashboard() {
       const auth = await db.auth.getUser();
       if (!active) return;
       if (auth.error || !auth.data.user) {
-        window.location.replace("/login");
+        window.location.replace("/family/login");
         return;
       }
       setUserId(auth.data.user.id);
