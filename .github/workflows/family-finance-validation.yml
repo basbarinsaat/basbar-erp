@@ -1,0 +1,49 @@
+name: Family finance integration verification
+on:
+  push:
+    branches:
+      - abidin/family-finance-main-integration
+      - main
+    paths:
+      - 'basbar-app/src/app/family/**'
+      - 'basbar-app/src/components/Family*.tsx'
+      - 'basbar-app/src/app/page.tsx'
+      - 'basbar-app/src/lib/family-*.ts'
+      - 'basbar-app/test/family-*.test.mjs'
+      - 'basbar-app/package*.json'
+      - 'basbar-app/tsconfig.json'
+      - '.github/workflows/family-finance-validation.yml'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: basbar-app
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: basbar-app/package-lock.json
+      - run: npm ci
+      - name: Finance core and statement tests
+        run: node --experimental-strip-types --test test/family-finance.test.mjs test/family-statement.test.mjs
+      - name: TypeScript
+        run: npx next typegen && npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Build
+        # CI-only placeholders. No database request or production credentials in CI.
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ci-public-placeholder-only
+        run: npm run build
