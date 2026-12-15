@@ -26,8 +26,22 @@ export function cents(value: string): bigint {
   const amount = BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, "0") || "0");
   return negative ? -amount : amount;
 }
+// Accept Turkish grouped money entered by a person; persisted values are canonical.
+export function parseFamilyInputCents(raw: string): bigint {
+  const value = raw.trim().replace(/\\s/g, "");
+  if (/^-?(?:[1-9]\\d{0,2})(?:\\.\\d{3})+,(?:\\d{1,2})$/.test(value)) {
+    return cents(value.replaceAll(".", "").replace(",", "."));
+  }
+  if (/^-?(?:0|[1-9]\\d*),(?:\\d{1,2})$/.test(value)) {
+    return cents(value.replace(",", "."));
+  }
+  if (/^-?(?:[1-9]\\d{0,2})(?:\\.\\d{3})+$/.test(value)) {
+    return cents(value.replaceAll(".", ""));
+  }
+  return cents(value);
+}
 export function sqlAmount(value: string): string {
-  const n = cents(value);
+  const n = parseFamilyInputCents(value);
   if (n < BigInt(0)) throw new Error("Negatif tutar girilemez.");
   return (n / BigInt(100)).toString() + "." + (n % BigInt(100)).toString().padStart(2, "0");
 }
