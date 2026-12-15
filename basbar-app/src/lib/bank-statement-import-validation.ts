@@ -50,6 +50,21 @@ export function validateBankStatementImportRows(
 }
 
 /**
+ * A deterministic SQL rejection means the transaction did not commit.
+ * Network failures, timeouts, missing responses and unknown PostgREST errors
+ * remain ambiguous; the operator must check the archive before another import.
+ */
+export function bankImportRequiresReconciliation(
+  error: { code?: string } | null | undefined,
+  receivedData: boolean,
+): boolean {
+  if (error) {
+    return !["42501", "22023", "23505"].includes(error.code ?? "");
+  }
+  return !receivedData;
+}
+
+/**
  * A JSONB RPC acknowledgement is untrusted until it matches the number of
  * submitted movements. This checks the record count but does NOT claim bank
  * authenticity, confirmed payment, or a new general-ledger posting.
