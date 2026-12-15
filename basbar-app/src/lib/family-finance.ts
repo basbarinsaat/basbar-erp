@@ -16,26 +16,26 @@ export type FamilyObligation = {
 };
 export type FamilyTotals = Record<FamilyCurrency, bigint>;
 export const currencies: FamilyCurrency[] = ["TRY", "USD", "EUR"];
-export const zeroFamilyTotals = (): FamilyTotals => ({ TRY: 0n, USD: 0n, EUR: 0n });
+export const zeroFamilyTotals = (): FamilyTotals => ({ TRY: BigInt(0), USD: BigInt(0), EUR: BigInt(0) });
 export function cents(value: string): bigint {
   if (!/^-?(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,2})?$/.test(value)) {
     throw new Error("Geçersiz tutar");
   }
   const negative = value.startsWith("-");
   const [whole, fraction = ""] = (negative ? value.slice(1) : value).split(".");
-  const amount = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0") || "0");
+  const amount = BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, "0") || "0");
   return negative ? -amount : amount;
 }
 export function sqlAmount(value: string): string {
   const n = cents(value);
-  if (n < 0n) throw new Error("Negatif tutar girilemez.");
-  return (n / 100n).toString() + "." + (n % 100n).toString().padStart(2, "0");
+  if (n < BigInt(0)) throw new Error("Negatif tutar girilemez.");
+  return (n / BigInt(100)).toString() + "." + (n % BigInt(100)).toString().padStart(2, "0");
 }
 export function formatMoney(n: bigint, currency: FamilyCurrency): string {
-  const a = n < 0n ? -n : n;
-  return (n < 0n ? "-" : "") +
-    (a / 100n).toLocaleString("tr-TR") + "," +
-    (a % 100n).toString().padStart(2, "0") + " " + currency;
+  const a = n < BigInt(0) ? -n : n;
+  return (n < BigInt(0) ? "-" : "") +
+    (a / BigInt(100)).toLocaleString("tr-TR") + "," +
+    (a % BigInt(100)).toString().padStart(2, "0") + " " + currency;
 }
 export function summarizeFamily(
   transactions: FamilyTransaction[],
@@ -63,7 +63,7 @@ export function summarizeFamily(
         !["income","expense","transfer_in","transfer_out"].includes(row.kind) ||
         !/^\d{4}-\d{2}-\d{2}$/.test(row.occurred_on)) throw new Error("Şirket/aile hareketi ayrımı ihlali.");
     const amount = cents(row.amount);
-    if (amount <= 0n) throw new Error("Hareket tutarı pozitif olmalı.");
+    if (amount <= BigInt(0)) throw new Error("Hareket tutarı pozitif olmalı.");
     if (row.account_id) {
       const account = accounts.find((a) => a.id === row.account_id);
       if (!account || account.currency !== row.currency) {
@@ -72,7 +72,7 @@ export function summarizeFamily(
       const debt = account.kind === "credit_card" || account.kind === "loan";
       const increase = row.kind === "income" || row.kind === "transfer_in";
       const delta = (increase !== debt ? amount : -amount);
-      balances.set(account.id, (balances.get(account.id) ?? 0n) + delta);
+      balances.set(account.id, (balances.get(account.id) ?? BigInt(0)) + delta);
     }
     if (row.occurred_on < from || row.occurred_on > through) continue;
     if (row.kind === "income") income[row.currency] += amount;

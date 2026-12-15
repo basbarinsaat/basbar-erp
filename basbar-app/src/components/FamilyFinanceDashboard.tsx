@@ -213,7 +213,7 @@ export default function FamilyFinanceDashboard() {
         row.person_id=optional("person_id");row.account_id=optional("account_id");
         row.obligation_id=optional("obligation_id");row.asset_id=optional("asset_id");
         row.external_ref=optional("external_ref");row.recorded_by=userId;
-        if(cents(String(row.amount))<=0n) throw Error("Pozitif tutar girin.");
+        if(cents(String(row.amount))<=BigInt(0)) throw Error("Pozitif tutar girin.");
       }
       const result=await db.from(table).insert(row);
       if(result.error) throw result.error;
@@ -297,7 +297,7 @@ export default function FamilyFinanceDashboard() {
           <div className="rounded-xl border bg-white p-4"><Caption>Hesap / kart kayıtları</Caption>
             {data.accounts.map((a)=><div key={a.id} className="flex justify-between gap-3 border-b py-2 text-sm">
               <span>{a.label}<span className="block text-xs text-slate-500">{kinds[a.kind]} · {a.institution}</span></span>
-              <strong>{summary ? formatMoney(summary.balances.get(a.id) ?? 0n,a.currency) : "—"}</strong>
+              <strong>{summary ? formatMoney(summary.balances.get(a.id) ?? BigInt(0),a.currency) : "—"}</strong>
             </div>)}
             {!data.accounts.length && <p className="text-sm">Henüz banka, nakit veya kart hesabı girilmedi.</p>}
             <p className="mt-3 text-xs text-slate-500">Kart/kredi için pozitif tutar kayıtlı borcu ifade eder. Bu rakamlar yalnız sisteme girilen işlemlerden oluşur; bankaca teyit edilmiş bakiye değildir.</p>
@@ -340,7 +340,7 @@ export default function FamilyFinanceDashboard() {
           {["Hesap","Tür","Sorumlu","Kurum","Kayıtlı bakiye","Kart limiti / son gün"].map((x)=><th className="p-2" key={x}>{x}</th>)}
         </tr></thead><tbody>{data.accounts.map((a)=><tr key={a.id} className="border-t [&>td]:p-2">
           <td>{a.label}</td><td>{kinds[a.kind]}</td><td>{a.owner_person_id?names.get(a.owner_person_id):"—"}</td>
-          <td>{a.institution||"—"}</td><td>{summary?formatMoney(summary.balances.get(a.id)??0n,a.currency):"—"}</td>
+          <td>{a.institution||"—"}</td><td>{summary?formatMoney(summary.balances.get(a.id)??BigInt(0),a.currency):"—"}</td>
           <td>{a.credit_limit?money(a.credit_limit,a.currency):"—"} / {a.due_day??"—"}</td>
         </tr>)}</tbody></table></div>
         <p className="mt-3 text-xs text-slate-500">Güvenlik için banka şifresi, CVV, kartın tamamı veya giriş bilgileri kaydedilmez.</p>
