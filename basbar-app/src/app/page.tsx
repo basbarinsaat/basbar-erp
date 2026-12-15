@@ -7,6 +7,7 @@ import RealEstateManagement from "../components/RealEstateManagement";
 import ManagementReporting from "../components/ManagementReporting";
 import FinanceJournal from "../components/FinanceJournal";
 import CashAccounts from "../components/CashAccounts";
+import ChequePortfolio from "../components/ChequePortfolio";
 import CariHesaplar from "../components/CariHesaplar";
 import InvoiceCollections from "../components/InvoiceCollections";
 import ProjectCostWorkbench from "../components/ProjectCostWorkbench";
@@ -240,9 +241,9 @@ export default function Home() {
     !departmentError &&
     (
       departments.some(d => d.code === menu.code) ||
-      (["Finans ve Muhasebe", "Banka ve Kasa", "Cari Hesaplar", "Fatura ve Tahsilat", "Proje ve İnşaat"].includes(menu.name) &&
+      (["Finans ve Muhasebe", "Banka ve Kasa", "Çek ve Senet", "Cari Hesaplar", "Fatura ve Tahsilat", "Proje ve İnşaat"].includes(menu.name) &&
         (membership?.role === "owner" || membership?.role === "admin")) ||
-      (["Banka ve Kasa", "Cari Hesaplar", "Fatura ve Tahsilat"].includes(menu.name) &&
+      (["Banka ve Kasa", "Çek ve Senet", "Cari Hesaplar", "Fatura ve Tahsilat"].includes(menu.name) &&
         departments.some(d => d.code === "FIN")) ||
       (
         menu.name === "Şirket Yönetimi" &&
@@ -349,6 +350,8 @@ export default function Home() {
   <FinanceJournal key={companyId} companyId={companyId} />
 ) : active === "Banka ve Kasa" && companyId ? (
   <CashAccounts key={companyId} companyId={companyId} />
+) : active === "Çek ve Senet" && companyId ? (
+  <ChequePortfolio key={companyId} companyId={companyId} />
 ) : active === "Cari Hesaplar" && companyId ? (
   <CariHesaplar key={companyId} companyId={companyId} />
 ) : active === "Fatura ve Tahsilat" && companyId ? (
