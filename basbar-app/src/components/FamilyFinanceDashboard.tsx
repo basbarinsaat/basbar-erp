@@ -10,6 +10,7 @@ import FamilyStatementImportPanel from "./FamilyStatementImportPanel";
 import FamilyBillCenter from "./FamilyBillCenter";
 import FamilyBankCardDirectory from "./FamilyBankCardDirectory";
 import FamilyStatementReminders from "./FamilyStatementReminders";
+import FamilyERPAllocationOverview from "./FamilyERPAllocationOverview";
 import FamilyAssetCatalog from "./FamilyAssetCatalog";
 import FamilyInstitutions from "./FamilyInstitutions";
 import {
@@ -330,6 +331,7 @@ export default function FamilyFinanceDashboard() {
     {ready && <>
       <p className="text-sm text-slate-600">{household?.name} · {canWrite?"Kayıt yetkisi var":"Salt okunur aile erişimi"} · TRY/USD/EUR ayrı hesaplanır.</p>
       {section==="overview" && <section className="space-y-4">
+        <FamilyERPAllocationOverview householdId={householdId} month={month}/>
         <FamilyBillCenter key={householdId} householdId={householdId}
           userId={userId} obligations={data.obligations}
           transactions={data.transactions} canWrite={canWrite} />
