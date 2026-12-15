@@ -7,6 +7,7 @@ import FamilyFinanceOperations from "./FamilyFinanceOperations";
 import FamilyPendingInvites from "./FamilyPendingInvites";
 import FamilyRecordsManagement from "./FamilyRecordsManagement";
 import FamilyStatementImportPanel from "./FamilyStatementImportPanel";
+import FamilyBillCenter from "./FamilyBillCenter";
 import {
   cents, currencies, formatMoney, nextFamilyDue, sqlAmount,
   summarizeFamily, type FamilyAccount, type FamilyObligation,
@@ -330,6 +331,9 @@ export default function FamilyFinanceDashboard() {
     {ready && <>
       <p className="text-sm text-slate-600">{household?.name} · {canWrite?"Kayıt yetkisi var":"Salt okunur aile erişimi"} · TRY/USD/EUR ayrı hesaplanır.</p>
       {section==="overview" && <section className="space-y-4">
+        <FamilyBillCenter key={householdId} householdId={householdId}
+          userId={userId} obligations={data.obligations}
+          transactions={data.transactions} canWrite={canWrite} />
         <div className="flex flex-wrap items-end gap-3"><Caption>Hane finans özeti</Caption>
           <Field label="Rapor ayı"><input className={input} type="month" value={month} onChange={(e)=>setMonth(e.target.value)} max={yyyymm()}/></Field>
         </div>
@@ -381,6 +385,10 @@ export default function FamilyFinanceDashboard() {
         month={month} records={data} onRefresh={()=>setVersion(n=>n+1)} />}
       {section==="manage" && <FamilyRecordsManagement
         householdId={householdId} records={data} onRefresh={()=>setVersion(n=>n+1)} canWrite={canWrite} />}
+      {section==="obligations" && <FamilyBillCenter
+        key={householdId} householdId={householdId} userId={userId}
+        obligations={data.obligations} transactions={data.transactions} canWrite={canWrite}
+      />}
       {section==="people" && <section className="rounded-xl border bg-white p-5">
         <Caption>Aile bireyleri ve mali sorumlulukları</Caption>
         {canWrite && <form className="mb-4 grid gap-3 md:grid-cols-3" onSubmit={(e)=>{void createRecord(e,"family_people");}}>
