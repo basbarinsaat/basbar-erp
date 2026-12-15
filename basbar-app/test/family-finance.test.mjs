@@ -44,3 +44,16 @@ test("recurring bill days stay stable over month-end and year boundaries", () =>
   assert.equal(nextFamilyDue(e,"2026-04-01"),"2026-04-30");
   assert.equal(nextFamilyDue({...e,frequency:"yearly",next_due_date:"2024-02-29"},"2025-01-01"),"2025-02-28");
 });
+
+test("append-only reversal cancels account debt and expenses exactly once", () => {
+ const accounts=[{id:"card",kind:"credit_card",label:"Kart",currency:"TRY",opening_balance:"0.00"}];
+ const rows=[
+  {id:"expense",household_id:"A",account_id:"card",kind:"expense",currency:"TRY",amount:"725.50",occurred_on:"2026-12-12"},
+  {id:"undo",household_id:"A",account_id:"card",kind:"expense",currency:"TRY",amount:"725.50",occurred_on:"2026-12-15",reverses_transaction_id:"expense"},
+ ];
+ const result=summarizeFamily(rows,accounts,"A","2026-12-01","2026-12-31");
+ assert.equal(result.expenses.TRY,0n);
+ assert.equal(result.balances.get("card"),0n);
+ assert.throws(()=>summarizeFamily([...rows, {...rows[1],id:"undo2"}],accounts,"A","2026-12-01","2026-12-31"));
+ assert.throws(()=>summarizeFamily([rows[1]],accounts,"A","2026-12-01","2026-12-31"));
+});
