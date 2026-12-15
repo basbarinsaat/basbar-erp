@@ -286,6 +286,9 @@ export function parseStatementCsv(
       header.some((col, i) => col !== required[i])) {
     throw new Error("CSV sütunları şu sırada olmalı: " + required.join(";"));
   }
+  if (lines.length === 1) {
+    throw new Error("Ekstre dosyasında en az bir banka hareketi bulunmalıdır.");
+  }
   if (lines.length > 1001) {
     throw new Error("Tek seferde en fazla 1.000 banka satırı incelenir.");
   }
@@ -301,7 +304,7 @@ export function parseStatementCsv(
     const currency = rawCurrency.toUpperCase();
     if (!isValidIsoDate(date) ||
         !bankAccountId || bankAccountId.length > 100 ||
-        !id || id.length > 120 ||
+        id.length < 6 || id.length > 120 ||
         description.length > 1000 ||
         !["TRY", "USD", "EUR"].includes(currency) ||
         parseTryCents(amount) === null ||
