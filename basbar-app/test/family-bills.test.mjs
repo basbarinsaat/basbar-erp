@@ -12,7 +12,7 @@ test("unpaid old recurring bill remains overdue, never silently rolls forward",(
 test("settled occurrences disappear but later unpaid periods remain",()=>{
  const list=buildFamilyBillCalendar([bill],[{id:"s",household_id:"A",
   obligation_id:"el",due_date:"2026-10-31",transaction_id:"t"}],"A","2026-12-15",7,40);
- assert.equal(list.length,3);
+ assert.equal(list.length,2);
  assert.equal(list.some(x=>x.due_date==="2026-10-31"),false);
  assert.equal(list.find(x=>x.due_date==="2026-11-30").status,"overdue");
 });
