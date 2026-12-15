@@ -14,7 +14,7 @@ ALTER TABLE public.family_assets
  CHECK(category<>'vehicle' OR (
   char_length(btrim(coalesce(vehicle_brand,''))) BETWEEN 1 AND 100
   AND char_length(btrim(coalesce(vehicle_model,''))) BETWEEN 1 AND 120
-  AND vehicle_model_year BETWEEN 1900 AND 2100)) NOT VALID,
+  AND vehicle_model_year IS NOT NULL AND vehicle_model_year BETWEEN 1900 AND 2100)) NOT VALID,
  ADD CONSTRAINT family_property_structured_required
  CHECK(category<>'property' OR (
   char_length(btrim(coalesce(province_name,''))) BETWEEN 2 AND 100
