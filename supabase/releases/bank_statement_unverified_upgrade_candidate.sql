@@ -40,14 +40,13 @@ BEGIN
   -- Existing project cheque clearance must not remain callable with a
   -- user-typed bank reference. Never revoke permissions on unrelated
   -- functions here: block the release and reconcile separately instead.
-  IF to_regprocedure('public.clear_project_cost_cheque(uuid,uuid,date,text)') IS NOT NULL
-     AND (
-       has_function_privilege('anon',
+  IF to_regprocedure('public.clear_project_cost_cheque(uuid,uuid,date,text)') IS NOT NULL THEN
+    IF has_function_privilege('anon',
          'public.clear_project_cost_cheque(uuid,uuid,date,text)', 'EXECUTE')
        OR has_function_privilege('authenticated',
-         'public.clear_project_cost_cheque(uuid,uuid,date,text)', 'EXECUTE')
-     ) THEN
-    RAISE EXCEPTION 'Unsafe historical manual cheque-clearance privilege; stop release';
+         'public.clear_project_cost_cheque(uuid,uuid,date,text)', 'EXECUTE') THEN
+      RAISE EXCEPTION 'Unsafe historical manual cheque-clearance privilege; stop release';
+    END IF;
   END IF;
 END
 $bank_preflight$;
