@@ -10,6 +10,11 @@ type Asset={
  currency:"TRY"|"USD"|"EUR";estimated_value:string|null;
  owner_name:string;used_by_name:string;location_or_plate:string;
  owner_person_id:string|null;used_by_person_id:string|null;
+ vehicle_brand:string|null;vehicle_model:string|null;vehicle_year:number|null;
+ property_province:string|null;property_district:string|null;property_neighborhood:string|null;
+ property_block:string|null;property_parcel:string|null;property_unit:string|null;
+ property_floor:string|null;property_kind:"apartment"|"shop"|"land"|"office"|"other"|null;
+ apartment_type:string|null;erp_property_id:string|null;structured_at:string|null;
 };
 const selectClass="rounded border border-slate-600 bg-[#0B1424] p-2 text-sm text-white";
 export default function ERPHouseholdProperties(){
@@ -41,7 +46,7 @@ export default function ERPHouseholdProperties(){
    setLoading(true);setError("");setAssets([]);setPeople([]);
    const [a,p,w]=await Promise.all([
     db.from("family_assets")
-      .select("id,category,label,detail,currency,estimated_value::text,owner_name,used_by_name,location_or_plate,owner_person_id,used_by_person_id")
+      .select("id,category,label,detail,currency,estimated_value::text,owner_name,used_by_name,location_or_plate,owner_person_id,used_by_person_id,vehicle_brand,vehicle_model,vehicle_year,property_province,property_district,property_neighborhood,property_block,property_parcel,property_unit,property_floor,property_kind,apartment_type,erp_property_id,structured_at")
       .eq("household_id",household).eq("category","property").order("label").limit(1001),
     db.from("family_people").select("id,display_name").eq("household_id",household).limit(501),
     db.rpc("family_can_access",{p_household_id:household,p_write:true}),
