@@ -100,7 +100,7 @@ export default function FamilyFinanceOperations({
       const spent=records.transactions.filter(t=>t.occurred_on.startsWith(month)&&
         t.kind==="expense"&&t.currency===b.currency&&
         t.category.trim().toLocaleLowerCase("tr-TR")===b.category.trim().toLocaleLowerCase("tr-TR"))
-        .reduce((sum,t)=>sum+cents(String(t.amount)),BigInt(0));
+        .reduce((sum,t)=>sum+(t.reverses_transaction_id?-cents(String(t.amount)):cents(String(t.amount))),BigInt(0));
       const limit=cents(String(b.monthly_limit));
       const usage=Number(limit===BigInt(0)?BigInt(0):
         (spent*BigInt(100)>limit*BigInt(100)?BigInt(100):spent*BigInt(100)/limit));
