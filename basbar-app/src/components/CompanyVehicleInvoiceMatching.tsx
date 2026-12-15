@@ -120,7 +120,7 @@ export default function CompanyVehicleInvoiceMatching({
    <label className="grid gap-1 text-sm">Fatura benzersiz ID/numarası
     <input className={input} name="invoice_id" required maxLength={120}/>
    </label>
-   <label className="grid gap-1 text-sm">Fatura satır ID'si
+   <label className="grid gap-1 text-sm">Fatura satır kimliği
     <input className={input} name="line_id" required maxLength={120} placeholder="Örn. 1"/>
    </label>
    <label className="grid gap-1 text-sm">Fatura tarihi

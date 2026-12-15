@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { createClient } from "../lib/supabase/client";
 import CompanyManagement from "../components/CompanyManagement";
-import PropertyManagement from "../components/PropertyManagement";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import {

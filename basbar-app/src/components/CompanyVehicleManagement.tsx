@@ -54,7 +54,6 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
  const [taxYear,setTaxYear]=useState(String(new Date().getFullYear()));
  const busy=useRef(false);
  useEffect(()=>{
-  setReferenceDate(today());
   let active=true;
   async function load(){
    setReady(false);setError("");
@@ -76,6 +75,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
     setError("Araç ve vergi kayıtları eksiksiz yüklenemedi; özet gösterilmiyor.");
     setReady(false);return;
    }
+   setReferenceDate(today());
    setVehicles((v.data??[]) as Vehicle[]);setCosts((c.data??[]) as Cost[]);
    setTaxes((t.data??[]) as MTV[]);
    setCanWrite(!permission.error&&permission.data===true);
@@ -134,7 +134,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
    const res=await db.from("company_vehicles").insert(payload).select("id").single();
    if(res.error||!res.data)throw Error("Araç kaydı yapılamadı veya bu plaka kayıtlı.");
    chooseVehicle(res.data.id);setRevision(x=>x+1);
-   setNotice("Araç kaydı oluşturuldu. MTV tutarını GİB'den doğruladıktan sonra taksitleri açın.");
+   setNotice("Araç kaydı oluşturuldu. MTV tutarını GİB’den doğruladıktan sonra taksitleri açın.");
   }catch(e){setError(e instanceof Error?e.message:"Kayıt oluşturulamadı.");}
   finally{busy.current=false;setSaving(false);}
  }
@@ -161,7 +161,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
  }
  async function createMTV(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(!selectedId||busy.current)return;
-  if(!window.confirm("Bu tutarı GİB'den kontrol ettiğinizi ve iki taksit planını açmayı onaylıyor musunuz?"))return;
+  if(!window.confirm("Bu tutarı GİB’den kontrol ettiğinizi ve iki taksit planını açmayı onaylıyor musunuz?"))return;
   busy.current=true;setError("");setNotice("");
   try{
    const amount=sqlAmount(annualTax);

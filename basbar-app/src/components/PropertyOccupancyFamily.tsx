@@ -1,7 +1,7 @@
 "use client";
 import {useEffect,useState,type FormEvent} from "react";
 import {createClient} from "../lib/supabase/client";
-import {cents,formatMoney,sqlAmount,type FamilyCurrency} from "../lib/family-finance";
+import {cents,formatMoney,type FamilyCurrency} from "../lib/family-finance";
 
 type Property={id:string;name:string;property_code:string};
 type Tenant={id:string;name:string;tenant_code:string};
