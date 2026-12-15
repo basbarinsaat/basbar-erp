@@ -331,6 +331,9 @@ export default function FamilyFinanceDashboard() {
     {ready && <>
       <p className="text-sm text-slate-600">{household?.name} · {canWrite?"Kayıt yetkisi var":"Salt okunur aile erişimi"} · TRY/USD/EUR ayrı hesaplanır.</p>
       {section==="overview" && <section className="space-y-4">
+        <FamilyBillCenter key={householdId} householdId={householdId}
+          userId={userId} obligations={data.obligations}
+          transactions={data.transactions} canWrite={canWrite} />
         <div className="flex flex-wrap items-end gap-3"><Caption>Hane finans özeti</Caption>
           <Field label="Rapor ayı"><input className={input} type="month" value={month} onChange={(e)=>setMonth(e.target.value)} max={yyyymm()}/></Field>
         </div>
