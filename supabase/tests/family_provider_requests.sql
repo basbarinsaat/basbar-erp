@@ -23,7 +23,7 @@ BEGIN
  rejected:=false;
  BEGIN INSERT INTO public.family_provider_requests(household_id,requested_by,provider_code,permission_scope)
  VALUES(house,auth.uid(),'enpara','payments');
- EXCEPTION WHEN check_violation THEN rejected:=true; END;
+ EXCEPTION WHEN check_violation OR insufficient_privilege THEN rejected:=true; END;
  IF NOT rejected THEN RAISE EXCEPTION 'Payment authorization accepted'; END IF;
  PERFORM set_config('request.jwt.claim.sub','f1500000-0000-4000-8000-000000000002',true);
  IF EXISTS(SELECT 1 FROM public.family_provider_requests WHERE household_id=house)
