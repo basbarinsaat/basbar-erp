@@ -37,6 +37,13 @@ BEGIN
  IF NOT denied THEN RAISE EXCEPTION 'Duplicate settlement accepted'; END IF;
  IF (SELECT count(*) FROM public.family_change_audit WHERE record_table='family_bill_settlements'
  AND household_id=h)<>1 THEN RAISE EXCEPTION 'Settlement audit missing'; END IF;
+ PERFORM public.reverse_family_transaction(h,tx,'Hatalı elektrik gideri düzeltildi.');
+ IF NOT EXISTS(SELECT 1 FROM public.family_bill_settlements
+ WHERE id=settlement AND voided_at IS NOT NULL)
+ THEN RAISE EXCEPTION 'Reversed payment still marks bill as paid'; END IF;
+ IF (SELECT count(*) FROM public.family_change_audit
+ WHERE household_id=h AND record_table='family_bill_settlements')<>2
+ THEN RAISE EXCEPTION 'Bill invalidation audit missing'; END IF;
  INSERT INTO public.family_reminder_preferences(household_id,user_id,days_before,enabled)
  VALUES(h,auth.uid(),14,true);
  IF (SELECT days_before FROM public.family_reminder_preferences WHERE household_id=h)<>14
