@@ -12,6 +12,7 @@ import FamilyBankCardDirectory from "./FamilyBankCardDirectory";
 import FamilyStatementReminders from "./FamilyStatementReminders";
 import FamilyERPAllocationOverview from "./FamilyERPAllocationOverview";
 import FamilyAssetCatalog from "./FamilyAssetCatalog";
+import FamilyAssetPolicies from "./FamilyAssetPolicies";
 import FamilyInstitutions from "./FamilyInstitutions";
 import {
   cents, currencies, formatMoney, nextFamilyDue, sqlAmount,
@@ -21,7 +22,7 @@ import {
 
 type Household = { id: string; name: string; base_currency: string; owner_user_id: string };
 type Person = { id: string; display_name: string; relationship: string };
-type Asset = { id: string; label: string; category: "property" | "vehicle" | "other"; owner_person_id: string | null; used_by_person_id: string | null; owner_name: string; used_by_name: string; location_or_plate: string; detail: string; currency: FamilyCurrency; estimated_value: string | null };
+type Asset = { id: string; label: string; category: "property" | "vehicle" | "other"; owner_person_id: string | null; used_by_person_id: string | null; owner_name: string; used_by_name: string; location_or_plate: string; detail: string; currency: FamilyCurrency; estimated_value: string | null; vehicle_brand:string|null;vehicle_model:string|null;vehicle_year:number|null; property_province:string|null;property_district:string|null;property_neighborhood:string|null;property_block:string|null;property_parcel:string|null;property_unit:string|null;property_floor:string|null;property_kind:"apartment"|"shop"|"land"|"office"|"other"|null;apartment_type:string|null;erp_property_id:string|null;structured_at:string|null };
 type Account = FamilyAccount & { owner_person_id: string | null; institution: string; credit_limit: string | null; due_day: number | null; statement_day: number | null; is_active: boolean; statement_cycle_months: number };
 type Obligation = FamilyObligation & { payer_person_id: string | null; asset_id: string | null; account_id: string | null; category: string; provider: string };
 type Transaction = FamilyTransaction & { category: string; description: string; person_id: string | null; asset_id: string | null; obligation_id: string | null };
@@ -117,7 +118,7 @@ export default function FamilyFinanceDashboard() {
         const [people, assets, accounts, obligations, transactions, access] = await Promise.all([
           db.from("family_people").select("id,display_name,relationship")
             .eq("household_id",householdId).order("display_name").limit(2000),
-          db.from("family_assets").select("id,label,category,owner_person_id,used_by_person_id,owner_name,used_by_name,location_or_plate,detail,currency,estimated_value::text")
+          db.from("family_assets").select("id,label,category,owner_person_id,used_by_person_id,owner_name,used_by_name,location_or_plate,detail,currency,estimated_value::text,vehicle_brand,vehicle_model,vehicle_year,property_province,property_district,property_neighborhood,property_block,property_parcel,property_unit,property_floor,property_kind,apartment_type,erp_property_id,structured_at")
             .eq("household_id",householdId).order("label").limit(2000),
           db.from("family_accounts").select("id,label,kind,owner_person_id,institution,currency,opening_balance::text,credit_limit::text,due_day,statement_day,is_active,statement_cycle_months")
             .eq("household_id",householdId).order("label").limit(2000),
@@ -331,6 +332,7 @@ export default function FamilyFinanceDashboard() {
     {ready && <>
       <p className="text-sm text-slate-600">{household?.name} · {canWrite?"Kayıt yetkisi var":"Salt okunur aile erişimi"} · TRY/USD/EUR ayrı hesaplanır.</p>
       {section==="overview" && <section className="space-y-4">
+        <FamilyAssetPolicies householdId={householdId} assets={data.assets} canWrite={canWrite}/>
         <FamilyERPAllocationOverview householdId={householdId} month={month}/>
         <FamilyStatementReminders householdId={householdId} accounts={data.accounts} people={data.people} refresh={version}/>
         <FamilyBillCenter key={householdId} householdId={householdId}
