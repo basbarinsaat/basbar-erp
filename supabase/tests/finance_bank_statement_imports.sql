@@ -131,6 +131,53 @@ BEGIN
  END;
  IF NOT denied THEN RAISE EXCEPTION 'Tek dosyada mükerrer banka hareketi kabul edildi'; END IF;
 
+ -- Additional regression: invalid payloads must be rejected atomically.
+ -- A rejected file must not create an import header, bank row or audit event.
+ PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000001',true);
+ denied:=false;
+ BEGIN
+   PERFORM public.import_finance_bank_statement(
+     ca,'102','TRY','invalid_amount.csv',repeat('1',64),
+     jsonb_build_array(jsonb_build_object(
+       'transaction_id','BANK-INVALID-1','date',today::text,
+       'signed_amount','0.00','description','Sıfır tutar')));
+ EXCEPTION WHEN invalid_parameter_value THEN denied:=true;
+ END;
+ IF NOT denied THEN RAISE EXCEPTION 'Sıfır tutar kabul edildi'; END IF;
+
+ denied:=false;
+ BEGIN
+   PERFORM public.import_finance_bank_statement(
+     ca,'102','GBP','invalid_currency.csv',repeat('2',64),base_rows);
+ EXCEPTION WHEN invalid_parameter_value THEN denied:=true;
+ END;
+ IF NOT denied THEN RAISE EXCEPTION 'Desteklenmeyen döviz kabul edildi'; END IF;
+
+ denied:=false;
+ BEGIN
+   PERFORM public.import_finance_bank_statement(
+     ca,'102','TRY','invalid_future.csv',repeat('3',64),
+     jsonb_build_array(jsonb_build_object(
+       'transaction_id','BANK-INVALID-2','date',(today+1)::text,
+       'signed_amount','-10.00','description','Gelecek tarih')));
+ EXCEPTION WHEN invalid_parameter_value THEN denied:=true;
+ END;
+ IF NOT denied THEN RAISE EXCEPTION 'Gelecek tarih kabul edildi'; END IF;
+
+ IF EXISTS(
+   SELECT 1 FROM public.finance_bank_statement_imports
+   WHERE company_id=ca AND source_sha256 IN (repeat('1',64),repeat('2',64),repeat('3',64))
+ ) OR EXISTS(
+   SELECT 1 FROM public.finance_bank_statement_rows
+   WHERE company_id=ca AND bank_transaction_id LIKE 'BANK-INVALID-%'
+ ) THEN
+   RAISE EXCEPTION 'Reddedilen ekstre kalıcı veri bıraktı';
+ END IF;
+ IF (SELECT count(*) FROM public.finance_journal_entries WHERE company_id=ca)<>0
+ THEN RAISE EXCEPTION 'Ekstre reddi mali fiş oluşturdu'; END IF;
+ IF (SELECT count(*) FROM public.project_cost_payments WHERE company_id=ca)<>0
+ THEN RAISE EXCEPTION 'Ekstre reddi proje ödemesi oluşturdu'; END IF;
+
  -- Viewer without FIN/BNK privileges must not see or import A's bank files.
  PERFORM set_config('request.jwt.claim.sub','e1000000-0000-4000-8000-000000000002',true);
  IF EXISTS(SELECT 1 FROM public.finance_bank_statement_rows WHERE company_id=ca)
