@@ -109,12 +109,16 @@ CREATE TABLE public.family_transactions (
  external_ref text CHECK(external_ref IS NULL OR char_length(external_ref) BETWEEN 6 AND 120),
  created_at timestamptz NOT NULL DEFAULT now(),
  recorded_by uuid NOT NULL REFERENCES auth.users(id),
+ reverses_transaction_id uuid,
  UNIQUE(household_id,id),
+ UNIQUE(household_id,reverses_transaction_id),
  UNIQUE(household_id,external_ref),
  FOREIGN KEY(household_id,person_id) REFERENCES public.family_people(household_id,id),
  FOREIGN KEY(household_id,account_id,currency) REFERENCES public.family_accounts(household_id,id,currency),
  FOREIGN KEY(household_id,obligation_id,currency) REFERENCES public.family_obligations(household_id,id,currency),
- FOREIGN KEY(household_id,asset_id) REFERENCES public.family_assets(household_id,id)
+ FOREIGN KEY(household_id,asset_id) REFERENCES public.family_assets(household_id,id),
+ FOREIGN KEY(household_id,reverses_transaction_id) REFERENCES public.family_transactions(household_id,id),
+ CHECK(reverses_transaction_id IS NULL OR reverses_transaction_id<>id)
 );
 CREATE INDEX family_transactions_date_idx ON public.family_transactions(household_id,occurred_on DESC);
 CREATE INDEX family_obligations_due_idx ON public.family_obligations(household_id,next_due_date) WHERE is_active;
@@ -166,7 +170,11 @@ GRANT SELECT ON TABLE public.family_households,public.family_access,
  public.family_people,public.family_assets,public.family_accounts,
  public.family_obligations,public.family_transactions TO authenticated;
 GRANT INSERT ON TABLE public.family_people,public.family_assets,
- public.family_accounts,public.family_obligations,public.family_transactions TO authenticated;
+ public.family_accounts,public.family_obligations TO authenticated;
+-- The reversal reference is reserved for the audited RPC; client inserts cannot spoof it.
+GRANT INSERT(household_id,person_id,account_id,obligation_id,asset_id,occurred_on,
+ kind,category,description,amount,currency,external_ref,recorded_by)
+ ON TABLE public.family_transactions TO authenticated;
 
 CREATE FUNCTION public.create_family_household(p_name text)
 RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
