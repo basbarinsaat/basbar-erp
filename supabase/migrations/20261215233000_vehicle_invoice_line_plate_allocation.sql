@@ -72,6 +72,11 @@ $fn$;
 REVOKE ALL ON FUNCTION public.normalized_vehicle_plate(text)
  FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.normalized_vehicle_plate(text) TO authenticated;
+-- Exact normalized plate can belong to only one company vehicle, even if
+-- users entered spaces or punctuation differently in the registration.
+CREATE UNIQUE INDEX company_vehicle_normalized_plate_unique
+ ON public.company_vehicles(company_id,public.normalized_vehicle_plate(plate))
+ WHERE public.normalized_vehicle_plate(plate) IS NOT NULL;
 
 CREATE FUNCTION public.register_vehicle_invoice_line(
  p_company_id uuid,p_invoice_id text,p_line_id text,p_invoice_date date,
@@ -114,6 +119,9 @@ BEGIN
   IF v_existing.amount<>p_amount OR v_existing.currency<>p_currency
    OR v_existing.invoice_date<>p_invoice_date
    OR v_existing.item_name<>p_item_name
+   OR v_existing.item_code<>coalesce(p_item_code,'')
+   OR v_existing.line_description<>coalesce(p_description,'')
+   OR v_existing.quantity IS DISTINCT FROM p_quantity
    OR v_existing.invoice_plate_raw<>coalesce(p_invoice_plate,'')
   THEN RAISE EXCEPTION 'Invoice line reimport differs from original' USING ERRCODE='23505'; END IF;
   RETURN QUERY SELECT v_existing.id,v_existing.status,v_existing.vehicle_id;
