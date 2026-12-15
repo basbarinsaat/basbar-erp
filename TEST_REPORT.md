@@ -166,3 +166,10 @@ Bu testler banka kaynağının doğruluğunu, gerçek giriş/kullanıcı oturumu
 - `supabase/tests/finance_bank_statement_imports.sql` dosyasına üç negatif vaka eklendi: sıfır tutarlı hareket, desteklenmeyen GBP para birimi ve gelecek tarihli banka hareketi.
 - Reddedilen aktarımın ekstre başlığı/satırı bırakmaması; muhasebe fişi ya da proje maliyet ödemesi üretmemesi ayrıca kontrol ediliyor.
 - **Çalıştırma durumu: Bekliyor.** Bu değişiklik GitHub geliştirme dalına kaydedildi; izole Supabase/PostgreSQL üzerinde test yürütülmedi. Dolayısıyla geçti olarak raporlanmıyor. Canlı Supabase şeması veya finansal kayıtlar değiştirilmedi.
+
+## 15 Aralık 2026 — CSV aktarım bağlamı güvenlik kontrolü
+
+- `BankStatementImportPanel.tsx` üzerinde dosya seçimi; şirket, hesap kodu ve para birimi bilgisiyle birlikte tutuluyor.
+- Şirket veya para birimi değiştiğinde bekleyen dosya ve onay temizleniyor. Kaydetmeden hemen önce seçilen şirket/hesap/döviz ile dosyadaki her satır yeniden karşılaştırılıyor; uyuşmazlıkta işlem reddediliyor.
+- GitHub commit: `f420adba86d10e9776cd07039651646886006bb3`.
+- **Doğrulama bekliyor:** React tarayıcı testi, lint, tip kontrolü, derleme ve izole PostgreSQL testleri bu oturumda çalıştırılamadı. Bu not test başarısı beyanı değildir. Canlı ortam değiştirilmedi.
