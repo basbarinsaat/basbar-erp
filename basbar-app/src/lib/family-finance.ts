@@ -28,14 +28,14 @@ export function cents(value: string): bigint {
 }
 // Accept Turkish grouped money entered by a person; persisted values are canonical.
 export function parseFamilyInputCents(raw: string): bigint {
-  const value = raw.trim().replace(/\\s/g, "");
-  if (/^-?(?:[1-9]\\d{0,2})(?:\\.\\d{3})+,(?:\\d{1,2})$/.test(value)) {
+  const value = raw.trim().replace(/\s/g, "");
+  if (/^-?(?:[1-9]\d{0,2})(?:\.\d{3})+,(?:\d{1,2})$/.test(value)) {
     return cents(value.replaceAll(".", "").replace(",", "."));
   }
-  if (/^-?(?:0|[1-9]\\d*),(?:\\d{1,2})$/.test(value)) {
+  if (/^-?(?:0|[1-9]\d*),(?:\d{1,2})$/.test(value)) {
     return cents(value.replace(",", "."));
   }
-  if (/^-?(?:[1-9]\\d{0,2})(?:\\.\\d{3})+$/.test(value)) {
+  if (/^-?(?:[1-9]\d{0,2})(?:\.\d{3})+$/.test(value)) {
     return cents(value.replaceAll(".", ""));
   }
   return cents(value);
