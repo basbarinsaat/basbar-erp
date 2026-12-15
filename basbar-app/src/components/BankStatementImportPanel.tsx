@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 import { parseStatementCsv, type StatementRow } from "../lib/bank-reconciliation";
 import { formatCents, parseTryCents } from "../lib/tcmb-fx";
@@ -84,6 +84,7 @@ export default function BankStatementImportPanel({
   const [imports, setImports] = useState<Batch[]>([]);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  const fileRequestVersion = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -128,6 +129,7 @@ export default function BankStatementImportPanel({
     (parseTryCents(row.signedAmount) ?? BigInt(0)) < BigInt(0)).length;
 
   async function selectFile(event: ChangeEvent<HTMLInputElement>) {
+    const requestVersion = ++fileRequestVersion.current;
     const selected = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     setApproved(false);
@@ -160,6 +162,7 @@ export default function BankStatementImportPanel({
         throw new Error("İleri tarihli banka hareketi içe aktarılamaz.");
       }
       const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
+      if (requestVersion !== fileRequestVersion.current) return;
       setFile({
         name: selected.name, sha256, rows: parsed,
         companyId, bankAccountCode: selectedAccount, currency,
@@ -168,6 +171,7 @@ export default function BankStatementImportPanel({
         parsed.length + " hareket kontrol edildi. Henüz hiçbir veri sunucuya gönderilmedi.",
       );
     } catch (e) {
+      if (requestVersion !== fileRequestVersion.current) return;
       setError(e instanceof Error ? e.message : "CSV dosyası okunamadı.");
     }
   }
@@ -266,6 +270,7 @@ export default function BankStatementImportPanel({
               value={selectedAccount}
               className={select}
               onChange={(event) => {
+                fileRequestVersion.current += 1;
                 setSelectedAccount(event.target.value);
                 setFile(null);
                 setApproved(false);
