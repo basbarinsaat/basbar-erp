@@ -189,3 +189,44 @@ REVOKE ALL ON FUNCTION public.revoke_family_member(uuid,uuid) FROM PUBLIC,anon,a
 GRANT EXECUTE ON FUNCTION public.invite_family_member(uuid,uuid,text) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.respond_family_invitation(uuid,boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.revoke_family_member(uuid,uuid) TO authenticated;
+
+-- Financial corrections are append-only: the original transaction remains
+-- visible and an exact offsetting record is written for independent audit.
+CREATE FUNCTION public.reverse_family_transaction(
+ p_household_id uuid,p_transaction_id uuid,p_reason text
+) RETURNS uuid LANGUAGE plpgsql SECURITY DEFINER SET search_path=''
+AS $fn$
+DECLARE
+ actor uuid:=auth.uid();
+ original public.family_transactions%ROWTYPE;
+ reverse_id uuid;
+ reason text:=btrim(p_reason);
+BEGIN
+ IF actor IS NULL OR
+  public.family_can_access(p_household_id,true) IS DISTINCT FROM true
+ THEN RAISE EXCEPTION 'Aile işlemi düzeltme yetkiniz yok' USING ERRCODE='42501'; END IF;
+ IF p_transaction_id IS NULL OR
+  char_length(coalesce(reason,'')) NOT BETWEEN 10 AND 500
+ THEN RAISE EXCEPTION 'Düzeltme gerekçesi veya işlem kimliği geçersiz' USING ERRCODE='22023'; END IF;
+ SELECT * INTO original FROM public.family_transactions
+ WHERE household_id=p_household_id AND id=p_transaction_id FOR UPDATE;
+ IF NOT FOUND OR original.reverses_transaction_id IS NOT NULL
+ THEN RAISE EXCEPTION 'Düzeltilebilir asıl işlem bulunamadı' USING ERRCODE='22023'; END IF;
+ IF EXISTS(SELECT 1 FROM public.family_transactions
+   WHERE household_id=p_household_id AND reverses_transaction_id=p_transaction_id)
+ THEN RAISE EXCEPTION 'İşlem daha önce düzeltildi' USING ERRCODE='22023'; END IF;
+ INSERT INTO public.family_transactions(
+ household_id,person_id,account_id,obligation_id,asset_id,occurred_on,
+ kind,category,description,amount,currency,recorded_by,reverses_transaction_id
+ ) VALUES(
+ p_household_id,original.person_id,original.account_id,original.obligation_id,
+ original.asset_id,(now() AT TIME ZONE 'Europe/Istanbul')::date,
+ original.kind,original.category,'Düzeltme: '||reason,original.amount,original.currency,
+ actor,p_transaction_id
+ ) RETURNING id INTO reverse_id;
+ RETURN reverse_id;
+END $fn$;
+REVOKE ALL ON FUNCTION public.reverse_family_transaction(uuid,uuid,text)
+ FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.reverse_family_transaction(uuid,uuid,text)
+ TO authenticated;
