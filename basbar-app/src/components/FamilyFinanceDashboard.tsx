@@ -6,6 +6,7 @@ import Link from "next/link";
 import FamilyFinanceOperations from "./FamilyFinanceOperations";
 import FamilyPendingInvites from "./FamilyPendingInvites";
 import FamilyRecordsManagement from "./FamilyRecordsManagement";
+import FamilyStatementImportPanel from "./FamilyStatementImportPanel";
 import {
   cents, currencies, formatMoney, nextFamilyDue, sqlAmount,
   summarizeFamily, type FamilyAccount, type FamilyObligation,
@@ -458,7 +459,10 @@ export default function FamilyFinanceDashboard() {
         </tr>)}</tbody></table></div>
         <p className="mt-3 text-xs text-slate-500">Vade tarihleri kayıtlı şablona göre hesaplanır; fatura tutarı kurumdan otomatik çekilmez. Gerçek ödeme için Gelir-gider bölümünden ilişkili hareket kaydedin.</p>
       </section>}
-      {section==="transactions" && <section className="rounded-xl border bg-white p-5">
+      {section==="transactions" && <div className="space-y-4">
+        <FamilyStatementImportPanel key={householdId} householdId={householdId} userId={userId}
+          accounts={data.accounts} canWrite={canWrite} onRefresh={()=>setVersion(n=>n+1)}/>
+        <section className="rounded-xl border bg-white p-5">
         <div className="flex items-end justify-between gap-3"><Caption>Gelir, gider ve hesaplar arası hareketler</Caption>
           <Field label="Rapor ayı"><input type="month" className={input} value={month} onChange={(e)=>setMonth(e.target.value)} max={yyyymm()}/></Field></div>
         {canWrite && <form className="mb-4 grid gap-3 md:grid-cols-3" onSubmit={(e)=>{void createRecord(e,"family_transactions");}}>
@@ -493,7 +497,8 @@ export default function FamilyFinanceDashboard() {
           <button type="button" className={button} disabled={!reverseApproved||reverseReason.trim().length<10} onClick={()=>{void reverseTransaction();}}>Gerekçeli ters kayıt ekle</button>
           <button type="button" className="ml-2 rounded border px-3 py-2 text-sm" onClick={()=>setReverseId("")}>Vazgeç</button>
         </div>}
-      </section>}
+      </section>
+      </div>}
     </>}
     <footer className="text-xs text-slate-500">
       Aile kayıtları hiçbir şirket bilançosuna otomatik aktarılmaz. Banka hesabı, kart limiti, emlak değeri ve ödeme planı kullanıcı beyanıdır; dış kurum doğrulaması ayrıca gerekir.

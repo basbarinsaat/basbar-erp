@@ -35,9 +35,10 @@ export default function FamilyStatementImportPanel({
  const selectionVersion=useRef(0);
  const writeLock=useRef(false);
  const uncertain=useRef(false);
+ const [uncertainState,setUncertainState]=useState(false);
  const usable=accounts.filter(a=>a.is_active&&(a.kind==="bank"||a.kind==="credit_card"));
  const selected=usable.find(a=>a.id===accountId);
- const safeStaged=staged?.account.id===selected?.id&&staged?.account.currency===selected.currency?staged:null;
+ const safeStaged=staged?.account.id===selected?.id&&staged?.account.currency===selected?.currency?staged:null;
  async function selectCsv(e:ChangeEvent<HTMLInputElement>){
    const file=e.currentTarget.files?.[0];
    e.currentTarget.value="";
@@ -89,7 +90,7 @@ export default function FamilyStatementImportPanel({
            :"Hesap/şirket-aile yetkisi veya işlem alanı geçersiz. Kayıt reddedildi.");
          return;
        }
-       uncertain.current=true;
+       uncertain.current=true;setUncertainState(true);
        throw Error("Sunucu yanıtı kesin değil. Kayıtlar aktarılmış olabilir.");
      }
      const ids=new Set((r.data??[]).map(x=>x.external_ref));
@@ -102,7 +103,7 @@ export default function FamilyStatementImportPanel({
      setMessage(payload.length+" hareket kaydedildi. Kart veya banka hareketleri manuel veridir; banka teyidi değildir.");
      onRefresh();
    }catch(cause){
-     uncertain.current=true;
+     uncertain.current=true;setUncertainState(true);
      setError((cause instanceof Error?cause.message:"Aktarım sonucu belirsiz.")+
        " Yeniden yüklemek yerine önce aile gelir-gider defterini inceleyin.");
    }finally{writeLock.current=false;setBusy(false);}
@@ -125,7 +126,7 @@ export default function FamilyStatementImportPanel({
        </select>
      </label>
      <label className="grid gap-1 text-sm">CSV dosyası
-       <input type="file" className={input} accept=".csv,text/csv" disabled={!selected||busy||!canWrite||uncertain.current}
+       <input type="file" className={input} accept=".csv,text/csv" disabled={!selected||busy||!canWrite||uncertainState}
          onChange={e=>{void selectCsv(e);}}/>
      </label>
    </div>
@@ -142,10 +143,10 @@ export default function FamilyStatementImportPanel({
      <label className="flex gap-2 text-sm"><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/>
        Bu verilerin gerçek banka tarafından doğrulanmadığını ve aile gelir-gider kayıtlarına ekleneceğini onaylıyorum.</label>
      <button className="rounded-lg bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-50"
-       type="button" disabled={!approved||busy||uncertain.current} onClick={()=>{void save();}}>Kontrollü aktarım yap</button>
+       type="button" disabled={!approved||busy||uncertainState} onClick={()=>{void save();}}>Kontrollü aktarım yap</button>
    </>}
    {error&&<p role="alert" className="text-sm text-red-800">{error}</p>}
    {message&&<p role="status" className="text-sm text-green-800">{message}</p>}
-   {uncertain.current&&<p className="text-sm text-amber-900">Aktarım sonucu belirsiz: güvenlik için otomatik tekrar devre dışı.</p>}
+   {uncertainState&&<p className="text-sm text-amber-900">Aktarım sonucu belirsiz: güvenlik için otomatik tekrar devre dışı.</p>}
  </section>;
 }
