@@ -271,6 +271,23 @@ export default function FamilyFinanceDashboard() {
   const accountNames=new Map(data.accounts.map((p)=>[p.id,p.label]));
   const obligationNames=new Map(data.obligations.map((p)=>[p.id,p.label]));
   const monthTx=data.transactions.filter((t)=>t.occurred_on.startsWith(month));
+  const categories=new Map<string,Record<FamilyCurrency,bigint>>();
+  for(const t of monthTx) {
+    if(t.kind!=="expense")continue;
+    const category=t.category.trim();
+    if(!categories.has(category)) categories.set(category,{TRY:BigInt(0),USD:BigInt(0),EUR:BigInt(0)});
+    const amounts=categories.get(category)!;
+    amounts[t.currency]+=t.reverses_transaction_id?-cents(String(t.amount)):cents(String(t.amount));
+  }
+  const categoryRows=[...categories.entries()].sort(([a],[b])=>a.localeCompare(b,"tr-TR"));
+  const wealth={TRY:BigInt(0),USD:BigInt(0),EUR:BigInt(0)};
+  for(const asset of data.assets) {
+    if(asset.estimated_value!==null) wealth[asset.currency]+=cents(String(asset.estimated_value));
+  }
+  if(summary)for(const account of data.accounts) {
+    const balance=summary.balances.get(account.id)??BigInt(0);
+    wealth[account.currency]+=(account.kind==="credit_card"||account.kind==="loan")?-balance:balance;
+  }
   const sections: {code:Section;title:string}[]=[
     {code:"overview",title:"Genel durum"},{code:"people",title:"Aile bireyleri"},
     {code:"accounts",title:"Banka ve kartlar"},{code:"assets",title:"Araç ve taşınmazlar"},
@@ -321,6 +338,8 @@ export default function FamilyFinanceDashboard() {
             <p className="mt-2 text-sm text-slate-600">Gelir</p><p className="text-xl font-bold">{formatMoney(summary.income[currency],currency)}</p>
             <p className="mt-2 text-sm text-slate-600">Gider</p><p className="text-xl font-bold">{formatMoney(summary.expenses[currency],currency)}</p>
             <p className="mt-2 text-sm text-slate-600">Fark</p><p className="text-lg font-semibold">{formatMoney(summary.income[currency]-summary.expenses[currency],currency)}</p>
+            <p className="mt-2 text-sm text-slate-600">Tahmini net varlık (kayıtlı hesaplar + beyan edilen varlıklar − borçlar)</p>
+            <p className="text-lg font-semibold">{formatMoney(wealth[currency],currency)}</p>
           </div>)}
         </div>}
         <div className="grid gap-3 lg:grid-cols-2">
@@ -340,6 +359,19 @@ export default function FamilyFinanceDashboard() {
             {!upcoming.length && <p className="text-sm">Ödeme takvimi henüz girilmedi.</p>}
             <p className="mt-3 text-xs text-slate-500">Takvim beklenen vade bilgisidir; otomatik tahsilat, ödeme talimatı veya bankadan onay içermez.</p>
           </div>
+        </div>
+        <div className="rounded-xl border bg-white p-4">
+          <Caption>Bu ayın gider kategorileri</Caption>
+          {categoryRows.map(([category,values])=><div key={category} className="flex flex-wrap justify-between gap-2 border-b py-2 text-sm">
+            <strong>{category}</strong>
+            <span>{currencies.filter(c=>values[c]!==BigInt(0)).map(c=>formatMoney(values[c],c)).join(" · ")}</span>
+          </div>)}
+          {!categoryRows.length&&<p className="text-sm text-slate-600">Bu ay kayıtlı gider bulunmuyor.</p>}
+          <p className="mt-3 text-xs text-slate-500">
+            Tahmini net varlık, yalnız sisteme girilen değerleri kullanır. Gayrimenkul ve araç tahmini
+            değerleri ekspertiz değildir. Dövizler güncel kurla birleştirilmez;
+            banka, kart ve şirket kayıtlarına otomatik bağlanmaz.
+          </p>
         </div>
       </section>}
       {section==="budget" && household && <FamilyFinanceOperations
