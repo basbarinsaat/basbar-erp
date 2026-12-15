@@ -7,6 +7,7 @@ import { formatCents, parseTryCents } from "../lib/tcmb-fx";
 import {
   validateBankStatementImportRows,
   validateBankStatementImportAck,
+  bankImportRequiresReconciliation,
 } from "../lib/bank-statement-import-validation";
 
 type Account = {
@@ -84,6 +85,11 @@ function BankStatementImportPanelInner({
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
   const selectionId = useRef(0);
+  const writeLock = useRef(false);
+  const uncertainWrite = useRef(false);
+  const [needsReview, setNeedsReview] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewChecked, setReviewChecked] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -151,6 +157,11 @@ function BankStatementImportPanelInner({
     (parseTryCents(row.signedAmount) ?? BigInt(0)) < BigInt(0)).length;
 
   async function selectFile(event: ChangeEvent<HTMLInputElement>) {
+    if (uncertainWrite.current) {
+      event.currentTarget.value = "";
+      setError("Önceki aktarımın sonucu belirsiz. Arşivde dosyayı kontrol etmeden yeni dosya seçmeyin.");
+      return;
+    }
     const selected = event.currentTarget.files?.[0];
     const currentSelection = ++selectionId.current;
     event.currentTarget.value = "";
@@ -201,7 +212,13 @@ function BankStatementImportPanelInner({
   }
 
   async function save() {
-    if (loadedScope !== requestedScope || !canImport || busy || !file || !approved || !selectedAccount ||
+    if (writeLock.current || busy) return;
+    if (uncertainWrite.current || needsReview) {
+      setError("Önceki aktarım belirsiz. Aynı dosyayı tekrar göndermeden önce arşiv kontrolünü tamamlayın.");
+      setApproved(false);
+      return;
+    }
+    if (loadedScope !== requestedScope || !canImport || !file || !approved || !selectedAccount ||
         file.companyId !== companyId ||
         file.bankAccountCode !== selectedAccount ||
         file.currency !== currency ||
@@ -213,47 +230,69 @@ function BankStatementImportPanelInner({
       setApproved(false);
       return;
     }
-    setBusy(true);
-    setError("");
-    setInfo("");
-
+    // Validate and serialize before the network request: local failures
+    // cannot be mistaken for ambiguous server-side financial writes.
+    let requestRows: Array<{
+      transaction_id: string; date: string; signed_amount: string; description: string;
+    }>;
     try {
       validateBankStatementImportRows(
         file.rows, companyId, selectedAccount, currency,
         new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Istanbul" })
           .format(new Date()),
       );
+      requestRows = file.rows.map((row) => ({
+        transaction_id: row.id,
+        date: row.date,
+        signed_amount: amountAsSql(row.signedAmount),
+        description: row.description,
+      }));
+    } catch {
+      setError("CSV satırları tekrar doğrulanamadı. Dosyayı yeniden seçin.");
+      setApproved(false);
+      return;
+    }
+
+    writeLock.current = true;
+    setBusy(true);
+    setError("");
+    setInfo("");
+    let acknowledged = false;
+    try {
       const response = await db.rpc("import_finance_bank_statement", {
         p_company_id: companyId,
         p_bank_account_code: selectedAccount,
         p_currency: currency,
         p_source_name: file.name,
         p_source_sha256: file.sha256,
-        p_rows: file.rows.map((row) => ({
-          transaction_id: row.id,
-          date: row.date,
-          signed_amount: amountAsSql(row.signedAmount),
-          description: row.description,
-        })),
+        p_rows: requestRows,
       });
 
       if (response.error || !response.data) {
-        setError(response.error?.code === "42501"
-          ? "Bu şirkete banka ekstresi kaydetme yetkiniz yok."
-          : "Ekstre kaydedilemedi. Aynı işlem numarası farklı içerikle kullanılmış " +
-            "veya dosya doğrulaması başarısız olmuş olabilir.");
+        if (bankImportRequiresReconciliation(response.error, Boolean(response.data))) {
+          uncertainWrite.current = true;
+          setNeedsReview(true);
+          setReviewChecked(false);
+          setApproved(false);
+          setError("Ekstre aktarımının sunucuda tamamlanıp tamamlanmadığı bilinmiyor. " +
+            "Aynı dosyayı yeniden göndermeyin; önce arşiv kaydını kontrol edin.");
+        } else {
+          setApproved(false);
+          setError(response.error?.code === "42501"
+            ? "Bu şirkete banka ekstresi kaydetme yetkiniz yok."
+            : "Ekstre doğrulaması reddedildi: dosya içeriği veya işlem kimliği uyuşmuyor.");
+        }
         return;
       }
+
       const data = validateBankStatementImportAck(
         response.data, file.rows.length,
       );
-      setInfo(
-        data.already_imported
-          ? "Bu dosya önceden aktarılmış. Yeni banka veya finans kaydı oluşmadı."
-          : "Aktarım tamamlandı: " + data.inserted +
-            " yeni banka hareketi, " + data.reused +
-            " mevcut hareket. Tamamı doğrulanmamış ekstre kaydıdır.",
-      );
+      acknowledged = true;
+      setInfo(data.already_imported
+        ? "Bu dosya önceden aktarılmış. Yeni banka veya finans kaydı oluşmadı."
+        : "Aktarım tamamlandı: " + data.inserted + " yeni banka hareketi, " +
+          data.reused + " mevcut hareket. Tamamı doğrulanmamış ekstre kaydıdır.");
       setFile(null);
       setApproved(false);
       const previous = await db.from("finance_bank_statement_imports")
@@ -262,9 +301,56 @@ function BankStatementImportPanelInner({
         .order("imported_at", { ascending: false }).limit(15);
       if (!previous.error) setImports((previous.data ?? []) as Batch[]);
     } catch {
-      setError("Ekstre aktarım sonucu veya kaynak doğrulanamadı; sunucu kayıtları teyit edilmeden yeniden aktarmayın.");
+      if (acknowledged) {
+        setError("Aktarım onaylandı ancak son arşiv listesi yüklenemedi. Sayfayı yenileyebilirsiniz.");
+      } else {
+        uncertainWrite.current = true;
+        setNeedsReview(true);
+        setReviewChecked(false);
+        setApproved(false);
+        setError("Ekstre aktarım yanıtı veya sunucu teyidi belirsiz. " +
+          "Arşivde kontrol etmeden aynı dosyayı yeniden göndermeyin.");
+      }
     } finally {
+      writeLock.current = false;
       setBusy(false);
+    }
+  }
+
+  async function checkUncertainImport() {
+    if (!needsReview || !uncertainWrite.current || !file ||
+        reviewing || writeLock.current) return;
+    setReviewing(true);
+    setReviewChecked(false);
+    setError("");
+    try {
+      // A company, account, currency and file-hash scoped read. Missing results
+      // are NOT treated as evidence that an in-flight import cannot commit.
+      const result = await db.from("finance_bank_statement_imports")
+        .select("id,source_name,source_status")
+        .eq("company_id", file.companyId)
+        .eq("bank_account_code", file.bankAccountCode)
+        .eq("currency", file.currency)
+        .eq("source_sha256", file.sha256)
+        .maybeSingle();
+      if (result.error) throw new Error("Banka arşivi okunamadı.");
+      if (result.data) {
+        uncertainWrite.current = false;
+        setNeedsReview(false);
+        setFile(null);
+        setApproved(false);
+        setInfo("Dosyanın aynı şirkette ve banka hesabında arşiv kaydı bulundu. " +
+          "Yeniden gönderim yapılmadı; banka teyidi hâlâ yok.");
+      } else {
+        setReviewChecked(true);
+        setError("Bu dosya özetine ait arşiv kaydı bulunamadı. " +
+          "Gecikmiş bir isteğin tamamlanmış olabileceğini göz önüne alın. " +
+          "Banka arşivindeki hareketleri ayrıca kontrol etmeden yeniden göndermeyin.");
+      }
+    } catch {
+      setError("Arşiv sorgusu doğrulanamadı. Belirsiz aktarım kilidi devam ediyor.");
+    } finally {
+      setReviewing(false);
     }
   }
 
@@ -300,6 +386,7 @@ function BankStatementImportPanelInner({
             Şirket hesap planındaki banka hesabı
             <select
               value={selectedAccount}
+              disabled={busy || needsReview}
               className={select}
               onChange={(event) => {
                 ++selectionId.current;
@@ -324,7 +411,7 @@ function BankStatementImportPanelInner({
           <label className="grid max-w-xl gap-1 text-sm">
             Banka CSV dosyası (en fazla 1 MB)
             <input
-              type="file" accept=".csv,text/csv" disabled={!selectedAccount || busy}
+              type="file" accept=".csv,text/csv" disabled={!selectedAccount || busy || needsReview}
               onChange={(event) => { void selectFile(event); }}
               className={select}
             />
@@ -379,13 +466,41 @@ function BankStatementImportPanelInner({
                 </span>
               </label>
               <button type="button" className={button}
-                disabled={!approved || busy || !currentFile}
+                disabled={!approved || busy || needsReview || !currentFile}
                 onClick={() => { void save(); }}>
                 {busy ? "Kaydediliyor…" : "Hareketleri güvenli arşive aktar"}
               </button>
             </div>
           )}
         </>
+      )}
+      {needsReview && (
+        <div role="alert" className="space-y-2 rounded-lg border border-amber-600 bg-amber-50 p-4 text-sm text-amber-950">
+          <p className="font-semibold">Ekstre aktarım yanıtı belirsiz — yeniden gönderim durduruldu.</p>
+          <p>Şifreli dosya veya banka teyidi değil, yalnız sunucuya ait arşiv kimliği kontrol edilir.</p>
+          <button type="button" className={button}
+            disabled={reviewing || busy || !file}
+            onClick={() => { void checkUncertainImport(); }}>
+            {reviewing ? "Arşiv kontrol ediliyor…" : "Aynı dosyanın arşiv kaydını kontrol et"}
+          </button>
+          {reviewChecked && (
+            <button type="button" className={button}
+              onClick={() => {
+                // Never automatically resend an ambiguous import. The user
+                // must select and explicitly approve a new file.
+                uncertainWrite.current = false;
+                setNeedsReview(false);
+                setReviewChecked(false);
+                setFile(null);
+                setApproved(false);
+                setError("");
+                setInfo("Arşivi ayrıca kontrol ettikten sonra yeni bir dosya seçebilirsiniz. " +
+                  "Önceki isteğin sonucu otomatik olarak doğrulanmış sayılmadı.");
+              }}>
+              Arşivi ayrıca kontrol ettim · Yeni dosya seçeceğim
+            </button>
+          )}
+        </div>
       )}
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {info && <p role="status" className="text-sm text-slate-700">{info}</p>}
