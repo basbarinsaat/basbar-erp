@@ -147,7 +147,7 @@ export default function FamilyInstitutions({
    {!current&&<label className="grid gap-1 text-sm">Para birimi
     <select name="currency" className={input}>{currencies.map(c=><option key={c}>{c}</option>)}</select>
    </label>}
-   <label className="grid gap-1 text-sm">Ödeme günü (ayın 1–31'i)
+   <label className="grid gap-1 text-sm">Ödeme günü (ayın 1–31 arası)
     <input name="payment_day" type="number" min={1} max={31} className={input}
      defaultValue={current?.payment_day??""}/>
    </label>
