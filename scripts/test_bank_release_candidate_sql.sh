@@ -29,7 +29,7 @@ if (!content.includes(body) || !content.trimEnd().endsWith('COMMIT;') ||
   throw Error('Bank-only SQL candidate differs from reviewed original');
 const cashCore=fs.readFileSync(cashMigrationPath,'utf8')
   .split('CREATE OR REPLACE FUNCTION public.initialize_finance_cash_control_accounts(')[1];
-const assembled='CREATE FUNCTION public.initialize_finance_cash_control_accounts('+cashCore.trim();
+const assembled='CREATE FUNCTION public.initialize_finance_cash_control_accounts('+cashCore.trimEnd();
 const cashCandidate=fs.readFileSync(cashCandidatePath,'utf8');
 if (!cashCandidate.includes(assembled) ||
     !cashCandidate.trimEnd().endsWith('COMMIT;') ||
