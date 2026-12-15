@@ -220,7 +220,7 @@ export default function ChequePortfolio({ companyId }: { companyId: string }) {
         <h3 className="font-semibold">Verilen proje çekleri · Vade portföyü</h3>
         <p className="text-sm text-slate-600">
           Şirketin proje kayıtlarında yer alan <strong>verilen çekler</strong> izlenir.
-          Bu modül alınan çekleri veya senetleri henüz kapsamaz.
+          Alınan çekler, proje dışındaki verilen çekler ve senetler aşağıdaki ayrı evrak defterinde izlenir.
           Kayıtta kapalı çekler bankanın bağımsız ödeme teyidi yerine geçmez.
         </p>
       </div>
