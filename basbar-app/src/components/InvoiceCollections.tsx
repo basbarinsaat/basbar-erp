@@ -10,7 +10,7 @@ import {
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
 import { requireFinanceWriteReceipt } from "../lib/financial-write-receipt";
-import { validateFinanceInvoiceOverview } from "../lib/finance-invoice-validation";
+import { eligibleInvoicePaymentSources, validateFinanceInvoiceOverview } from "../lib/finance-invoice-validation";
 import { parseTryCents } from "../lib/tcmb-fx";
 
 type PartyKind = "customer" | "supplier";
@@ -358,9 +358,7 @@ function InvoiceReport({
     (item) => item.id === selectedInvoiceId,
   );
   const selectedPayments = selectedInvoice
-    ? (report?.payment_sources.filter(
-        (item) => item.account_code === selectedInvoice.account_code,
-      ) ?? [])
+    ? eligibleInvoicePaymentSources(selectedInvoice, report?.payment_sources ?? [])
     : [];
 
   async function allocate(event: FormEvent<HTMLFormElement>) {
@@ -432,9 +430,7 @@ function InvoiceReport({
   if (error) return <p role="alert">{error}</p>;
   if (!report) return <p>Fatura ve tahsilat bilgileri yükleniyor…</p>;
 
-  const paymentAccounts = new Set(
-    report.payment_sources.map((source) => source.account_code),
-  );
+
 
   return (
     <>
@@ -510,7 +506,7 @@ function InvoiceReport({
                     <td>
                       {(invoice.status === "open" ||
                         invoice.status === "overdue") &&
-                        (paymentAccounts.has(invoice.account_code) ? (
+                        (eligibleInvoicePaymentSources(invoice, report.payment_sources).length > 0 ? (
                           <button
                             type="button"
                             disabled={saving}
