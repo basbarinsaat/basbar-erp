@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  eligibleInvoicePaymentSources,
   summarizeCounterpartyOpenInvoices,
   validateFinanceInvoiceOverview,
 } from "../src/lib/finance-invoice-validation.ts";
@@ -130,4 +131,17 @@ test("Cari açık faturalar mahsup sonrası tam kuruşla ve sadece seçili hesap
   assert.equal(result.overdueCents, 40015n);
   assert.throws(() => summarizeCounterpartyOpenInvoices(rows, { code: "120.01", kind: "supplier" }),
     /Cari hesap türü/);
+});
+
+test("Yanlış cari türündeki ödeme kaynağı faturaya bağlanabilir görünmez", () => {
+  const selected = invoice("target");
+  const sources = [
+    paymentSource("good"),
+    paymentSource("wrong-kind", { kind: "supplier" }),
+    paymentSource("wrong-account", { account_code: "320.01" }),
+  ];
+  assert.deepEqual(eligibleInvoicePaymentSources(selected, sources).map(s => s.id), ["good"]);
+  assert.deepEqual(eligibleInvoicePaymentSources(
+    invoice("supplier", { kind: "supplier" }), sources,
+  ).map(s => s.id), ["wrong-kind"]);
 });
