@@ -1,0 +1,102 @@
+// All values remain in their original currency; never total TRY/USD/EUR together.
+export type FamilyCurrency = "TRY" | "USD" | "EUR";
+export type FamilyTransaction = {
+  id: string; household_id: string; account_id: string | null;
+  kind: "income" | "expense" | "transfer_in" | "transfer_out";
+  currency: FamilyCurrency; amount: string; occurred_on: string;
+};
+export type FamilyAccount = {
+  id: string; kind: "cash" | "bank" | "credit_card" | "loan" | "other";
+  currency: FamilyCurrency; opening_balance: string; label: string;
+};
+export type FamilyObligation = {
+  id: string; label: string; currency: FamilyCurrency;
+  expected_amount: string | null; frequency: "once" | "monthly" | "quarterly" | "yearly";
+  next_due_date: string; is_active: boolean;
+};
+export type FamilyTotals = Record<FamilyCurrency, bigint>;
+export const currencies: FamilyCurrency[] = ["TRY", "USD", "EUR"];
+export const zeroFamilyTotals = (): FamilyTotals => ({ TRY: 0n, USD: 0n, EUR: 0n });
+export function cents(value: string): bigint {
+  if (!/^-?(?:0|[1-9][0-9]{0,15})(?:\.[0-9]{1,2})?$/.test(value)) {
+    throw new Error("Geçersiz tutar");
+  }
+  const negative = value.startsWith("-");
+  const [whole, fraction = ""] = (negative ? value.slice(1) : value).split(".");
+  const amount = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0") || "0");
+  return negative ? -amount : amount;
+}
+export function sqlAmount(value: string): string {
+  const n = cents(value);
+  if (n < 0n) throw new Error("Negatif tutar girilemez.");
+  return (n / 100n).toString() + "." + (n % 100n).toString().padStart(2, "0");
+}
+export function formatMoney(n: bigint, currency: FamilyCurrency): string {
+  const a = n < 0n ? -n : n;
+  return (n < 0n ? "-" : "") +
+    (a / 100n).toLocaleString("tr-TR") + "," +
+    (a % 100n).toString().padStart(2, "0") + " " + currency;
+}
+export function summarizeFamily(
+  transactions: FamilyTransaction[],
+  accounts: FamilyAccount[],
+  householdId: string,
+  from: string, through: string,
+) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(through) || from > through) {
+    throw new Error("Rapor tarihi geçersiz.");
+  }
+  const income = zeroFamilyTotals();
+  const expenses = zeroFamilyTotals();
+  const balances = new Map<string, bigint>();
+  for (const account of accounts) {
+    if (balances.has(account.id)) throw new Error("Mükerrer hesap.");
+    if (!currencies.includes(account.currency)) throw new Error("Hesap para birimi geçersiz.");
+    balances.set(account.id, cents(account.opening_balance));
+  }
+  const seen = new Set<string>();
+  for (const row of transactions) {
+    if (seen.has(row.id)) throw new Error("Mükerrer hareket.");
+    seen.add(row.id);
+    if (row.household_id !== householdId || !currencies.includes(row.currency) ||
+        !["income","expense","transfer_in","transfer_out"].includes(row.kind) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(row.occurred_on)) throw new Error("Şirket/aile hareketi ayrımı ihlali.");
+    const amount = cents(row.amount);
+    if (amount <= 0n) throw new Error("Hareket tutarı pozitif olmalı.");
+    if (row.account_id) {
+      const account = accounts.find((a) => a.id === row.account_id);
+      if (!account || account.currency !== row.currency) {
+        throw new Error("Hareket hesabı veya para birimi uyuşmuyor.");
+      }
+      const debt = account.kind === "credit_card" || account.kind === "loan";
+      const increase = row.kind === "income" || row.kind === "transfer_in";
+      const delta = (increase !== debt ? amount : -amount);
+      balances.set(account.id, (balances.get(account.id) ?? 0n) + delta);
+    }
+    if (row.occurred_on < from || row.occurred_on > through) continue;
+    if (row.kind === "income") income[row.currency] += amount;
+    if (row.kind === "expense") expenses[row.currency] += amount;
+    // Transfers are never counted twice as income or expense.
+  }
+  return { income, expenses, balances };
+}
+function addMonths(iso: string, months: number): string {
+  const [year,month,day] = iso.split("-").map(Number);
+  const first = new Date(Date.UTC(year,month - 1 + months,1));
+  const max = new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+  return [first.getUTCFullYear(),String(first.getUTCMonth()+1).padStart(2,"0"),
+    String(Math.min(day,max)).padStart(2,"0")].join("-");
+}
+export function nextFamilyDue(entry: FamilyObligation, today: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(today) || !/^\d{4}-\d{2}-\d{2}$/.test(entry.next_due_date)) {
+    throw new Error("Ödeme tarihi geçersiz.");
+  }
+  let date = entry.next_due_date;
+  if (entry.frequency === "once") return date;
+  const step = entry.frequency === "monthly" ? 1 : entry.frequency === "quarterly" ? 3 : 12;
+  let cycles = 0;
+  while (date < today && cycles < 2400) { date = addMonths(entry.next_due_date,++cycles*step); }
+  if (cycles >= 2400) throw new Error("Ödeme takvimi tarih aralığı aşıldı.");
+  return date;
+}
