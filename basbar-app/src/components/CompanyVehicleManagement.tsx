@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState,type FormEvent} from "react";
 import {createClient} from "../lib/supabase/client";
 import {VEHICLE_BRANDS,VEHICLE_MODELS,VEHICLE_YEARS,validVehicleSelection} from "../lib/family-asset-catalog";
+import CompanyVehicleInvoiceMatching from "./CompanyVehicleInvoiceMatching";
 import {cents,formatMoney,sqlAmount} from "../lib/family-finance";
 type Fuel="petrol"|"diesel"|"lpg"|"hybrid"|"electric"|"other";
 type Vehicle={id:string;plate:string;brand:string;model:string;model_year:number;
@@ -293,6 +294,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
      {!vehicleCosts.length&&<p className="text-sm text-slate-400">Gider kaydı yok.</p>}
     </section>
    </div>}
+   <CompanyVehicleInvoiceMatching companyId={companyId} vehicles={vehicles} canWrite={canWrite} onChanged={()=>setRevision(x=>x+1)}/>
    {!!selected&&<section className="space-y-3 rounded-xl bg-[#111E31] p-5">
     <h3 className="font-semibold text-[#B99755]">Araç giderleri ailede kime ait?</h3>
     <p className="text-xs text-slate-300">Bu bağlantı aile üyesinin maliyet raporunda gösterim içindir; şirket muhasebesinde ikinci gider oluşturmaz.</p>
