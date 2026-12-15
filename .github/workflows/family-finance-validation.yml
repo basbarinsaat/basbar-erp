@@ -4,12 +4,18 @@ on:
     branches:
       - abidin/family-finance-main-integration
       - main
+      - abidin/erp-property-vehicle-family-allocation-20261215
       - abidin/family-simple-catalog-redesign
       - abidin/family-provider-onboarding-20261215
       - abidin/family-finance-completion
     paths:
       - 'basbar-app/src/app/family/**'
       - 'basbar-app/src/components/Family*.tsx'
+      - 'basbar-app/src/components/CompanyVehicle*.tsx'
+      - 'basbar-app/src/components/PropertyOccupancyFamily.tsx'
+      - 'basbar-app/src/components/RealEstateManagement.tsx'
+      - 'basbar-app/src/lib/family-asset-catalog.ts'
+      - 'supabase/migrations/2026121523*.sql'
       - 'supabase/migrations/*family*'
       - 'supabase/migrations/*simple_family*'
       - 'basbar-app/src/app/page.tsx'
