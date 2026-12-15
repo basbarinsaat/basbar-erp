@@ -94,3 +94,10 @@ Tarih: 15 Aralık 2026
 - Ayrı üç SQL testi (aile RLS/para birimi, davet-bütçe-audit, ters kayıt) kurulumdan sonra `BEGIN/ROLLBACK` ile başarılı çalıştı.
 - Vercel `abidin/family-finance-foundation` **branch-specific preview** çevre değişkenleri test Supabase URL'si ve yayınlanabilir anahtarı olarak ayrıldı. Diğer preview dalları ve production ortamı değiştirilmedi.
 - Bu değişiklik test Supabase bağlamında yeni preview deploy tetiklemek içindir. Kullanıcı tarafından giriş/yetkili tarayıcı uçtan uca testi henüz doğrulanmadı.
+
+## Ana ERP entegrasyonu — 15 Aralık 2026
+
+- PR #43 ana `main` dalına yalnız aile/kişisel finans modülü, bağımsız aile tabloları ve menü bağlantısı olarak birleştirildi.
+- Canlı Supabase üzerinde iki yeni *yalnız family_* şema migration'ı oluşturuldu; mevcut şirket/üyelik sayıları iki ve iki olarak değişmeden kaldı. Aile ve işlem sayıları sıfırdır.
+- Vercel üretim ortamı için yalnız `NEXT_PUBLIC_SUPABASE_URL` ve modern `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` kuruldu. Gizli `service_role` tarayıcıya aktarılmaz.
+- Üretim yayını, gerçek kullanıcının giriş ve aile oluşturma kabulüyle ayrıca doğrulanmalıdır. Otomatik kurumsal fatura ve banka API entegrasyonu bulunmaz.
