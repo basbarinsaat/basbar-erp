@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import PropertyFinancials from "./PropertyFinancials";
 import PropertyStatus from "./PropertyStatus";
+import CompanyPropertyGeographyFields from "./CompanyPropertyGeographyFields";
 import {
   Building2,
   House,
@@ -384,6 +385,14 @@ setIsOwner(
       return;
     }
 
+    if(!editingId && (!form.province?.trim()||!form.district?.trim()||!form.neighborhood?.trim()||
+      !form.block_number?.trim()||!form.parcel_number?.trim()||
+      (form.property_type==="residential"&&(!form.independent_unit_number?.trim()||
+       !["1+1","2+1","3+1","4+1","5+1"].includes(form.room_count??""))))){
+      setFormError("Yeni taşınmazda il-ilçe-mahalle, ada/parsel ve daire için bağımsız bölüm ile daire tipi zorunludur.");
+      return;
+    }
+
     const gross = form.gross_area?.trim()
       ? Number(form.gross_area)
       : null;
@@ -696,7 +705,12 @@ setIsOwner(
 
                 </label>
 
-                {fields.map(({ key, label, type }) => (
+                <CompanyPropertyGeographyFields
+                  province={form.province??""} district={form.district??""}
+                  neighborhood={form.neighborhood??""}
+                  onChange={(field,value)=>setForm(prev=>({...prev,[field]:value}))}/>
+
+                {fields.filter(({key})=>!["province","district","neighborhood"].includes(key)).map(({ key, label, type }) => (
                   <label key={key} className="block">
 
                     <span className="text-xs text-slate-400">
@@ -707,18 +721,22 @@ setIsOwner(
                         : ""}
                     </span>
 
-                    <input
-                      type={type}
-                      step={type === "number" ? "0.01" : undefined}
-                      value={form[key] ?? ""}
-                      onChange={(e) =>
-                        setForm({
-                          ...form,
-                          [key]: e.target.value,
-                        })
-                      }
-                      className={inputClass}
-                    />
+                    {key==="room_count"&&form.property_type==="residential"?
+                      <select className={inputClass} value={form[key]??""}
+                       onChange={e=>setForm(prev=>({...prev,[key]:e.target.value}))}
+                       required={!editingId}>
+                        <option value="">Daire tipi seçin</option>
+                        {["1+1","2+1","3+1","4+1","5+1"].map(type=><option key={type} value={type}>{type}</option>)}
+                      </select>:
+                      <input
+                       type={type}
+                       step={type === "number" ? "0.01" : undefined}
+                       value={form[key] ?? ""}
+                       onChange={(e) =>setForm(prev=>({...prev,[key]:e.target.value}))}
+                       className={inputClass}
+                       required={!editingId&&["block_number","parcel_number","independent_unit_number"].includes(key)&&
+                        (key!=="independent_unit_number"||form.property_type==="residential")}
+                      />}
 
                   </label>
                 ))}

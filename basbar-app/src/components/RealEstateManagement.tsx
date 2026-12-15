@@ -14,6 +14,7 @@ import {
 
 import PropertyManagement from "./PropertyManagement";
 import PropertyOccupancyFamily from "./PropertyOccupancyFamily";
+import CompanyPropertyDask from "./CompanyPropertyDask";
 import ERPHouseholdProperties from "./ERPHouseholdProperties";
 import TenantManagement from "./TenantManagement";
 import LeaseManagement from "./LeaseManagement";
@@ -65,7 +66,7 @@ export default function RealEstateManagement({
         <><PropertyManagement
           key={companyId}
           companyId={companyId}
-        /><PropertyOccupancyFamily key={"usage-"+companyId} companyId={companyId}/><ERPHouseholdProperties/></>
+        /><PropertyOccupancyFamily key={"usage-"+companyId} companyId={companyId}/><CompanyPropertyDask key={"dask-"+companyId} companyId={companyId}/><ERPHouseholdProperties/></>
       ) : activeTab === "Kiracılar" ? (
         <TenantManagement
           key={companyId}
