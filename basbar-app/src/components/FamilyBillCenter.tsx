@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import { buildFamilyBillCalendar, summarizeBillAlerts, type Settlement } from "../lib/family-bills";
+import { exportFamilyBillIcs } from "../lib/family-ical";
 import { cents, formatMoney, type FamilyCurrency, type FamilyObligation } from "../lib/family-finance";
 
 type Obligation=FamilyObligation & {category:string;provider:string};
@@ -65,6 +66,20 @@ export default function FamilyBillCenter({
    t.obligation_id===selectedItem.obligation_id&&t.currency===selectedItem.currency&&
    !t.reverses_transaction_id&&!reversals.has(t.id)&&
    !settlements.some(x=>x.transaction_id===t.id));
+ function downloadCalendar() {
+   if(!ready)return;
+   try {
+     const rows=buildFamilyBillCalendar(obligations,settlements,householdId,today(),daysBefore,366)
+       .filter(x=>x.due_date>=today());
+     const text=exportFamilyBillIcs(rows,new Date(),Math.min(daysBefore,60));
+     const url=URL.createObjectURL(new Blob([text],{type:"text/calendar;charset=utf-8"}));
+     const a=document.createElement("a");
+     a.href=url;a.download="aile-odeme-takvimi.ics";
+     document.body.appendChild(a);a.click();a.remove();
+     URL.revokeObjectURL(url);
+     setMessage("12 aylık ödeme takvimi indirildi. Telefon veya takvim uygulamanıza içe aktararak hatırlatma alabilirsiniz.");
+   }catch{setError("Takvim dosyası oluşturulamadı; vade kayıtlarını kontrol edin.");}
+ }
  async function savePreference(){
    if(busy.current)return;
    busy.current=true;setError("");
@@ -115,6 +130,9 @@ export default function FamilyBillCenter({
          onChange={e=>setEnabled(e.target.checked)}/> ERP içi yaklaşan ödeme uyarısı</label>
        <button type="button" className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white"
          onClick={()=>{void savePreference();}}>Tercihi kaydet</button>
+       <button type="button" className="rounded-lg border px-3 py-2 text-sm" onClick={downloadCalendar}>
+         12 aylık takvimi indir (.ics)
+       </button>
      </div>
      <div className="max-h-72 overflow-auto">
        {shown.map(x=><div key={x.obligation_id+":"+x.due_date}
