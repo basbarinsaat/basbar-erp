@@ -5,6 +5,7 @@ import { createClient } from "../lib/supabase/client";
 import Link from "next/link";
 import FamilyFinanceOperations from "./FamilyFinanceOperations";
 import FamilyPendingInvites from "./FamilyPendingInvites";
+import FamilyRecordsManagement from "./FamilyRecordsManagement";
 import {
   cents, currencies, formatMoney, nextFamilyDue, sqlAmount,
   summarizeFamily, type FamilyAccount, type FamilyObligation,
@@ -18,7 +19,7 @@ type Account = FamilyAccount & { owner_person_id: string | null; institution: st
 type Obligation = FamilyObligation & { payer_person_id: string | null; asset_id: string | null; account_id: string | null; category: string; provider: string };
 type Transaction = FamilyTransaction & { category: string; description: string; person_id: string | null; asset_id: string | null; obligation_id: string | null };
 type Data = { people: Person[]; assets: Asset[]; accounts: Account[]; obligations: Obligation[]; transactions: Transaction[] };
-type Section = "overview" | "people" | "accounts" | "assets" | "obligations" | "transactions" | "budget";
+type Section = "overview" | "people" | "accounts" | "assets" | "obligations" | "transactions" | "budget" | "manage";
 const initialData: Data = { people: [], assets: [], accounts: [], obligations: [], transactions: [] };
 const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
 const button = "rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50";
@@ -253,6 +254,7 @@ export default function FamilyFinanceDashboard() {
     {code:"accounts",title:"Banka ve kartlar"},{code:"assets",title:"Araç ve taşınmazlar"},
     {code:"obligations",title:"Faturalar ve ödemeler"},{code:"transactions",title:"Gelir-gider"},
     {code:"budget",title:"Bütçe ve aile paylaşımı"},
+    {code:"manage",title:"Kayıt düzenleme"},
   ];
 
   return <main className="mx-auto max-w-7xl space-y-5 p-4 text-slate-900 md:p-8">
@@ -322,6 +324,8 @@ export default function FamilyFinanceDashboard() {
         key={householdId+":"+month} householdId={householdId} householdName={household.name}
         userId={userId} ownerId={household.owner_user_id} canWrite={canWrite}
         month={month} records={data} onRefresh={()=>setVersion(n=>n+1)} />}
+      {section==="manage" && <FamilyRecordsManagement
+        householdId={householdId} records={data} onRefresh={()=>setVersion(n=>n+1)} canWrite={canWrite} />}
       {section==="people" && <section className="rounded-xl border bg-white p-5">
         <Caption>Aile bireyleri ve mali sorumlulukları</Caption>
         {canWrite && <form className="mb-4 grid gap-3 md:grid-cols-3" onSubmit={(e)=>{void createRecord(e,"family_people");}}>
