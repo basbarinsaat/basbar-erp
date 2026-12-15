@@ -61,6 +61,7 @@ BEGIN
   OR p_issue_date<'2005-01-01'::date OR p_maturity_date<p_issue_date
   OR p_currency IS NULL OR p_currency NOT IN ('TRY','USD','EUR')
   OR p_amount IS NULL OR p_amount<=0 OR p_amount>9999999999999999.99
+  OR p_amount<>round(p_amount,2)
   OR char_length(v_memo)>500
  THEN RAISE EXCEPTION 'Finansal evrak alanları geçersiz' USING ERRCODE='22023'; END IF;
  INSERT INTO public.finance_negotiable_instruments(
