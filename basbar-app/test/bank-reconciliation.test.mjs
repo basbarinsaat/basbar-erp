@@ -141,3 +141,16 @@ test("Unknown future and incoming transactions are excluded from candidates", ()
   assert.equal(result.suggestions[0].status, "not_found");
   assert.deepEqual(result.ignoredFutureRowIds, ["TR-BANK-1|bank-tx-1"]);
 });
+
+test("CSV header without movements is rejected before bank import", () => {
+  const header = "tarih;hesap;islem_no;aciklama;tutar;para_birimi\n";
+  assert.throws(() => parseStatementCsv(header, companyId), /en az bir banka hareketi/);
+});
+
+test("CSV bank transaction ID shorter than six characters is rejected", () => {
+  const header = "tarih;hesap;islem_no;aciklama;tutar;para_birimi\n";
+  const shortId = "2026-12-10;TR-BANK-1;TX-1;Deneme;-50,00;TRY\n";
+  assert.throws(() => parseStatementCsv(header + shortId, companyId), /geçersiz/);
+  const validId = "2026-12-10;TR-BANK-1;TX-000001;Deneme;-50,00;TRY\n";
+  assert.equal(parseStatementCsv(header + validId, companyId).length, 1);
+});
