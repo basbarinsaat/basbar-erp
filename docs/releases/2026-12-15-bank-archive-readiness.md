@@ -21,6 +21,9 @@ Canlı veritabanının salt-okunur katalog incelemesinde:
 | `public.project_cost_payments` | Yok |
 | `public.clear_project_cost_cheque(uuid,uuid,date,text)` | Yok |
 | Aktif `cash_kind='bank'` muhasebe hesapları | **0** |
+| Hesap planındaki toplam hesap sayısı | **0** |
+| `initialize_finance_cash_control_accounts(uuid,boolean)` | **Yok** |
+| `save_finance_account` / `set_finance_cash_account` | Var |
 
 **Önemli:** Şema yayımlansa bile şirketler için aktif banka hesabı tanımlanmadığı sürece mevcut içe aktarma ekranı kayıt yapamaz. Mevcut olmayan banka hesaplarını varsayılan/sentetik kayıtlarla canlıda üretmek yasaktır; banka adı, hesap planı ve şirket sahipliği gerçek kaynaklarla doğrulanmalıdır.
 
@@ -47,3 +50,15 @@ Canlı veritabanının salt-okunur katalog incelemesinde:
 Yayın adayı tek transaction kullandığı için uygulama aşamasında hata olursa şema oluşturma işlemlerinin tamamı geri alınır. Yayın sonrası boş arşiv için olası geri dönüş, yalnız kurulan banka objelerinin bağımlılığa duyarlı biçimde ve ayrı açık onayla kaldırılmasıdır; **bankadan yüklenmiş gerçek arşiv kayıtları varsa otomatik silme/drop yapılmaz**. Gerçek muhasebe hareketi veya banka teyidi hiçbir durumda salt CSV eşleştirmesinden üretilmez.
 
 Bu belge, banka modülünün tamamlandığı veya canlıda aktive edildiği anlamına gelmez; kontrol edilen hazır olma durumunu kaydeder.
+
+## İlk kurulum kontrol fonksiyonu (ayrı aday)
+
+Gerçek canlı ortamda başlangıç hesaplarını kuran `initialize_finance_cash_control_accounts(uuid,boolean)` fonksiyonu eksiktir. Bunun için `supabase/releases/finance_cash_control_first_run_candidate.sql` ayrı bir sürüm adayı olarak hazırlandı. Kaynağı `20261210151735_initialize_finance_cash_control_accounts_atomically.sql` dosyasındaki mevcut, daha önce izole ortamda kullanılan fonksiyondur. Aday şunları sağlar:
+
+- Canlıda eksik finansal ön koşul varsa veya aynı fonksiyon zaten kuruluysa başlamadan durur; üretimin migration geçmişini değiştirmez.
+- Yalnız fonksiyon tanımını ve yetkisini kurar. **100 Kasa/102 Bankalar dahil hiçbir hesap, IBAN, bakiye, ödeme veya tahsilat kaydı otomatik oluşturulmaz.**
+- Uygulamadaki `FinanceCashFirstRun` bileşeninin `p_apply=false` ön denetimi ve yetkili kullanıcının ayrıca onayladığı `p_apply=true` atomik işlemi desteklenir.
+- Hesap planında önceden kayıt varsa yanlış tür, pasif hesap veya karşı taraf ilişkisi durumunda değişiklik yapmadan hata verir.
+- Banka arşivi kurulumundan bağımsız, ayrı canlı yayın onayı gerektirir.
+
+Her iki ayrı adayın ağsız sentetik PostgreSQL 17 SQL kabul testi, kaynak migration ile uyumlu kod kontrolü, yetkisiz çağrı ve ROLLBACK sınamaları `scripts/test_bank_release_candidate_sql.sh` dosyasında CI'ye bağlanmıştır.
