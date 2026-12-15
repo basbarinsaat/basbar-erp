@@ -16,9 +16,9 @@ function money(amount:string|null,currency:FamilyCurrency){
  try{return formatMoney(cents(String(amount)),currency);}catch{return "Geçersiz tutar";}
 }
 export default function FamilyAssetCatalog({
- householdId,category,assets,canWrite,onRefresh,
+ householdId,category,assets,people,canWrite,onRefresh,
 }:{
- householdId:string;category:Category;assets:Asset[];canWrite:boolean;onRefresh:()=>void;
+ householdId:string;category:Category;assets:Asset[];people:{id:string;display_name:string}[];canWrite:boolean;onRefresh:()=>void;
 }){
  const [db]=useState(createClient);
  const [editing,setEditing]=useState<string|null>(null);
@@ -26,6 +26,9 @@ export default function FamilyAssetCatalog({
  const [message,setMessage]=useState("");
  const busy=useRef(false);
  const rows=assets.filter(x=>x.category===category);
+ const legacyName=new Map(people.map(person=>[person.id,person.display_name]));
+ const ownerLabel=(asset:Asset)=>asset.owner_name||legacyName.get(asset.owner_person_id??"")||"";
+ const userLabel=(asset:Asset)=>asset.used_by_name||legacyName.get(asset.used_by_person_id??"")||"";
  const selected=rows.find(x=>x.id===editing);
  const isVehicle=category==="vehicle";
  const title=isVehicle?"Araçlar":category==="property"?"Gayrimenkuller":"Diğer varlıklar";
@@ -78,11 +81,11 @@ export default function FamilyAssetCatalog({
    </label>
    <label className="grid gap-1 text-sm">Malik / adına kayıtlı kişi
     <input className={input} name="owner_name" maxLength={160}
-      defaultValue={selected?.owner_name??""} placeholder="Ad soyad"/>
+      defaultValue={selected?ownerLabel(selected):""} placeholder="Ad soyad"/>
    </label>
    <label className="grid gap-1 text-sm">{isVehicle?"Kullanan kişi":"Oturan / kullanan kişi"}
     <input className={input} name="used_by_name" maxLength={160}
-      defaultValue={selected?.used_by_name??""} placeholder="Ad soyad"/>
+      defaultValue={selected?userLabel(selected):""} placeholder="Ad soyad"/>
    </label>
    <label className="grid gap-1 text-sm">Tahmini değer
     <input className={input} name="estimated_value" inputMode="decimal"
@@ -110,8 +113,8 @@ export default function FamilyAssetCatalog({
     <tbody>{rows.map(x=><tr key={x.id} className="border-t">
      <td className="px-3 py-3 font-medium">{x.label}</td>
      <td className="px-3 py-3">{x.location_or_plate||"—"}</td>
-     <td className="px-3 py-3">{x.owner_name||"—"}</td>
-     <td className="px-3 py-3">{x.used_by_name||"—"}</td>
+     <td className="px-3 py-3">{ownerLabel(x)||"—"}</td>
+     <td className="px-3 py-3">{userLabel(x)||"—"}</td>
      <td className="px-3 py-3">{money(x.estimated_value,x.currency)}</td>
      <td className="px-3 py-3">{canWrite&&<button type="button"
       className="rounded border px-3 py-1" onClick={()=>setEditing(x.id)}>Düzenle</button>}</td>

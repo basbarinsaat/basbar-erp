@@ -389,9 +389,9 @@ export default function FamilyFinanceDashboard() {
       />}
       {section==="providers" && <FamilyProviderOnboarding key={householdId+":"+userId} householdId={householdId} userId={userId} />}
       {section==="properties" && <FamilyAssetCatalog householdId={householdId}
-        category="property" assets={data.assets} canWrite={canWrite} onRefresh={()=>setVersion(n=>n+1)}/>}
+        category="property" assets={data.assets} people={data.people} canWrite={canWrite} onRefresh={()=>setVersion(n=>n+1)}/>}
       {section==="vehicles" && <FamilyAssetCatalog householdId={householdId}
-        category="vehicle" assets={data.assets} canWrite={canWrite} onRefresh={()=>setVersion(n=>n+1)}/>}
+        category="vehicle" assets={data.assets} people={data.people} canWrite={canWrite} onRefresh={()=>setVersion(n=>n+1)}/>}
       {section==="institutions" && <FamilyInstitutions householdId={householdId} canWrite={canWrite}/>} 
       {section==="accounts" && <section className="rounded-xl border bg-white p-5">
         <Caption>Banka, nakit, kredi kartları ve krediler</Caption>
