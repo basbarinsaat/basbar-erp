@@ -72,7 +72,7 @@ export function summarizeFamily(
       const debt = account.kind === "credit_card" || account.kind === "loan";
       const increase = row.kind === "income" || row.kind === "transfer_in";
       const delta = (increase !== debt ? amount : -amount);
-      balances.set(account.id, (balances.get(account.id) ?? BigInt(0)) + delta);
+      if (row.occurred_on <= through) balances.set(account.id, (balances.get(account.id) ?? BigInt(0)) + delta);
     }
     if (row.occurred_on < from || row.occurred_on > through) continue;
     if (row.kind === "income") income[row.currency] += amount;
