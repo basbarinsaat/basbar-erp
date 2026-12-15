@@ -1,8 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   validateBankStatementImportAck,
   validateBankStatementImportRows,
+  bankImportRequiresReconciliation,
 } from "../src/lib/bank-statement-import-validation.ts";
 
 const companyId = "company-A";
@@ -82,4 +84,33 @@ test("Sunucunun banka hareketi sayısı ve tekrar-kayıt durumu doğrulanır", (
   assert.throws(() => validateBankStatementImportAck(null, 1), /geçersiz/);
   assert.throws(() => validateBankStatementImportAck(ack, 0), /geçersiz/);
   assert.throws(() => validateBankStatementImportAck(ack, 1001), /geçersiz/);
+});
+
+
+test("Banka ekstre aktarımının belirsiz cevabı yeniden gönderimi bloke eder", () => {
+  // SQL transaction aborts are definitive. Network errors and malformed
+  // acknowledgements must require an independent archive check.
+  for (const code of ["42501", "22023", "23505"]) {
+    assert.equal(bankImportRequiresReconciliation({ code }, false), false, code);
+  }
+  for (const code of ["PGRST000", "57014", "08006", undefined]) {
+    assert.equal(bankImportRequiresReconciliation({ code }, false), true, String(code));
+  }
+  assert.equal(bankImportRequiresReconciliation(null, false), true);
+  assert.equal(bankImportRequiresReconciliation(null, true), false);
+});
+
+test("Banka arşiv ekranı belirsiz kayıtta çift gönderimi ve onaysız tekrarını engeller", () => {
+  const source = readFileSync(
+    new URL("../src/components/BankStatementImportPanel.tsx", import.meta.url), "utf8",
+  );
+  assert.match(source, /if \(writeLock\.current \|\| busy\) return/);
+  assert.match(source, /if \(uncertainWrite\.current \|\| needsReview\)/);
+  assert.match(source, /writeLock\.current = true/);
+  assert.match(source, /writeLock\.current = false/);
+  assert.match(source, /bankImportRequiresReconciliation\(response\.error/);
+  assert.match(source, /\.eq\("source_sha256", file\.sha256\)/);
+  assert.match(source, /\.eq\("bank_account_code", file\.bankAccountCode\)/);
+  assert.match(source, /\.eq\("company_id", file\.companyId\)/);
+  assert.match(source, /disabled=\{!approved \|\| busy \|\| needsReview/);
 });
