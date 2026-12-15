@@ -74,6 +74,9 @@ export default function FamilyFinanceDashboard() {
   const [version, setVersion] = useState(0);
   const [month, setMonth] = useState(yyyymm);
   const [householdRefresh, setHouseholdRefresh] = useState(0);
+  const [reverseId,setReverseId] = useState("");
+  const [reverseReason,setReverseReason] = useState("");
+  const [reverseApproved,setReverseApproved] = useState(false);
   const busy = useRef(false);
 
   useEffect(() => {
@@ -120,7 +123,7 @@ export default function FamilyFinanceDashboard() {
             .eq("household_id",householdId).order("label").limit(2000),
           db.from("family_obligations").select("id,label,category,payer_person_id,asset_id,account_id,provider,currency,expected_amount::text,frequency,next_due_date,is_active")
             .eq("household_id",householdId).order("next_due_date").limit(2000),
-          db.from("family_transactions").select("id,household_id,kind,person_id,account_id,obligation_id,asset_id,occurred_on,category,description,amount::text,currency")
+          db.from("family_transactions").select("id,household_id,kind,person_id,account_id,obligation_id,asset_id,occurred_on,category,description,amount::text,currency,reverses_transaction_id")
             .eq("household_id",householdId).order("occurred_on",{ascending:false}).limit(5000),
           db.rpc("family_can_access",{p_household_id:householdId,p_write:true}),
         ]);
@@ -228,6 +231,25 @@ export default function FamilyFinanceDashboard() {
     } catch {
       setError("Kayıt eklenemedi. Tutar, para birimi, ilgili kişi/hesap ve tekrar referansını kontrol edin.");
     } finally {busy.current=false;}
+  }
+
+  async function reverseTransaction() {
+    if(!canWrite||!householdId||!reverseId||!reverseApproved||
+      reverseReason.trim().length<10||busy.current)return;
+    busy.current=true;setError("");setMessage("");
+    try {
+      const result=await db.rpc("reverse_family_transaction",{
+        p_household_id:householdId,
+        p_transaction_id:reverseId,
+        p_reason:reverseReason.trim(),
+      });
+      if(result.error||!result.data)throw Error("Düzeltme kaydedilemedi.");
+      setReverseId("");setReverseReason("");setReverseApproved(false);
+      setVersion(n=>n+1);
+      setMessage("Hatalı işlem silinmedi; eşit tutarlı ters kayıt denetim iziyle oluşturuldu.");
+    }catch{
+      setError("Düzeltme yapılamadı. İşlem daha önce düzeltilmiş veya yetki değişmiş olabilir.");
+    }finally{busy.current=false;}
   }
 
   const summary = useMemo(()=>{
@@ -424,11 +446,21 @@ export default function FamilyFinanceDashboard() {
         <p className="mb-4 text-xs text-slate-500">Transfer yaparken çıkış ve giriş ayrı kaydedilir; iki transfer gelir/gider toplamını artırmaz. Aynı para birimindeki hesabı seçin. Kart harcaması kartın kayıtlı borcunu artırır, karta transfer borcu azaltır.</p>
         <div className="overflow-x-auto"><table className="w-full min-w-[44rem] text-left text-sm"><thead><tr>{["Tarih","Tür","Kategori","Kişi/Hesap","İlgili ödeme/varlık","Tutar"].map((x)=><th className="p-2" key={x}>{x}</th>)}</tr></thead>
           <tbody>{monthTx.map((t)=><tr key={t.id} className="border-t [&>td]:p-2">
-            <td>{t.occurred_on}</td><td>{expenseKinds[t.kind]}</td><td>{t.category}<span className="block text-xs text-slate-500">{t.description}</span></td>
+            <td>{t.occurred_on}</td><td>{expenseKinds[t.kind]}{t.reverses_transaction_id?" · Ters kayıt":data.transactions.some(row=>row.reverses_transaction_id===t.id)?" · Düzeltilmiş":""}</td><td>{t.category}<span className="block text-xs text-slate-500">{t.description}</span></td>
             <td>{t.person_id?names.get(t.person_id):"—"} / {t.account_id?accountNames.get(t.account_id):"—"}</td>
             <td>{t.obligation_id?obligationNames.get(t.obligation_id):t.asset_id?assetNames.get(t.asset_id):"—"}</td>
             <td>{money(String(t.amount),t.currency)}</td>
+            <td>{canWrite&&!t.reverses_transaction_id&&!data.transactions.some(row=>row.reverses_transaction_id===t.id)&&
+              <button type="button" className="rounded border px-2 py-1" onClick={()=>{setReverseId(t.id);setReverseReason("");setReverseApproved(false);}}>Düzelt</button>}</td>
           </tr>)}</tbody></table></div>
+        {canWrite&&reverseId&&<div className="mt-4 space-y-2 rounded-lg border p-3">
+          <h3 className="font-semibold">Finansal işlemi ters kayıtla düzelt</h3>
+          <p className="text-sm">Orijinal işlem korunur. Aynı tutar, hesap ve para biriminde bir ters kayıt eklenir; gelir-gider ve hesap bakiyesi net hesaplanır.</p>
+          <textarea className={input+" w-full"} maxLength={500} value={reverseReason} onChange={e=>setReverseReason(e.target.value)} placeholder="Düzeltme gerekçesi (en az 10 karakter)"/>
+          <label className="flex gap-2 text-sm"><input type="checkbox" checked={reverseApproved} onChange={e=>setReverseApproved(e.target.checked)}/> Bu işlemin ters kaydını oluşturmayı onaylıyorum.</label>
+          <button type="button" className={button} disabled={!reverseApproved||reverseReason.trim().length<10} onClick={()=>{void reverseTransaction();}}>Gerekçeli ters kayıt ekle</button>
+          <button type="button" className="ml-2 rounded border px-3 py-2 text-sm" onClick={()=>setReverseId("")}>Vazgeç</button>
+        </div>}
       </section>}
     </>}
     <footer className="text-xs text-slate-500">
