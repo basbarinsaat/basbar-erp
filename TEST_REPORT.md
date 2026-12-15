@@ -181,3 +181,10 @@ Bu testler banka kaynağının doğruluğunu, gerçek giriş/kullanıcı oturumu
 - SQL senaryoları ilk dosya aktarımı, idempotent tekrar, tutar çelişkisi, dosya özeti uyuşmazlığı, farklı banka hesapları, geçersiz/boş kayıtlar, mükerrer hareketler, FIN/BNK yetkileri, şirket izolasyonu ve manuel çek kapatma yetkisinin reddini kapsar. Yeni negatif senaryolar sıfır tutar, GBP ve gelecek tarihtir.
 - ROLLBACK sonrası geçici test şirketi ve geçici test kullanıcısı sayısı sıfır olarak doğrulandı. Mevcut test ortamındaki ekstre arşivleri korunmuştur.
 - **Kapsam sınırı:** Test ortamındaki korumalar doğrulandı; canlı veritabanına migration uygulanmadı, gerçek banka teyidi sağlanmadı, otomatik çek ödeme onayı açılmadı. Canlıya geçiş için ayrıca kontrollü onay ve doğrulama gerekir.
+
+## 15 Aralık 2026 — Proje banka mutabakatı ön izleme izolasyonu
+
+- `ProjectLedgerPanel.tsx` içindeki `BankStatementPreview` bileşeni `companyId + projectId + currency` anahtarıyla tekrar oluşturuluyor; şirket/proje/döviz değişiminde önceki ekstre ön izlemesi tutulmuyor.
+- `BankStatementPreview.tsx` yeni CSV seçildiğinde önceki satırları hemen temizliyor; hatalı yeni CSV seçimi sonrası eski verilerle yanıltıcı eşleştirme gösterilmiyor.
+- Bu değişiklikler yalnız istemci tarafı ön izleme durumunu etkiler; banka aktarımı, çek kapatma, muhasebe fişi veya canlı finansal kayıt değişikliği yoktur.
+- **CI/test doğrulaması:** yeni commit için GitHub Actions sonucu ayrıca kontrol edilmeli; burada yalnız kaynak değişikliği kaydedilmiştir.
