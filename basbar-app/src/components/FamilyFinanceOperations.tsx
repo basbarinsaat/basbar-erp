@@ -6,6 +6,7 @@ import { cents, currencies, formatMoney, sqlAmount, type FamilyCurrency } from "
 type FamilyTransaction = {
  id: string; occurred_on: string; kind: "income"|"expense"|"transfer_in"|"transfer_out";
  category: string; amount: string; currency: FamilyCurrency; description: string;
+ reverses_transaction_id?: string | null;
 };
 type RecordList = {
  people: unknown[]; assets: unknown[]; accounts: unknown[];
