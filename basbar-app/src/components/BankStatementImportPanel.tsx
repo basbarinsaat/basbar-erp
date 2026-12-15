@@ -18,6 +18,9 @@ type ImportedFile = {
   name: string;
   sha256: string;
   rows: StatementRow[];
+  companyId: string;
+  bankAccountCode: string;
+  currency: string;
 };
 
 type Batch = {
@@ -81,6 +84,15 @@ export default function BankStatementImportPanel({
   const [imports, setImports] = useState<Batch[]>([]);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+
+  // A staged file belongs to exactly one company, account and currency.
+  // Clear it when any of those selections changes.
+  useEffect(() => {
+    setFile(null);
+    setApproved(false);
+    setSelectedAccount("");
+    setInfo("");
+  }, [companyId, currency]);
 
   useEffect(() => {
     let active = true;
@@ -157,7 +169,10 @@ export default function BankStatementImportPanel({
         throw new Error("İleri tarihli banka hareketi içe aktarılamaz.");
       }
       const sha256 = hex(await crypto.subtle.digest("SHA-256", bytes));
-      setFile({ name: selected.name, sha256, rows: parsed });
+      setFile({
+        name: selected.name, sha256, rows: parsed,
+        companyId, bankAccountCode: selectedAccount, currency,
+      });
       setInfo(
         parsed.length + " hareket kontrol edildi. Henüz hiçbir veri sunucuya gönderilmedi.",
       );
@@ -168,6 +183,18 @@ export default function BankStatementImportPanel({
 
   async function save() {
     if (!canImport || busy || !file || !approved || !selectedAccount) return;
+    if (file.companyId !== companyId ||
+        file.bankAccountCode !== selectedAccount ||
+        file.currency !== currency ||
+        file.rows.some((row) =>
+          row.companyId !== companyId ||
+          row.bankAccountId !== selectedAccount ||
+          row.currency !== currency)) {
+      setFile(null);
+      setApproved(false);
+      setError("Şirket, hesap veya para birimi değişti. Ekstreyi yeniden seçin.");
+      return;
+    }
     setBusy(true);
     setError("");
     setInfo("");
