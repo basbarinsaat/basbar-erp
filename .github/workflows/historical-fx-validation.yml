@@ -63,6 +63,11 @@ jobs:
         run: |
           bash -n scripts/test_rental_release_candidate_sql.sh
           bash scripts/test_rental_release_candidate_sql.sh
+      - name: Verify isolated bank archive release candidate
+        working-directory: .
+        run: |
+          bash -n scripts/test_bank_release_candidate_sql.sh
+          bash scripts/test_bank_release_candidate_sql.sh
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run build
