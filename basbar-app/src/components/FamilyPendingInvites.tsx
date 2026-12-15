@@ -12,6 +12,7 @@ export default function FamilyPendingInvites({
  const [message,setMessage]=useState("");
  const [confirmId,setConfirmId]=useState("");
  const busy=useRef(false);
+ const [pendingBusy,setPendingBusy]=useState(false);
  const [revision,setRevision]=useState(0);
  useEffect(()=>{
    let active=true;
@@ -32,7 +33,7 @@ export default function FamilyPendingInvites({
  },[db,userId,revision]);
  async function decide(id:string,accept:boolean){
    if(busy.current||(accept&&confirmId!==id))return;
-   busy.current=true;setError("");setMessage("");
+   busy.current=true;setPendingBusy(true);setError("");setMessage("");
    try{
      const r=await db.rpc("respond_family_invitation",{p_invitation_id:id,p_accept:accept});
      if(r.error||!r.data)throw Error("Davet sonucu kaydedilemedi.");
@@ -40,7 +41,7 @@ export default function FamilyPendingInvites({
      setConfirmId("");setRevision(n=>n+1);
      if(accept)onAccepted();
    }catch{setError("Davet kararı kaydedilemedi. Durum veya kullanıcı yetkisi değişmiş olabilir.");}
-   finally{busy.current=false;}
+   finally{busy.current=false;setPendingBusy(false);}
  }
  if(!pending.length&&!error&&!message)return null;
  return <section className="space-y-2 rounded-xl border bg-white p-4">
@@ -55,7 +56,7 @@ export default function FamilyPendingInvites({
        Kabul ettiğimde bu ailenin finansal kayıtlarına erişebileceğimi anladım.
      </label>
      <div className="flex gap-2">
-       <button type="button" disabled={busy.current||confirmId!==i.id}
+       <button type="button" disabled={pendingBusy||confirmId!==i.id}
          className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white disabled:opacity-50"
          onClick={()=>{void decide(i.id,true);}}>Daveti kabul et</button>
        <button type="button" className="rounded-lg border px-3 py-2 text-sm"

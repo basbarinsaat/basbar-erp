@@ -20,7 +20,6 @@ const familyKinds={
   self:"Kendim",spouse:"Eş",child:"Çocuk",parent:"Ebeveyn",sibling:"Kardeş",other:"Diğer",
 };
 const frequencyNames={once:"Tek sefer",monthly:"Aylık",quarterly:"3 ayda bir",yearly:"Yıllık"};
-const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date());
 
 export default function FamilyRecordsManagement({
   householdId,records,onRefresh,canWrite,

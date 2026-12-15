@@ -19,7 +19,6 @@ type Invitation = { id: string; invited_user_id: string; role: "editor"|"viewer"
 const field = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
 const button = "rounded-lg bg-slate-900 px-4 py-2 text-sm text-white disabled:opacity-50";
 const day = () => new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date());
-const amount = (s:string,c:FamilyCurrency) => formatMoney(cents(s),c);
 const formatUuid = (s:string) => s.slice(0,8)+"…"+s.slice(-4);
 function exportFamilySnapshot(householdId:string,householdName:string,records:RecordList) {
   const content=JSON.stringify({
@@ -188,7 +187,7 @@ export default function FamilyFinanceOperations({
     </div>
     <div className="rounded-xl border bg-white p-5">
       <h2 className="text-xl font-semibold">Aile gizliliği ve erişim yönetimi</h2>
-      <p className="mt-1 text-sm">Hane bilgileri BAŞBAR ve BAŞBAR Yılmaz'ın şirket kayıtlarından bağımsızdır.</p>
+      <p className="mt-1 text-sm">Hane bilgileri BAŞBAR ve BAŞBAR Yılmaz&apos;ın şirket kayıtlarından bağımsızdır.</p>
       <p className="mt-2 text-xs text-slate-600">Kendi davet kimliğiniz: <code>{userId}</code></p>
       {isOwner&&<>
         <h3 className="mt-4 font-semibold">Aile erişimi olan kullanıcılar</h3>
