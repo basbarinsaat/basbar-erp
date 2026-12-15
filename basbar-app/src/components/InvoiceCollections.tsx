@@ -10,7 +10,11 @@ import {
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
 import { requireFinanceWriteReceipt } from "../lib/financial-write-receipt";
-import { eligibleInvoicePaymentSources, validateFinanceInvoiceOverview } from "../lib/finance-invoice-validation";
+import {
+  eligibleInvoicePaymentSources,
+  prepareInvoiceSourceReversal,
+  validateFinanceInvoiceOverview,
+} from "../lib/finance-invoice-validation";
 import { parseTryCents } from "../lib/tcmb-fx";
 
 type PartyKind = "customer" | "supplier";
@@ -76,6 +80,10 @@ function displayDate(date: string) {
 
 function invoiceSourceKey(source: InvoiceSource) {
   return source.id + ":" + source.account_code;
+}
+
+function paymentScope(source: Pick<Source, "kind" | "account_code">) {
+  return source.kind + ":" + source.account_code;
 }
 
 function normalizeAmount(input: string) {
@@ -236,6 +244,42 @@ function PaymentForm({
   );
 }
 
+function SourceReversalForm({ invoice, currency, saving, onSubmit, onCancel }: {
+  invoice: Invoice;
+  currency: string;
+  saving: boolean;
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  onCancel: () => void;
+}) {
+  return (
+    <form onSubmit={onSubmit} className="space-y-3 rounded-lg border p-4">
+      <h3 className="font-semibold">Kaynak fişi tersle · {invoice.number}</h3>
+      <p className="text-sm text-slate-600">
+        {invoice.source_reference} fişindeki {formatDecimalCurrency(invoice.amount, currency)}
+        {" "}karşı yönlü bir muhasebe fişiyle terslenir. Bağlı
+        {" "}{formatDecimalCurrency(invoice.allocated, currency)} ödeme tutarı tekrar mahsup edilebilir.
+        Fatura ve ödeme kayıtları korunur. E-fatura iptali dış sistemde değerlendirilir.
+      </p>
+      <fieldset disabled={saving} className="space-y-3">
+        <label className="grid gap-1">
+          Ters kayıt gerekçesi
+          <textarea name="reason" required maxLength={500} rows={3} className={inputStyle} />
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input name="confirmed" type="checkbox" required />
+          Kaynak fişin terslenmesini ve faturanın mahsuplarının çözülmesini onaylıyorum.
+        </label>
+        <div className="flex gap-2">
+          <button type="submit" className={primaryButton}>
+            {saving ? "Kaydediliyor…" : "Ters kaydı oluştur"}
+          </button>
+          <button type="button" onClick={onCancel} className={inputStyle}>Vazgeç</button>
+        </div>
+      </fieldset>
+    </form>
+  );
+}
+
 function InvoiceReport({
   companyId,
   currency,
@@ -254,6 +298,7 @@ function InvoiceReport({
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [selectedInvoiceId, setSelectedInvoiceId] = useState("");
+  const [reversalInvoiceId, setReversalInvoiceId] = useState("");
   const [revision, setRevision] = useState(0);
   const [visibleInvoices, setVisibleInvoices] = useState(50);
   const busy = useRef(false);
@@ -299,6 +344,7 @@ function InvoiceReport({
   function refresh(message: string) {
     setFeedback(message);
     setSelectedInvoiceId("");
+    setReversalInvoiceId("");
     setReport(null);
     setRevision((value) => value + 1);
   }
@@ -360,6 +406,51 @@ function InvoiceReport({
   const selectedPayments = selectedInvoice
     ? eligibleInvoicePaymentSources(selectedInvoice, report?.payment_sources ?? [])
     : [];
+  const reversalInvoice = report?.invoices.find((item) => item.id === reversalInvoiceId);
+
+  async function reverseSource(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!report?.can_edit || !reversalInvoice || busy.current) return;
+
+    const fields = new FormData(event.currentTarget);
+    let request;
+    try {
+      request = prepareInvoiceSourceReversal(reversalInvoice, companyId, currency,
+        String(fields.get("reason") ?? ""), fields.get("confirmed") === "on");
+    } catch {
+      setFeedback("Ters kayıt için gerekçeyi yazın ve onay kutusunu işaretleyin.");
+      return;
+    }
+
+    busy.current = true;
+    setSaving(true);
+    setFeedback("");
+    try {
+      const { data, error } = await db.rpc("reverse_finance_invoice_source", request);
+      if (error?.code === "40001" || error?.code === "P0002") {
+        refresh("Fatura veya mahsup değişti. Güncel kaydı yeniden inceleyin.");
+        return;
+      }
+      if (error?.code === "42501" || error?.code === "22023" || error?.code === "PGRST202" || error?.code === "42883") {
+        const messages: Record<string, string> = {
+          "42501": "Fatura kaynağını tersleme yetkiniz yok.",
+          "22023": "Ters kayıt gerekçesini ve fatura durumunu kontrol edin.",
+          "PGRST202": "Kaynak fişi tersleme bu veritabanında kullanıma hazır değil.",
+          "42883": "Kaynak fişi tersleme bu veritabanında kullanıma hazır değil.",
+        };
+        setFeedback(messages[error.code]);
+        return;
+      }
+      if (error) throw error;
+      requireFinanceWriteReceipt(data);
+      refresh("Fatura kaynağı terslendi. Ödeme fişlerinin kullanılabilir tutarları güncellendi.");
+    } catch {
+      refresh("Ters kayıt sonucu teyit edilemedi. Yeniden işlem yapmadan önce güncel listeyi kontrol edin.");
+    } finally {
+      busy.current = false;
+      setSaving(false);
+    }
+  }
 
   async function allocate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -429,8 +520,7 @@ function InvoiceReport({
 
   if (error) return <p role="alert">{error}</p>;
   if (!report) return <p>Fatura ve tahsilat bilgileri yükleniyor…</p>;
-
-
+  const paymentScopes = new Set(report.payment_sources.map(paymentScope));
 
   return (
     <>
@@ -454,6 +544,19 @@ function InvoiceReport({
           onSubmit={allocate}
           onCancel={() => {
             setSelectedInvoiceId("");
+            setFeedback("");
+          }}
+        />
+      )}
+      {report.can_edit && reversalInvoice && reversalInvoice.status !== "reversed" && (
+        <SourceReversalForm
+          key={reversalInvoice.id}
+          invoice={reversalInvoice}
+          currency={currency}
+          saving={saving}
+          onSubmit={reverseSource}
+          onCancel={() => {
+            setReversalInvoiceId("");
             setFeedback("");
           }}
         />
@@ -504,9 +607,9 @@ function InvoiceReport({
                   <td>{invoiceStatuses[invoice.status]}</td>
                   {report.can_edit && (
                     <td>
-                      {(invoice.status === "open" ||
-                        invoice.status === "overdue") &&
-                        (eligibleInvoicePaymentSources(invoice, report.payment_sources).length > 0 ? (
+                      <div className="flex flex-wrap items-center gap-2">
+                        {(invoice.status === "open" || invoice.status === "overdue") &&
+                          (paymentScopes.has(paymentScope(invoice)) ? (
                           <button
                             type="button"
                             disabled={saving}
@@ -516,6 +619,7 @@ function InvoiceReport({
                             className="rounded-lg border px-2 py-1"
                             onClick={() => {
                               setFeedback("");
+                              setReversalInvoiceId("");
                               setSelectedInvoiceId(invoice.id);
                             }}
                           >
@@ -526,6 +630,19 @@ function InvoiceReport({
                             Uygun ödeme kaynağı yok
                           </span>
                         ))}
+                        {invoice.status !== "reversed" && (
+                          <button type="button" disabled={saving}
+                            aria-label={invoice.number + " kaynak fişini tersle"}
+                            className="rounded-lg border px-2 py-1"
+                            onClick={() => {
+                              setFeedback("");
+                              setSelectedInvoiceId("");
+                              setReversalInvoiceId(invoice.id);
+                            }}>
+                            Kaynak fişi tersle
+                          </button>
+                        )}
+                      </div>
                     </td>
                   )}
                 </tr>
