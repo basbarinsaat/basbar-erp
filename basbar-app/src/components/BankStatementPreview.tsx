@@ -39,7 +39,9 @@ export default function BankStatementPreview({
 
   async function importCsv(event: ChangeEvent<HTMLInputElement>) {
     const requestVersion = ++fileRequestVersion.current;
-    const file = event.currentTarget.files?.[0];
+    const input = event.currentTarget;
+    const file = input.files?.[0];
+    input.value = "";
     if (!file) return;
     setRows([]);
     setError("");
@@ -57,8 +59,6 @@ export default function BankStatementPreview({
     } catch (e) {
       if (requestVersion !== fileRequestVersion.current) return;
       setError(e instanceof Error ? e.message : "Ekstre dosyası okunamadı.");
-    } finally {
-      event.currentTarget.value = "";
     }
   }
 
