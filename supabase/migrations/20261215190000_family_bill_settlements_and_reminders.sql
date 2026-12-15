@@ -57,6 +57,9 @@ DECLARE actor uuid:=auth.uid();
  bill public.family_obligations%ROWTYPE;
  payment public.family_transactions%ROWTYPE;
  result_id uuid;
+ v_month_delta integer;
+ v_last_day integer;
+ v_expected_day date;
 BEGIN
  IF actor IS NULL OR public.family_can_access(p_household_id,true) IS DISTINCT FROM true
  THEN RAISE EXCEPTION 'Aile ödemesi işaretleme yetkiniz yok' USING ERRCODE='42501'; END IF;
@@ -76,6 +79,20 @@ BEGIN
    OR (bill.frequency='once' AND p_due_date<>bill.next_due_date)
    OR p_due_date> ((now() AT TIME ZONE 'Europe/Istanbul')::date + 365)
  THEN RAISE EXCEPTION 'Ödeme vadelerinin dışına çıkılamaz' USING ERRCODE='22023'; END IF;
+ v_month_delta:=(extract(year from p_due_date)::integer-extract(year from bill.next_due_date)::integer)*12
+  +(extract(month from p_due_date)::integer-extract(month from bill.next_due_date)::integer);
+ IF v_month_delta<0 OR
+    (bill.frequency='monthly' AND v_month_delta<0) OR
+    (bill.frequency='quarterly' AND mod(v_month_delta,3)<>0) OR
+    (bill.frequency='yearly' AND mod(v_month_delta,12)<>0) OR
+    bill.frequency NOT IN ('once','monthly','quarterly','yearly')
+ THEN RAISE EXCEPTION 'Vade tekrar düzenine uymuyor' USING ERRCODE='22023'; END IF;
+ v_last_day:=extract(day from (date_trunc('month',p_due_date)+interval '1 month - 1 day'))::integer;
+ v_expected_day:=make_date(extract(year from p_due_date)::integer,
+  extract(month from p_due_date)::integer,
+  least(extract(day from bill.next_due_date)::integer,v_last_day));
+ IF p_due_date<>v_expected_day THEN
+  RAISE EXCEPTION 'Fatura dönemine ait olmayan tarih' USING ERRCODE='22023'; END IF;
  INSERT INTO public.family_bill_settlements(
  household_id,obligation_id,due_date,transaction_id,registered_by
  ) VALUES(p_household_id,p_obligation_id,p_due_date,p_transaction_id,actor)
