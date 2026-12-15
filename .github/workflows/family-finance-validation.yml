@@ -11,6 +11,7 @@ on:
       - 'basbar-app/src/lib/family-*.ts'
       - 'basbar-app/test/family-*.test.mjs'
       - 'basbar-app/package*.json'
+      - 'basbar-app/tsconfig.json'
       - '.github/workflows/family-finance-validation.yml'
   pull_request:
     branches:
