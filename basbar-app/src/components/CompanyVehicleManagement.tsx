@@ -263,7 +263,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
     <section className="space-y-3 rounded-xl bg-[#111E31] p-5">
      <h3 className="font-semibold text-[#B99755]">MTV · Ocak / Temmuz</h3>
      <p className="text-xs text-slate-300">MTV tutarı yalnız model yılıyla kesinleşmez. GİB&apos;deki tutarı doğrulayıp yıllık toplamı bir kez girin. Bu alan GİB&apos;e bağlı değildir.</p>
-     <a className="inline-block rounded border px-3 py-2 text-xs underline" href="https://dijital.gib.gov.tr/" target="_blank" rel="noopener noreferrer">GİB Dijital Vergi Dairesi'nde kontrol et</a>
+     <a className="inline-block rounded border px-3 py-2 text-xs underline" href="https://dijital.gib.gov.tr/" target="_blank" rel="noopener noreferrer">GİB Dijital Vergi Dairesinde kontrol et</a>
      {canWrite&&<form className="flex flex-wrap items-end gap-2" onSubmit={e=>{void createMTV(e);}}>
       <Field label="Vergi yılı"><input className={input} type="number" min={2020} max={2100} value={taxYear} onChange={e=>setTaxYear(e.target.value)} required/></Field>
       <Field label="GİB’den doğrulanan yıllık MTV (TL)"><input className={input} inputMode="decimal" value={annualTax} onChange={e=>setAnnualTax(e.target.value)} required/></Field>
