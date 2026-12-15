@@ -55,8 +55,14 @@ BEGIN
      household_id,person_id,account_id,occurred_on,kind,category,currency,amount,recorded_by
    ) VALUES(ha,person_id,account_id,CURRENT_DATE,'expense','Market','USD',25.00,auth.uid());
  EXCEPTION WHEN check_violation OR foreign_key_violation THEN denied:=true; END;
- -- Cross-currency link is forbidden by client validation; database regression
- -- below checks cross-family references and owner isolation.
+ IF NOT denied THEN RAISE EXCEPTION 'Transaction currency mismatches card currency'; END IF;
+ denied:=false;
+ BEGIN
+   INSERT INTO public.family_obligations(
+     household_id,account_id,category,label,currency,frequency,next_due_date
+   ) VALUES (ha,account_id,'insurance','Yabancı para yükümlülüğü','USD','yearly',CURRENT_DATE);
+ EXCEPTION WHEN foreign_key_violation THEN denied:=true; END;
+ IF NOT denied THEN RAISE EXCEPTION 'Obligation currency mismatches card currency'; END IF;
  PERFORM set_config('request.jwt.claim.sub','f1100000-0000-4000-8000-000000000002',true);
  hb:=public.create_family_household('Test aile B');
  IF EXISTS(SELECT 1 FROM public.family_people WHERE household_id=ha)
