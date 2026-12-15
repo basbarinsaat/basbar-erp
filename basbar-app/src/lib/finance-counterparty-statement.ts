@@ -148,6 +148,63 @@ function csvCell(value: string): string {
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 
+export type ExternalCounterpartyBalance = {
+  date: string;
+  reference: string;
+  amount: string;
+  direction: "receivable" | "payable";
+};
+
+export function reconcileCounterpartyBalance(
+  raw: unknown,
+  scope: CounterpartyStatementScope,
+  external: ExternalCounterpartyBalance,
+) {
+  const statement = validateCounterpartyStatement(raw, scope);
+  if (external.date !== statement.end_date) {
+    throw new Error("Karşı taraf ekstresi ile ERP kapanış tarihi aynı olmalı.");
+  }
+
+  const reference = external.reference.trim();
+  const amount = external.amount.trim();
+  if (!requiredText(reference, 120) || /[\u0000-\u001f\u007f]/u.test(reference)) {
+    throw new Error("Karşı taraf ekstresinin geçerli belge numarasını girin.");
+  }
+  // Reject ambiguous grouped input such as 1.234. The comparison uses one currency.
+  if (!/^\d{1,24}(?:[.,]\d{1,2})?$/.test(amount) ||
+      (external.direction !== "receivable" && external.direction !== "payable")) {
+    throw new Error("Tutarı binlik ayırıcı olmadan girin ve bakiye yönünü seçin.");
+  }
+
+  const externalAmount = statementTotal(amount.replace(",", ".").replace(/^0+(?=\d)/u, "")).cents;
+  const externalCents = external.direction === "payable" ? -externalAmount : externalAmount;
+  const closingCents = statementTotal(statement.closing).cents;
+  return {
+    date: statement.end_date,
+    reference,
+    closing: decimal(closingCents),
+    external: decimal(externalCents),
+    difference: decimal(closingCents - externalCents),
+  };
+}
+
+export function exportCounterpartyReconciliationCsv(
+  raw: unknown,
+  scope: CounterpartyStatementScope,
+  external: ExternalCounterpartyBalance,
+): string {
+  const result = reconcileCounterpartyBalance(raw, scope, external);
+  const lines = [[
+    "Şirket Kimliği", "Cari Hesap", "Para Birimi", "Dönem Başlangıcı",
+    "Kapanış Tarihi", "Bildirilen Belge Numarası", "ERP Kapanış Bakiyesi",
+    "Elle Bildirilen Bakiye", "Fark (ERP eksi bildirilen)",
+  ], [
+    scope.companyId, scope.accountCode, scope.currency, scope.start,
+    result.date, result.reference, result.closing, result.external, result.difference,
+  ]];
+  return "\uFEFF" + lines.map((line) => line.map(csvCell).join(";")).join("\r\n") + "\r\n";
+}
+
 export function exportCounterpartyStatementCsv(report: CounterpartyStatement): string {
   const statement = validateCounterpartyStatement(report, {
     companyId: report.company_id,

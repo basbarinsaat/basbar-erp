@@ -7,6 +7,7 @@ import {
 } from "../lib/finance-counterparty-statement";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import CounterpartyReconciliation from "./CounterpartyReconciliation";
 
 type Party = { code: string; name: string };
 type Report = ReturnType<typeof validateCounterpartyStatement>;
@@ -225,6 +226,10 @@ export default function CounterpartyStatement({
           <p className="text-sm text-slate-600">
             Bakiyelerin alacak ve borç yönleri şirket açısından gösterilir.
           </p>
+          <CounterpartyReconciliation
+            statement={report}
+            scope={{ ...filters, companyId, currency }}
+          />
           {report.movements.length ? (
             <div className="overflow-x-auto">
               <table className="w-full min-w-[36rem] text-left text-sm">
