@@ -41,6 +41,8 @@ jobs:
       - name: Verify backup and restore tools with synthetic fixtures
         working-directory: .
         run: |
+          bash -n scripts/encrypt_verified_backup.sh
+          bash scripts/test_encrypt_verified_backup.sh
           bash -n scripts/backup_supabase_prod.sh
           bash -n scripts/test_backup_supabase_prod.sh
           bash scripts/test_backup_supabase_prod.sh
