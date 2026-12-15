@@ -4,12 +4,14 @@ on:
     branches:
       - abidin/family-finance-main-integration
       - main
+      - abidin/family-simple-catalog-redesign
       - abidin/family-provider-onboarding-20261215
       - abidin/family-finance-completion
     paths:
       - 'basbar-app/src/app/family/**'
       - 'basbar-app/src/components/Family*.tsx'
       - 'supabase/migrations/*family*'
+      - 'supabase/migrations/*simple_family*'
       - 'basbar-app/src/app/page.tsx'
       - 'basbar-app/src/lib/family-*.ts'
       - 'supabase/migrations/*family*'
