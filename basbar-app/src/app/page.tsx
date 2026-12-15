@@ -284,6 +284,10 @@ export default function Home() {
           </button>
         ))}
 
+        <a href="/family" className="mt-5 block rounded-lg border border-amber-400/50 px-3 py-3 text-sm font-semibold text-amber-200 hover:bg-white/10">
+          Aile ve Kişisel Finans
+        </a>
+
         <div className="border-t border-white/10 mt-6 pt-5">
           <p className="text-sm font-semibold">{userName}</p>
           <p className="text-xs text-[#c9a66b] mt-1">{role}</p>
