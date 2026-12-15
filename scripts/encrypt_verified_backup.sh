@@ -95,7 +95,7 @@ fi
 
 # Passphrase travels through private FD 3, independently of tar's stdin.
 tar -C "$parent" -cf - -- "$base" |
-  gpg --batch --quiet --no-tty --pinentry-mode loopback --no-symkey-cache \
+  gpg --batch --yes --quiet --no-tty --pinentry-mode loopback --no-symkey-cache \
     --passphrase-fd 3 --symmetric --cipher-algo AES256 \
     --s2k-mode 3 --s2k-digest-algo SHA512 --s2k-count 65011712 \
     --output "$partial" 3<<<"$password" ||
