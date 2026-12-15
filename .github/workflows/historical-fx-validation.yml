@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - abidin/historical-fx-foundation
+      - abidin/bank-cheque-completion-20261215
       - abidin/rental-secure-backup
       - abidin/project-cost-reporting
       - abidin/project-ledger-ui
