@@ -87,3 +87,10 @@ Tarih: 15 Aralık 2026
 - Üretime geçişten önce güncel yedek/geri yükleme, migration history
   karşılaştırması, gerçek kullanıcı oturum testi ve hassas veri saklama
   değerlendirmesi gereklidir. **Canlı finansal kayıtlara dokunmayın.**
+
+## 15.12.2026 — İzole test önizlemesi
+
+- İki aile finans migration'ı yalnız `basbar-erp-test` Supabase projesine kalıcı şema olarak kuruldu. Gerçek kişi/aile/hareket verisi oluşturulmadı.
+- Ayrı üç SQL testi (aile RLS/para birimi, davet-bütçe-audit, ters kayıt) kurulumdan sonra `BEGIN/ROLLBACK` ile başarılı çalıştı.
+- Vercel `abidin/family-finance-foundation` **branch-specific preview** çevre değişkenleri test Supabase URL'si ve yayınlanabilir anahtarı olarak ayrıldı. Diğer preview dalları ve production ortamı değiştirilmedi.
+- Bu değişiklik test Supabase bağlamında yeni preview deploy tetiklemek içindir. Kullanıcı tarafından giriş/yetkili tarayıcı uçtan uca testi henüz doğrulanmadı.
