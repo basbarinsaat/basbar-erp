@@ -2,6 +2,7 @@
 export type FamilyCurrency = "TRY" | "USD" | "EUR";
 export type FamilyTransaction = {
   id: string; household_id: string; account_id: string | null;
+  reverses_transaction_id?: string | null;
   kind: "income" | "expense" | "transfer_in" | "transfer_out";
   currency: FamilyCurrency; amount: string; occurred_on: string;
 };
@@ -70,6 +71,8 @@ export function summarizeFamily(
     balances.set(account.id, cents(account.opening_balance));
   }
   const seen = new Set<string>();
+  const originals = new Map(transactions.map(row=>[row.id,row]));
+  const reversals = new Set<string>();
   for (const row of transactions) {
     if (seen.has(row.id)) throw new Error("Mükerrer hareket.");
     seen.add(row.id);
@@ -78,6 +81,17 @@ export function summarizeFamily(
         !/^\d{4}-\d{2}-\d{2}$/.test(row.occurred_on)) throw new Error("Şirket/aile hareketi ayrımı ihlali.");
     const amount = cents(row.amount);
     if (amount <= BigInt(0)) throw new Error("Hareket tutarı pozitif olmalı.");
+    const isReversal = !!row.reverses_transaction_id;
+    if (row.reverses_transaction_id) {
+      const original = originals.get(row.reverses_transaction_id);
+      if (!original || original.reverses_transaction_id || reversals.has(row.reverses_transaction_id) ||
+        original.household_id !== householdId || original.kind !== row.kind ||
+        original.currency !== row.currency || original.account_id !== row.account_id ||
+        cents(original.amount) !== amount || original.occurred_on > row.occurred_on) {
+        throw new Error("Düzeltme işlemi asıl kaydıyla uyuşmuyor.");
+      }
+      reversals.add(row.reverses_transaction_id);
+    }
     if (row.account_id) {
       const account = accounts.find((a) => a.id === row.account_id);
       if (!account || account.currency !== row.currency) {
@@ -86,11 +100,11 @@ export function summarizeFamily(
       const debt = account.kind === "credit_card" || account.kind === "loan";
       const increase = row.kind === "income" || row.kind === "transfer_in";
       const delta = (increase !== debt ? amount : -amount);
-      if (row.occurred_on <= through) balances.set(account.id, (balances.get(account.id) ?? BigInt(0)) + delta);
+      if (row.occurred_on <= through) balances.set(account.id, (balances.get(account.id) ?? BigInt(0)) + (isReversal ? -delta : delta));
     }
     if (row.occurred_on < from || row.occurred_on > through) continue;
-    if (row.kind === "income") income[row.currency] += amount;
-    if (row.kind === "expense") expenses[row.currency] += amount;
+    if (row.kind === "income") income[row.currency] += isReversal ? -amount : amount;
+    if (row.kind === "expense") expenses[row.currency] += isReversal ? -amount : amount;
     // Transfers are never counted twice as income or expense.
   }
   return { income, expenses, balances };
