@@ -7,6 +7,7 @@ import FamilyFinanceOperations from "./FamilyFinanceOperations";
 import FamilyPendingInvites from "./FamilyPendingInvites";
 import FamilyRecordsManagement from "./FamilyRecordsManagement";
 import FamilyStatementImportPanel from "./FamilyStatementImportPanel";
+import FamilyBillCenter from "./FamilyBillCenter";
 import {
   cents, currencies, formatMoney, nextFamilyDue, sqlAmount,
   summarizeFamily, type FamilyAccount, type FamilyObligation,
@@ -381,6 +382,10 @@ export default function FamilyFinanceDashboard() {
         month={month} records={data} onRefresh={()=>setVersion(n=>n+1)} />}
       {section==="manage" && <FamilyRecordsManagement
         householdId={householdId} records={data} onRefresh={()=>setVersion(n=>n+1)} canWrite={canWrite} />}
+      {section==="obligations" && <FamilyBillCenter
+        key={householdId} householdId={householdId} userId={userId}
+        obligations={data.obligations} transactions={data.transactions} canWrite={canWrite}
+      />}
       {section==="people" && <section className="rounded-xl border bg-white p-5">
         <Caption>Aile bireyleri ve mali sorumlulukları</Caption>
         {canWrite && <form className="mb-4 grid gap-3 md:grid-cols-3" onSubmit={(e)=>{void createRecord(e,"family_people");}}>
