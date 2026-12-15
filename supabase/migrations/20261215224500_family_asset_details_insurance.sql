@@ -30,7 +30,7 @@ ALTER TABLE public.family_assets
   AND property_kind IN ('apartment','shop','land','office','other')
   AND (property_kind <> 'apartment' OR
    (nullif(btrim(property_unit),'') IS NOT NULL AND apartment_type IN
-   ('1+1','2+1','3+1','4+1','5+1')))),
+   ('1+1','2+1','3+1','4+1','5+1'))))),
  ADD CONSTRAINT family_asset_detail_text_check CHECK (
  (vehicle_brand IS NULL OR char_length(vehicle_brand)<=80)
  AND (vehicle_model IS NULL OR char_length(vehicle_model)<=100)
