@@ -332,6 +332,7 @@ export default function FamilyFinanceDashboard() {
       <p className="text-sm text-slate-600">{household?.name} · {canWrite?"Kayıt yetkisi var":"Salt okunur aile erişimi"} · TRY/USD/EUR ayrı hesaplanır.</p>
       {section==="overview" && <section className="space-y-4">
         <FamilyERPAllocationOverview householdId={householdId} month={month}/>
+        <FamilyStatementReminders householdId={householdId} accounts={data.accounts} people={data.people} refresh={version}/>
         <FamilyBillCenter key={householdId} householdId={householdId}
           userId={userId} obligations={data.obligations}
           transactions={data.transactions} canWrite={canWrite} />
