@@ -40,6 +40,24 @@ Varsayılan hedef `$HOME/basbar-private-backups` dizinidir. `--backup-dir` ile G
 
 Arşiv, `pg_dump -Fc --no-owner --no-acl` ile alınan tek veritabanı mantıksal kopyasıdır. Arşivde erişilebilir şemalardaki hassas satırlar bulunabilir. Custom arşiv sahip adlarını içerebilir. Geri yükleme sırasında sahipliği atlamak için `pg_restore --no-owner` gerekir. PostgreSQL küme rolleri, erişim izinleri, proje ve Auth hizmet ayarları, bağlayıcı sırları ve Supabase Storage nesne içerikleri ayrı ele alınmalıdır. Auth tablolarının arşivde bulunması tek başına Auth hizmetinin yeni ortamda çalışacağını göstermez. Gerekirse Supabase'in önerdiği rol, şema ve veri dışa aktarımını ayrıca planlayın. [Supabase Backup and Restore](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore) · [Supabase Database Backups](https://supabase.com/docs/guides/platform/backups)
 
+## Codespaces dışına şifreli ikinci yedek
+
+Gerçek arşiv okuma ve ağsız geri yükleme provası başarıyla tamamlandıktan sonra, özel yedek klasöründeki üç dosyayı (veritabanı arşivi, SHA256SUMS ve kapsam metni) **tek şifreli GPG dosyası** hâline getirmek için:
+
+```bash
+cd /workspaces/basbar-erp
+bash scripts/encrypt_verified_backup.sh \
+  --archive-dir "$HOME/basbar-private-backups/basbar-prod-20261215T100635Z.cGXQ9W"
+```
+
+Aracın istediği **yeni yedek şifresi**, Supabase/veritabanı şifresi değildir. En az 16 karakter olmalı, iki defa gizli girilmeli, uzun ve benzersiz tutulmalı; kurumsal parola yöneticisinde saklanmalıdır. Şifre kaybolursa şifreli yedek açılamaz.
+
+Araç orijinal SHA256SUMS'i kontrol eder; açık metin `.tar` dosyası oluşturmaz. `tar` akışını AES-256 ile GPG'nin iterasyonlu SHA-512 S2K anahtar türetmesi kullanarak şifreler, ardından **diskte açmadan** şifre çözme ve SHA-256 eşleştirmesi yapar. Başarı mesajı `ENCRYPTED_BACKUP_VERIFIED`. Üretilen dosya aynı özel ana klasörde `basbar-prod-*.tar.gpg` biçimindedir ve `0600` izinlidir. Orijinal yedek değiştirilmez, kayıtlar GitHub/CI ile paylaşılmaz.
+
+Şifreli dosyayı, VS Code Codespaces **Explorer** üzerinden kullanıcıya özel dizinde açıp **Download** ile kurumsal şifreli disk veya güvenli kasaya indirin. Bilgisayara indikten sonra indirilmiş dosyanın boyutunu/SHA256'sını karşılaştırın. Yedek arşivi **sohbete yüklemeyin**, GitHub'a commit etmeyin veya açık paylaşım bağlantısı üretmeyin. İkinci kopyanın bağımsız erişilebilirliği doğrulanmadan Codespaces'teki aslı silinmez.
+
+Bu yöntem yalnız kaydedilmiş veritabanı arşivini korur; Supabase Storage içeriği, proje erişim anahtarları, platform yapılandırması ve cluster rolleri ayrı kurtarma kapsamındadır. Gerçek üretim parolaları uygulamaya veya rapora kopyalanmaz.
+
 ## Ağsız geri yükleme provası
 
 Yedek aracının ürettiği özel dizini, yalnızca yetkili personelin erişebildiği bir Linux ortamında doğrulayın. Kaynağı doğrulanmış arşivleri kullanın. SHA-256 içeriğin manifest ile eşleştiğini gösterir. Manifestin ve arşivin kaynağı ayrıca doğrulanmalıdır.
