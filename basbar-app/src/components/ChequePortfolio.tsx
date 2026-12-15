@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import FinanceInstrumentsPanel from "./FinanceInstrumentsPanel";
 import { formatCents, isValidIsoDate } from "../lib/tcmb-fx";
 import {
   exportIssuedChequeCsv,
@@ -395,6 +396,7 @@ export default function ChequePortfolio({ companyId }: { companyId: string }) {
           </p>
         </>
       )}
+      <FinanceInstrumentsPanel key={companyId} companyId={companyId} />
     </section>
   );
 }
