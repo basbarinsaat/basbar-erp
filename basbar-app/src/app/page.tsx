@@ -8,6 +8,7 @@ import FinanceJournalReadOnly from "../components/FinanceJournalReadOnly";
 import FinanceTrialBalanceReadOnly from "../components/FinanceTrialBalanceReadOnly";
 import CariHesaplarReadOnly from "../components/CariHesaplarReadOnly";
 import InvoiceCollectionsReadOnly from "../components/InvoiceCollectionsReadOnly";
+import BankCashReadOnly from "../components/BankCashReadOnly";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import {
@@ -333,6 +334,8 @@ export default function Home() {
   )?.role ?? ""}
   departmentCodes={departments.map(d => d.code)}
 />
+) : active === "Banka ve Kasa" && companyId ? (
+  <BankCashReadOnly key={companyId} companyId={companyId} />
 ) : active === "Fatura ve Tahsilat" && companyId ? (
   <InvoiceCollectionsReadOnly key={companyId} companyId={companyId} />
 ) : active === "Cari Hesaplar" && companyId ? (
