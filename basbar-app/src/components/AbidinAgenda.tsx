@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import FinanceDailyAgenda from "./FinanceDailyAgenda";
 import {
   addOperationDays,
   DEPARTMENTS,
@@ -252,6 +253,7 @@ export default function AbidinAgenda({ companyId }: { companyId: string }) {
           ))}
         </>
       )}
+      <FinanceDailyAgenda companyId={companyId} />
     </section>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import RentalReportingHistory from "./RentalReportingHistory";
 import FinanceManagementComparison from "./FinanceManagementComparison";
+import FinanceDailyAgenda from "./FinanceDailyAgenda";
 import HistoricalFxPanel from "./HistoricalFxPanel";
 import { createClient } from "../lib/supabase/client";
 import {
@@ -233,6 +234,7 @@ function ManagementReportingInner({
         </select>
       </div>
       <FinanceManagementComparison companyId={companyId} currency={currency} />
+      <FinanceDailyAgenda companyId={companyId} currency={currency} />
       {error && <p role="alert">{error}</p>}
       {!error && !report && <p>Rapor yükleniyor…</p>}
       {report && (
