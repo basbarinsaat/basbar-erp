@@ -12,6 +12,7 @@ import BankCashReadOnly from "../components/BankCashReadOnly";
 import ChequePortfolioReadOnly from "../components/ChequePortfolioReadOnly";
 import ReceivedInstrumentCustody from "../components/ReceivedInstrumentCustody";
 import ChequeReviewWorkspace from "../components/ChequeReviewWorkspace";
+import AbidinOperations from "../components/AbidinOperations";
 import ProjectCostWorkspace from "../components/ProjectCostWorkspace";
 import LiveExecutiveFinance from "../components/LiveExecutiveFinance";
 import FinanceAnalyticsReadOnly from "../components/FinanceAnalyticsReadOnly";
@@ -362,6 +363,8 @@ export default function Home() {
   <PersonnelDirectory key={companyId} companyId={companyId} />
 ) : active === "Sistem Ayarları" && companyId ? (
   <SystemReadiness key={companyId} companyId={companyId} />
+) : active === "ABİDİN" && companyId ? (
+  <AbidinOperations key={companyId} companyId={companyId} />
 ) : active === "Analiz ve Raporlar" && companyId ? (
   <FinanceAnalyticsReadOnly key={companyId} companyId={companyId} />
 ) : active === "Proje ve İnşaat" && companyId ? (
