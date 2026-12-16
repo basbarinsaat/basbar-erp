@@ -471,3 +471,8 @@
 .paper-preview .result-line{font-size:12px;border-bottom:1px dotted #ccc}.paper-preview .result-line.strong{background:#f1f1f1}
 @media(max-width:1000px){.paper-preview{grid-template-columns:minmax(0,1fr)}}
 @media print{@page{size:A4 landscape}.paper-preview{display:block;background:white}.paper-preview .report-page{min-height:0;box-shadow:none;padding:0}.report-letterhead{break-after:avoid}.paper-preview .project-results{break-before:page}}
+
+.project-results>.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:14px}
+.result-line{white-space:normal}
+@media(max-width:720px){.project-results>.grid{grid-template-columns:1fr}}
+@media print{.project-results>.grid{grid-template-columns:1fr 1fr}}
