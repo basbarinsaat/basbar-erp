@@ -46,7 +46,7 @@ function buildReport(companyId: string, items: Cheque[], projects: Record<string
   const rows: ViewRow[] = [];
   for (const item of items) {
     if (item.company_id !== companyId || !item.id || seen.has(item.id) ||
-        !item.project_id || !Object.hasOwn(projects,item.project_id) ||
+        !item.project_id || !Object.prototype.hasOwnProperty.call(projects,item.project_id) ||
         typeof item.reference !== "string" || !item.reference.trim() ||
         item.reference.length > 120 || !validDay(item.issue_date) ||
         !validDay(item.due_date) || item.due_date < item.issue_date ||
@@ -91,7 +91,7 @@ async function completeRows<T extends { id: string; company_id: string }>(
     if (count !== null && count !== response.count) throw new Error("Çek sayısı yükleme sırasında değişti.");
     count = response.count;
     if (count > LIMIT) throw new Error("Veri satır sınırı aşıldı; kısmi rapor yok.");
-    for (const row of response.data as T[]) {
+    for (const row of response.data as unknown as T[]) {
       if (!row || typeof row.id !== "string" || !row.id || seen.has(row.id) || row.company_id !== companyId)
         throw new Error("Çek veya proje kimliği yineleniyor veya şirkete ait değil.");
       found.push(row); seen.add(row.id);
