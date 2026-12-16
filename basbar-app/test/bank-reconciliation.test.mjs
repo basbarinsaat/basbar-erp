@@ -197,3 +197,23 @@ test("Yalnız başlık içeren banka ekstresi aktarım/ön izlemede kabul edilme
   assert.equal(valid.length, 1);
   assert.equal(valid[0].signedAmount, "-0,01");
 });
+
+test("Banka açıklamasındaki uzatılmış referans tam eşleşme sayılmaz", () => {
+  const falsePositive = run([cheque], [{
+    ...bank, description: "Çek CEK-0000012 tahsil",
+  }]);
+  assert.equal(falsePositive.suggestions[0].status, "needs_review");
+  assert.equal(falsePositive.suggestions[0].bankRowIds.length, 1);
+  assert.equal(cheque.clearedDate, null);
+});
+
+test("Noktalama farkı normalize edilir ancak referans yalnız tam token olmalıdır", () => {
+  const exact = run([cheque], [{
+    ...bank, description: "Çek CEK.000001 tahsil",
+  }]);
+  assert.equal(exact.suggestions[0].status, "reference_match");
+  const embedded = run([cheque], [{
+    ...bank, description: "Belge XCEK-000001 sonu",
+  }]);
+  assert.equal(embedded.suggestions[0].status, "needs_review");
+});
