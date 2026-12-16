@@ -10,7 +10,7 @@ import CariHesaplarReadOnly from "../components/CariHesaplarReadOnly";
 import InvoiceCollectionsReadOnly from "../components/InvoiceCollectionsReadOnly";
 import BankCashReadOnly from "../components/BankCashReadOnly";
 import ChequePortfolioReadOnly from "../components/ChequePortfolioReadOnly";
-import ProjectLedgerReadOnly from "../components/ProjectLedgerReadOnly";
+import ProjectCostWorkspace from "../components/ProjectCostWorkspace";
 import LiveExecutiveFinance from "../components/LiveExecutiveFinance";
 import FinanceAnalyticsReadOnly from "../components/FinanceAnalyticsReadOnly";
 import SystemReadiness from "../components/SystemReadiness";
@@ -363,7 +363,7 @@ export default function Home() {
 ) : active === "Analiz ve Raporlar" && companyId ? (
   <FinanceAnalyticsReadOnly key={companyId} companyId={companyId} />
 ) : active === "Proje ve İnşaat" && companyId ? (
-  <ProjectLedgerReadOnly key={companyId} companyId={companyId} />
+  <ProjectCostWorkspace key={companyId} companyId={companyId} />
 ) : active === "Çek ve Senet" && companyId ? (
   <ChequePortfolioReadOnly key={companyId} companyId={companyId} />
 ) : active === "Banka ve Kasa" && companyId ? (
