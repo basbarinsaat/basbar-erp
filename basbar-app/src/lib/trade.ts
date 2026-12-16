@@ -140,6 +140,7 @@ export type Bill = {
   payment?: string;
   project: string | null;
   actor: string;
+  custody?: EventRow[];
   settled: string;
   endorsement?: { project: string | null; party: string; invoice: string | null };
 };
@@ -198,4 +199,40 @@ export function extraFlows(
     if (entries.some(e => e.id === b.payment && !reversed.has(e.id))) amounts[8] += Math.round(b.amount * 100);
   }
   return amounts.map((v) => BigInt(v));
+}
+
+export function linkedBill(b: Bill, data: Data) {
+  const pay = data.journal.find((e) => e.id === b.payment);
+  const reversal=pay&&data.journal.find(e=>e.reverses===pay.id);
+  const events: EventRow[] = [
+    {
+      day: b.issued,
+      seq: 1,
+      actor: b.actor,
+      description: b.ref,
+      party: b.party,
+      project: b.project,
+      account: "",
+      status: "held",
+      prior: "",
+    },
+  ];
+  events.push(...(b.custody || []));
+  const previous = events[events.length - 1];
+  if (pay)
+    events.push({
+      ...events[0],
+      actor: b.settled,
+      day: pay.day,
+      status: b.endorsement ? "endorse" : "paid",
+      party: b.endorsement?.party ?? b.party,
+      project: b.endorsement ? b.endorsement.project : b.project,
+      prior: previous.status,
+      seq: previous.seq + 1,
+      entry: pay.id,
+      account: b.endorsement ? "" : b.outgoing ? pay.cr : pay.dr,
+      description: pay.description,
+    });
+  if(reversal)events.push({...events[0],day:reversal.day,seq:previous.seq+2,status:previous.status,account:previous.account,prior:b.endorsement?"endorse":"paid",entry:reversal.id,actor:"",description:"Ödeme ters kaydı · "+reversal.ref});
+  return { ...b, events };
 }

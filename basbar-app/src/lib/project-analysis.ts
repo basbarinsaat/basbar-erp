@@ -246,13 +246,14 @@ export function analyze(
   for (const e of entries) if (e.taxSettlement)
     taxPayments.set(e.taxSettlement, (taxPayments.get(e.taxSettlement) || 0) + cents(e.amount));
   const reserved = new Map<string, number>();
+  const invoiceIds = new Set(entries.flatMap(e=>e.invoice ? [e.invoice] : []));
   const offsets = new Set(data.linked.filter(b => b.endorsement && b.payment).map(b => b.payment!));
   for (const b of data.linked) {
     if (
       b.currency !== currency ||
 
       b.issued > to ||
-      !entries.some((e) => e.invoice === b.invoice)
+      !b.invoice || !invoiceIds.has(b.invoice)
     )
       continue;
     const pay = byId.get(b.payment || "");
@@ -269,17 +270,18 @@ export function analyze(
         b.invoice!,
         (reserved.get(b.invoice!) || 0) + cents(b.amount),
       );
+    const custody = b.custody?.filter(h=>h.day<=to).at(-1);
     instrument(
       b.id,
-      b.issued,
+      custody?.day || b.issued,
       b.ref,
       b.party,
       b.instrument,
-      pay ? name(b.outgoing ? pay.cr : pay.dr) : "",
+      pay ? name(b.outgoing ? pay.cr : pay.dr) : custody?.account ? name(custody.account) : "",
       b.due,
       b.outgoing,
       cents(b.amount),
-      pay ? "paid" : "held",
+      pay ? "paid" : custody?.status || "held",
       pay,
     );
   }

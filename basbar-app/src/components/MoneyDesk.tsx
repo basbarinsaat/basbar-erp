@@ -13,7 +13,7 @@ import {
   projectKey,
   entryProject, unassignedProject,
 } from "../lib/project-analysis";
-import type { Fields, Entry } from "../lib/trade";
+import { linkedBill, stages, type Fields, type Entry } from "../lib/trade";
 
 const menus = [
   ["Banka Hesapları", "Banka Hareketleri", "Banka Raporları"],
@@ -83,6 +83,11 @@ function Report({
     show(false);
     set(-1);
   };
+  function sectionTotals(section: number, group: NonNullable<typeof result>["rows"]) {
+    const numeric = [[4,5,6,7,8],[5,6],[6,7],[4,5]][section];
+    return cols[section].map((_,column)=>column === 0 ? "Listelenen satırlar" : numeric.includes(column)
+      ? group.reduce((total,row)=>total+Number(row.cells[column] || 0),0) : "");
+  }
   function output() {
     const lines: Row[] = [];
     function line(cells: Row["cells"]) {
@@ -90,8 +95,10 @@ function Report({
     }
     sections.forEach((s, i) => {
       line([s]);
-      line(cols[i]);
-      result!.rows.filter((r) => r.section === i).forEach((r) => line(r.cells));
+      const group = rows.filter(r=>r.section===i);
+      line(filter >= 0 ? [...cols[i],"Katkı"] : cols[i]);
+      group.forEach(r=>line(filter >= 0 ? [...r.cells,r.values[filter]] : r.cells));
+      if(group.length) line(filter>=0 ? [...sectionTotals(i,group),group.reduce((total,row)=>total+row.values[filter],0)] : sectionTotals(i,group));
     });
     buckets.forEach((b, i) => line([b, result!.totals[i]]));
     excel(
@@ -212,6 +219,7 @@ function Report({
                             </tr>
                           ))}
                         </tbody>
+                        {!!group.length && <tfoot><tr>{sectionTotals(i,group).map((v,j)=><th key={j}>{tr(v)}</th>)}{filter>=0&&<th>{money(group.reduce((sum,r)=>sum+r.values[filter],0))}</th>}</tr></tfoot>}
                       </table>
                     </div>
                   );
@@ -256,7 +264,7 @@ function Report({
           </>
         )}
       </div>
-      {detail&&<Modal small title="Kaynak hareket" close={()=>inspect(null)}><div className="trade-fields">{cols[detail.section].map((label,i)=><label key={label}>{label}<input readOnly value={tr(detail.cells[i])}/></label>)}<label>Kayıt numarası<input readOnly value={detail.id}/></label>{data.journal.filter(e=>e.id===detail.id).map(e=><p key={e.id}>{e.description} · Borç {e.dr} / Alacak {e.cr}</p>)}{data.bills.find(b=>b.id===detail.id)?.events.filter(e=>e.day<=to).map(e=><p key={e.seq}>{dateTR(e.day)} · {e.description}</p>)}</div></Modal>}
+      {detail&&<Modal small title="Kaynak hareket" close={()=>inspect(null)}><div className="trade-fields">{cols[detail.section].map((label,i)=><label key={label}>{label}<input readOnly value={tr(detail.cells[i])}/></label>)}<label>Kayıt numarası<input readOnly value={detail.id}/></label>{data.journal.filter(e=>e.id===detail.id).map(e=><p key={e.id}>{e.description} · Borç {e.dr} / Alacak {e.cr}</p>)}{(data.bills.find(b=>b.id===detail.id)?.events ?? data.linked.filter(b=>b.id===detail.id).flatMap(b=>linkedBill(b,data).events)).filter(e=>e.day<=to).map(e=><p key={e.seq}>{dateTR(e.day)} · {stages[e.status] || e.status} · {e.project ? data.projects.find(p=>p.id===e.project)?.name : center} · {e.account} {e.description}</p>)}</div></Modal>}
     </Modal>
   );
 }
