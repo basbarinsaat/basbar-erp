@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
+import PayrollPeriod from "./PayrollPeriod";
 import WageCheck from "./WageCheck";
 import { excel } from "./TradeGrid";
 import { formatMoney } from "../lib/family-finance";
@@ -159,7 +160,8 @@ function Entries({
   return (
     <div className="space-y-3 mt-3">
       {msg && <p role="status">{msg}</p>}
-      {rows && pane === 4 && <WageCheck month={month}/>}
+      {rows && [4,5].includes(pane) && <PayrollPeriod company={company} employee={employee} month={month} fullName={fullName} rows={rows}/>}
+      {rows && pane === 4 && <WageCheck month={month}/> }
       {rows && (
         <>
           {pane >= 2 && pane <= 5 && (
