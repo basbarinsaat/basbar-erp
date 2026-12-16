@@ -1,5 +1,6 @@
 "use client";
 
+import LeaseCards from "./LeaseCards";
 import {useEffect,useState,type FormEvent} from "react";
 import {createClient} from "../lib/supabase/client";
 
@@ -31,6 +32,7 @@ export default function ContractRegistry({companyId}:{companyId:string}){
  const [reload,setReload]=useState(0);
  const [search,setSearch]=useState("");
  const [filter,setFilter]=useState("all");
+ const [category,setCategory]=useState("all");
  const [editId,setEditId]=useState("");
  const [day]=useState(today);
  useEffect(()=>{
@@ -119,7 +121,7 @@ export default function ContractRegistry({companyId}:{companyId:string}){
   }catch(cause){setError(cause instanceof Error?cause.message:"Sözleşme kaydı doğrulanamadı.");}
   finally{setBusy(false);}
  }
- const shown=(records??[]).filter(c=>(filter==="all"||c.status===filter)&&
+ const shown=(records??[]).filter(c=>(category==="all"||category===c.category)&&(filter==="all"||c.status===filter)&&
   [c.contract_no,c.title,c.counterparty_name].join(" ").toLocaleLowerCase("tr-TR")
    .includes(search.toLocaleLowerCase("tr-TR").trim()));
  const editing=records?.find(c=>c.id===editId);
@@ -128,9 +130,10 @@ export default function ContractRegistry({companyId}:{companyId:string}){
   <div><h2 className="text-xl font-bold">Hukuk ve Sözleşmeler · Sözleşme Sicili</h2>
    <p className="mt-2 text-sm text-gray-600">
     Genel inşaat, hizmet ve tedarik sözleşmelerinin şirket bazlı metadata takibi.
-    Kira sözleşmeleri, taşınmazlar ve dosya içerikleri bu modüle aktarılmaz.
+    Kira kartları yetkiniz kapsamında doğrudan taşınmaz kayıtlarından okunur.
     Kayıtlı durum hukuki geçerliliğin bağımsız teyidi değildir.
    </p></div>
+  <LeaseCards companyId={companyId}/>
   {error&&<p role="alert" className="text-red-700">{error}</p>}
   {notice&&<p role="status" className="text-green-800">{notice}</p>}
   {!records&&!error?<p>Yetkili sözleşme sicili yükleniyor…</p>:records&&<>
@@ -147,6 +150,7 @@ export default function ContractRegistry({companyId}:{companyId:string}){
      <select className="rounded-lg border p-2" value={filter} onChange={e=>setFilter(e.target.value)}>
       <option value="all">Tümü</option>{Object.entries(statuses).map(([k,v])=><option key={k} value={k}>{v}</option>)}
      </select></label>
+    <label className="grid gap-1 text-sm">Tür<select className="rounded-lg border p-2" value={category} onChange={e=>setCategory(e.target.value)}><option value="all">Tümü</option>{Object.entries(categories).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
     <button className="rounded-lg border px-3 py-2" onClick={()=>setReload(v=>v+1)}>Yenile</button>
    </div>
    <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-sm text-left">

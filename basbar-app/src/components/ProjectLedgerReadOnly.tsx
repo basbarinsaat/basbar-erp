@@ -4,26 +4,10 @@ import { createClient } from "../lib/supabase/client";
 
 type Currency = "TRY" | "USD" | "EUR";
 type Project = { id:string; company_id:string; code:string; name:string; is_active:boolean };
-type Doc = { id:string; company_id:string; project_id:string; kind:"invoice"|"approved_work"|"cash_expense";
-  document_date:string; reference:string; description:string; currency:Currency; amount:string };
-type Payment = { id:string; company_id:string; project_id:string; document_id:string|null;
-  kind:"bank"|"cash"|"cheque"; issue_date:string; due_date:string|null; cleared_date:string|null;
-  reference:string; currency:Currency; amount:string };
+import {summarize, paymentState, cents, type Doc, type Payment} from "../lib/project-snapshot";
 const PAGE=500,MAX=20000;
 const currencies=["TRY","USD","EUR"] as const;
 const todayIstanbul=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date());
-const validDay=(s:unknown):s is string=>{
-  if(typeof s!=="string"|| !/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
-  const d=new Date(s+"T00:00:00Z");
-  return Number.isFinite(d.valueOf())&&d.toISOString().slice(0,10)===s;
-};
-function cents(value:unknown):bigint{
-  if(typeof value!=="string"|| !/^(0|[1-9]\d{0,15})(?:\.\d{1,2})?$/.test(value))throw Error("Maliyet tutarı doğrulanamadı.");
-  const [integer,fraction=""]=value.split(".");
-  const result=BigInt(integer)*BigInt(100)+BigInt(fraction.padEnd(2,"0"));
-  if(result<=BigInt(0))throw Error("Sıfır veya negatif proje tutarı kabul edilemez.");
-  return result;
-}
 function fmt(value:bigint,c:Currency){
   return (value/BigInt(100)).toString().replace(/\B(?=(\d{3})+(?!\d))/g,".")+
     ","+(value%BigInt(100)).toString().padStart(2,"0")+" "+(c==="TRY"?"₺":c);
@@ -58,44 +42,6 @@ async function fetchAll<T extends {id:string;company_id:string}>(
    }
  }
  throw Error("Proje kayıtları tamamen yüklenemedi.");
-}
-type Summary={documents:number;payments:number;committed:bigint;cashOut:bigint;pendingCheque:bigint;unlinkedPayments:number;warnings:string[]};
-function summarize(documents:Doc[],payments:Payment[],company:string,project:string,currency:Currency,asOf:string):Summary{
- if(!validDay(asOf))throw Error("Geçersiz rapor tarihi.");
- const refs=new Set<string>(),paymentRefs=new Set<string>(),docIds=new Set<string>();
- let committed=BigInt(0),cashOut=BigInt(0),pendingCheque=BigInt(0),docCount=0,paymentCount=0,unlinkedPayments=0;
- const warnings:string[]=[];
- for(const d of documents){
-   if(d.company_id!==company||d.project_id!==project||d.currency!==currency||
-     !["invoice","approved_work","cash_expense"].includes(d.kind)||
-     !validDay(d.document_date)||typeof d.reference!=="string"||!d.reference.trim()||
-     refs.has(d.reference.trim())||docIds.has(d.id)||!d.description?.trim())
-     throw Error("Maliyet belgesi referansı, türü veya kapsamı tutarsız.");
-   refs.add(d.reference.trim());docIds.add(d.id);
-   const value=cents(d.amount);
-   if(d.document_date<=asOf){committed+=value;docCount++;}
- }
- for(const p of payments){
-   if(p.company_id!==company||p.project_id!==project||p.currency!==currency||
-     !["bank","cash","cheque"].includes(p.kind)||!validDay(p.issue_date)||
-     typeof p.reference!=="string"||!p.reference.trim()||paymentRefs.has(p.reference.trim())||
-     (p.document_id!==null&&!docIds.has(p.document_id))||
-     (p.kind==="cheque"&&(!validDay(p.due_date)||p.due_date<p.issue_date))||
-     (p.cleared_date!==null&&(!validDay(p.cleared_date)||p.cleared_date<p.issue_date)))
-     throw Error("Ödeme/çek referansı, belge bağlantısı veya tarihi geçersiz.");
-   paymentRefs.add(p.reference.trim());
-   const value=cents(p.amount);
-   if(p.issue_date>asOf)continue;
-   paymentCount++;
-   if(p.document_id===null)unlinkedPayments++;
-   if(p.kind==="cheque"&&(p.cleared_date===null||p.cleared_date>asOf)){
-     pendingCheque+=value;
-   }else{
-     cashOut+=value;
-   }
- }
- if(unlinkedPayments)warnings.push("Belgeye bağlı olmayan avans/ödemeler mevcut.");
- return {documents:docCount,payments:paymentCount,committed,cashOut,pendingCheque,unlinkedPayments,warnings};
 }
 export default function ProjectLedgerReadOnly({companyId}:{companyId:string}){
  const [db]=useState(()=>createClient());
@@ -142,7 +88,7 @@ export default function ProjectLedgerReadOnly({companyId}:{companyId:string}){
    }
    void load();return()=>{alive=false};
  },[db,companyId,projectId,currency,today,reload]);
- let summary:Summary|null=null,reportError="";
+ let summary:ReturnType<typeof summarize>|null=null,reportError="";
  if(docs&&payments&&projectId)try{summary=summarize(docs,payments,companyId,projectId,currency,asOf);}
  catch(e){reportError=e instanceof Error?e.message:"Rapor kapsamı geçersiz.";}
  return <section className="rounded-xl border bg-white p-6 space-y-5">
@@ -189,15 +135,17 @@ export default function ProjectLedgerReadOnly({companyId}:{companyId:string}){
          <thead><tr className="border-b">{["Tarih","Belge","Tür","Açıklama","Tutar"].map(h=><th className="p-2" key={h}>{h}</th>)}</tr></thead>
          <tbody>{docs!.filter(d=>d.document_date<=asOf).slice(0,100).map(d=>
            <tr className="border-b" key={d.id}><td className="p-2">{d.document_date}</td>
-             <td className="p-2">{d.reference}</td><td className="p-2">{d.kind}</td>
+             <td className="p-2">{d.reference}</td><td className="p-2">{{invoice:"Alış faturası",approved_work:"Hakediş",cash_expense:"Nakit gider"}[d.kind]}</td>
              <td className="p-2">{d.description}</td><td className="p-2">{fmt(cents(d.amount),currency)}</td></tr>)}</tbody>
        </table></div>
        <h3 className="font-semibold">Ödeme ve çek kayıtları</h3>
        <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-sm text-left">
-         <thead><tr className="border-b">{["Tarih","Referans","Tür","Vade","Tutar"].map(h=><th className="p-2" key={h}>{h}</th>)}</tr></thead>
+         <thead><tr className="border-b">{["Tarih","Referans","Tür","Bağlı belge","Durum","Vade","Tutar"].map(h=><th className="p-2" key={h}>{h}</th>)}</tr></thead>
          <tbody>{payments!.filter(p=>p.issue_date<=asOf).slice(0,100).map(p=>
            <tr className="border-b" key={p.id}><td className="p-2">{p.issue_date}</td>
-             <td className="p-2">{p.reference}</td><td className="p-2">{p.kind}</td>
+             <td className="p-2">{p.reference}</td><td className="p-2">{{bank:"Banka",cash:"Kasa",cheque:"Verilen çek"}[p.kind]}</td>
+             <td className="p-2">{docs!.find(d=>d.id===p.document_id && d.document_date<=asOf)?.reference??"—"}</td>
+             <td className="p-2">{paymentState(p,asOf)}</td>
              <td className="p-2">{p.due_date??"—"}</td>
              <td className="p-2">{fmt(cents(p.amount),currency)}</td></tr>)}</tbody>
        </table></div>

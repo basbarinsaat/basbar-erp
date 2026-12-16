@@ -1,6 +1,7 @@
 
 "use client";
 
+import LeaseCards from "./LeaseCards";
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import PropertyFinancials from "./PropertyFinancials";
@@ -23,6 +24,7 @@ import {
 type Property = {
   id: string;
   company_id: string;
+  verified_at?: string | null;
   property_code: string;
   name: string;
   project_name: string | null;
@@ -242,6 +244,23 @@ setIsOwner(
   const activeProperties = properties.filter(
     (p) => p.is_active && p.status !== "sold"
   );
+
+  const path = ["province","district","neighborhood","block_number","parcel_number","building_block","independent_unit_number"] as const;
+  function addressChange(field:string, value:string){
+    setForm(prev=>{
+      const next={...prev,[field]:value};
+      if(prev[field]!==value)for(const key of path.slice(path.findIndex(x=>x===field)+1))next[key]="";
+      return next;
+    });
+  }
+  function options(field:string){
+    const i=path.findIndex(x=>x===field);
+    if(i<3||!form.neighborhood)return [];
+    return [...new Set(activeProperties.filter(row=>row.company_id===companyId && row.verified_at &&
+      path.slice(0,i).every(k=>(row[k]??"").trim() === (form[k]??"").trim()))
+      .map(row=>row[path[i]]?.trim()).filter((v):v is string=>!!v))]
+      .sort((a,b)=>a.localeCompare(b,"tr",{numeric:true}));
+  }
 
   const residentialCount = activeProperties.filter(
     (p) => p.property_type === "residential"
@@ -708,7 +727,8 @@ setIsOwner(
                 <CompanyPropertyGeographyFields
                   province={form.province??""} district={form.district??""}
                   neighborhood={form.neighborhood??""}
-                  onChange={(field,value)=>setForm(prev=>({...prev,[field]:value}))}/>
+                  onChange={addressChange}/>
+                <p className="md:col-span-2 text-xs text-slate-300">Ada, parsel, blok ve bölüm önerileri bu şirketin doğrulanmış taşınmazlarından gelir. Listede yoksa tapudaki bilgiyi girin.</p>
 
                 {fields.filter(({key})=>!["province","district","neighborhood"].includes(key)).map(({ key, label, type }) => (
                   <label key={key} className="block">
@@ -728,16 +748,18 @@ setIsOwner(
                         <option value="">Daire tipi seçin</option>
                         {["1+1","2+1","3+1","4+1","5+1"].map(type=><option key={type} value={type}>{type}</option>)}
                       </select>:
-                      <input
+                      <>
+                      <input list={"parcel-"+key}
                        type={type}
                        step={type === "number" ? "0.01" : undefined}
                        value={form[key] ?? ""}
-                       onChange={(e) =>setForm(prev=>({...prev,[key]:e.target.value}))}
+                       onChange={(e) =>path.some(k=>k===key)?addressChange(key,e.target.value):setForm(prev=>({...prev,[key]:e.target.value}))}
                        className={inputClass}
                        required={!editingId&&["block_number","parcel_number","independent_unit_number"].includes(key)&&
                         (key!=="independent_unit_number"||form.property_type==="residential")}
-                      />}
-
+                      />
+                      <datalist id={"parcel-"+key}>{options(key).map(v=><option key={v} value={v}/>)}</datalist>
+                      </>}
                   </label>
                 ))}
 
@@ -907,6 +929,7 @@ setIsOwner(
                       <p className="text-xs text-[#B99755] mt-1">
                         {p.project_name}
                       </p>
+                      <LeaseCards companyId={companyId} propertyId={p.id}/>
 
                     </td>
 

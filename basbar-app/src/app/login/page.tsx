@@ -42,7 +42,7 @@ export default function LoginPage() {
         </h1>
 
         <p className="text-center text-slate-500 mt-2">
-          Dijital Genel Müdürlük
+          DİJİTAL YAZILIM
         </p>
 
         <p className="text-center text-sm text-slate-400 mb-8">
@@ -88,7 +88,7 @@ export default function LoginPage() {
         </form>
 
         <p className="text-center text-xs text-slate-400 mt-8">
-          BAŞBAR ERP © 2026
+          BAŞBAR DİJİTAL YAZILIM © 2026
         </p>
       </div>
     </main>

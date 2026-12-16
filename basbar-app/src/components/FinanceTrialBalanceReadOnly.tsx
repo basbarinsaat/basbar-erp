@@ -91,7 +91,7 @@ export default function FinanceTrialBalanceReadOnly({ companyId }: { companyId: 
   }, [companyId, currency, period, db]);
 
   return <section className="rounded-xl border bg-white p-6 space-y-4">
-    <h2 className="text-xl font-bold">Finans ve Muhasebe · Dönem Mizanı</h2>
+    <h2 className="text-xl font-bold">Genel Muhasebe · Dönem Mizanı</h2>
     <p className="text-sm text-gray-600">Bu ekran yalnızca seçili şirketin kesinleşmiş sistem fişlerine dayanır. Resmî mali tablo veya banka teyidi değildir.</p>
     <form className="flex flex-wrap items-end gap-3" onSubmit={e => {
       e.preventDefault();

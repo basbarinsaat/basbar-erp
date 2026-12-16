@@ -33,9 +33,9 @@ const tabs = [
 ];
 
 export default function RealEstateManagement({
-  companyId,
+  companyId,showFamily=false,
 }: {
-  companyId: string;
+  companyId: string;showFamily?:boolean;
 }) {
   const [activeTab, setActiveTab] = useState(
     "Taşınmaz Envanteri"
@@ -66,7 +66,7 @@ export default function RealEstateManagement({
         <><PropertyManagement
           key={companyId}
           companyId={companyId}
-        /><PropertyOccupancyFamily key={"usage-"+companyId} companyId={companyId}/><CompanyPropertyDask key={"dask-"+companyId} companyId={companyId}/><ERPHouseholdProperties/></>
+        /><PropertyOccupancyFamily showFamily={showFamily} key={"usage-"+companyId} companyId={companyId}/><CompanyPropertyDask key={"dask-"+companyId} companyId={companyId}/>{showFamily&&<ERPHouseholdProperties/>}</>
       ) : activeTab === "Kiracılar" ? (
         <TenantManagement
           key={companyId}
