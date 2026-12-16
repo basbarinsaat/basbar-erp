@@ -82,6 +82,6 @@ export default function BankCashReadOnly({ companyId }: { companyId: string }) {
       </>
     }
     <BankStatementImportPanel companyId={companyId} currency={currency} />
-    <p className="text-xs text-gray-500">Salt-okunur görünüm. Banka entegrasyonu, ekstre içe aktarma ve ödeme kaydetme işlemi yapmaz.</p>
+    <p className="text-xs text-gray-500">Salt-okunur görünüm. Muhasebe görünümü salt okunurdur. Aşağıdaki arşive ekstre aktarmak yalnız kaynağı bankaca doğrulanmamış belge olarak saklar; muhasebe fişi, banka teyidi veya ödeme kaydı oluşturmaz.</p>
   </section>;
 }
