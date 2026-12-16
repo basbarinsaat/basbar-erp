@@ -55,7 +55,7 @@ jobs:
         run: |
           docker pull postgres:17
           bash scripts/test_rehearse_supabase_restore_integration.sh
-      - name: Verify counterparty statements and department operations with synthetic PostgreSQL 17 data
+      - name: Verify finance, counterparty and department operations with synthetic PostgreSQL 17 data
         working-directory: .
         run: bash scripts/test_counterparty_statement_sql.sh
       - name: Verify offline rental release candidate and three report RPCs
@@ -118,3 +118,7 @@ jobs:
         run: |
           docker pull "$SUPABASE_POSTGRES_IMAGE"
           bash scripts/test_rehearse_supabase_restore_integration.sh --image "$SUPABASE_POSTGRES_IMAGE"
+      - name: Verify finance migrations in isolated Supabase PostgreSQL 17
+        env:
+          BASBAR_STATEMENT_POSTGRES_IMAGE: ${{ env.SUPABASE_POSTGRES_IMAGE }}
+        run: bash scripts/test_counterparty_statement_sql.sh

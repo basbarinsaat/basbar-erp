@@ -94,3 +94,13 @@ Mevcut `Çek ve Senet` modülünde, yeni departman açılmadan, **kalıcı fizik
 `20261210151817`, `20261210151821`, `20261210151825`, `20261211081838`, `20261211082347`, `20261211082537`. `finance-migration-version.test.mjs` yanlışlıkla ikinci eski dosya oluşturulmasını önleyen otomatik regresyon testi ekler.
 
 **İşlem güvencesi:** Yalnız `abidin/historical-fx-foundation` geliştirme dalında kod ve izole test Supabase değişti. `main` veya üretim mali kayıtları değiştirilmedi. Vercel yalnız korumalı geliştirme önizlemesi dağıtır. Banka tarafından doğrulanmış tahsilat/çek kapatma ve gerçek banka entegrasyonu yetkisiz, temsili CSV'ye dayalı bir işlem olarak açılmaz. Üretim migration geçişi, gerçek yetkili kullanıcı kabulü ve banka kaynak onayına ihtiyaç duyan işlemler kurumsal yetki kontrollerine tabi bırakılmıştır.
+
+## Finans, Cari ve Fatura kabul paketi
+
+Başlangıç `9415b38` ve son fatura taraf eşleştirme commit'leri `adc371a`, `2005339`, `9415b38` korunmuştur. Bu çalışma Finans, Cari, Fatura, Banka/Kasa, Çek/Senet, Proje/Maliyet ve mevcut yönetim raporlarıyla sınırlıdır. Kira, taşınmaz, araç ve aile ekranları ve migration'ları bu paketin dışındadır.
+
+- Finans için şirket, ay ve para birimi bazlı revizyonlu bütçe, mevcut yevmiye gelir/gider kaynağıyla gerçekleşen karşılaştırması ve tam dönem fiş CSV'si geliştirildi. Açık, boş veya sınıflandırması eksik dönemden kesin aylık fark üretilmez. 20.000 fişi aşan dışa aktarım daha kısa tarih aralığı ister.
+- Cari mutabakat, yetkili dönem ekstresinin kapanış tarihiyle aynı tarihli dış bakiye, bakiye yönü ve belge referansını karşılaştırır. Karşılaştırma salt okunurdur ve CSV olarak alınabilir. Haricî kaynağın doğrulanması kullanıcı kabulü kapsamındadır.
+- Fatura kaynağı ters kaydı, finans yazma yetkisi ve gerekçeli onay ister. Sunucu kaynak fişi kilitler ve beklenen etkili mahsup tutarını doğrular. Ters kayıt geçmişi ve ödeme fişleri korunur. Bu akış dış e-fatura sisteminden iptal teyidi almaz. Paraşüt veya e-fatura bağlantısı için uygulamada etkin sağlayıcı çağrısı bulunamadı.
+- Yeni migration'lar `20261215145843_add_finance_monthly_budget.sql` ve `20261215145914_add_finance_invoice_source_reversal.sql`. Ağsız gerçek PostgreSQL 17 kabulü, 13 senaryoda hesap planı, yevmiye, mizan, gelir/gider, cari, fatura, bütçe ve mevcut iş akışlarını doğruladı. Resmî Supabase PostgreSQL imajı CI'da aynı paketi ayrıca çalıştırır.
+- Üretim şeması ve verisi, mevcut Supabase test verileri ve sağlayıcı ayarları korunmuştur. Yönetilen test projesi kabulü, yetkili önizleme oturumu ve üretim yayın onayı ayrıca izlenir.
