@@ -476,3 +476,21 @@
 .result-line{white-space:normal}
 @media(max-width:720px){.project-results>.grid{grid-template-columns:1fr}}
 @media print{.project-results>.grid{grid-template-columns:1fr 1fr}}
+
+.paper-preview .report-letterhead {
+  display: grid; grid-template-columns: minmax(0,1fr) auto;
+  align-items: baseline; text-align: left; border: 0; padding: 0 0 10px;
+}
+.paper-preview .report-letterhead b, .paper-preview .report-period {grid-column: 1 / -1}
+.paper-preview .report-letterhead b {text-align:center; font: bold 15px Tahoma,Arial,sans-serif}
+.paper-preview .report-letterhead small {font-size:10px}
+.paper-preview .report-page h3 {display:table;margin:12px auto 4px;padding:2px 14px;background:#dedede;border:0;color:#222}
+.paper-preview .report-page tfoot th {text-align:right;border-bottom:0}
+.paper-preview .report-page tfoot th:first-child {text-align:left}
+@page project-analysis {size:A4 portrait;margin:10mm}
+@media print {
+  body:has(.paper-preview) {page:project-analysis}
+  .paper-preview .report-page {break-inside:auto}
+  .paper-preview thead {display:table-header-group}
+  .paper-preview tfoot {display:table-row-group}
+}

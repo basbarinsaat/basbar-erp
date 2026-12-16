@@ -184,7 +184,7 @@ function Report({
         {result && (
           <>
             {full && (
-              <div id="analysis-details" className="report-page"><header className="report-letterhead"><b>Proje Analizi</b><span>{title} · {unit}</span><small>{dateTR(from)||"Başlangıç"} – {dateTR(to)} · Hareket dökümü</small></header>
+              <div id="analysis-details" className="report-page"><header className="report-letterhead"><span>{title} · {unit}</span><small>Rapor tarihi {dateTR(today)}</small><b>Proje Analizi</b><small className="report-period">{dateTR(from)||"Başlangıç"} – {dateTR(to)} · Hareket dökümü</small></header>
                 {filter >= 0 && (
                   <div className="trade-tools">
                     {buckets[filter]}{" "}
@@ -227,7 +227,7 @@ function Report({
               </div>
             )}
             <div className="project-results report-page">
-              <header className="report-letterhead"><b>Proje Analizi</b><span>{title} · {unit}</span><small>Genel proje özeti · {dateTR(to)}</small></header>
+              <header className="report-letterhead"><span>{title} · {unit}</span><small>Rapor tarihi {dateTR(today)}</small><b>Proje Analizi</b><small className="report-period">Genel proje özeti · {dateTR(to)}</small></header>
               <p>
                 Çek ve senet ödemeleri nakit toplamına dahildir. Avanslar ve
                 eşleşmemiş ödemeler kesin maliyete girmez. Tutarı açmak için
