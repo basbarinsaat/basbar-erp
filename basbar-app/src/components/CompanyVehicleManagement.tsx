@@ -5,14 +5,15 @@ import {VEHICLE_BRANDS,VEHICLE_MODELS,VEHICLE_YEARS,validVehicleSelection} from 
 import CompanyVehicleInvoiceMatching from "./CompanyVehicleInvoiceMatching";
 import {cents,formatMoney,sqlAmount} from "../lib/family-finance";
 type Fuel="petrol"|"diesel"|"lpg"|"hybrid"|"electric"|"other";
-type Vehicle={id:string;plate:string;brand:string;model:string;model_year:number;
+type Vehicle={vehicle_category:string|null;model_series:string|null;trim_package:string|null;transmission:string|null;body_style:string|null;paint_color:string|null;odometer_km:number|null;
+ id:string;plate:string;brand:string;model:string;model_year:number;
  license_holder:string;used_by_name:string;fuel_type:Fuel;engine_cc:number|null;
  electric_kw:string|null;first_registration:string|null;tax_base_value:string|null;
  insurance_company:string|null;traffic_policy_number:string|null;
  traffic_policy_start:string|null;traffic_policy_end:string|null;
  casco_company:string|null;casco_policy_number:string|null;casco_policy_start:string|null;
  casco_policy_end:string|null;notes:string;};
-type Cost={id:string;vehicle_id:string;expense_date:string;expense_type:string;amount:string;currency:string;quantity:string|null;description:string};
+type Cost={other_detail:string|null;id:string;vehicle_id:string;expense_date:string;expense_type:string;amount:string;currency:string;quantity:string|null;description:string};
 type MTV={id:string;vehicle_id:string;tax_year:number;installment:number;due_date:string;amount:string;status:"planned"|"paid";paid_on:string|null};
 type Family={id:string;name:string};
 type Person={id:string;household_id:string;display_name:string};
@@ -45,6 +46,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
  const [selectedId,setSelectedId]=useState("");
  const [brand,setBrand]=useState("");
  const [model,setModel]=useState("");
+ const [series,setSeries]=useState("");
  const [year,setYear]=useState("");
  const [fuel,setFuel]=useState<Fuel>("petrol");
  const [household,setHousehold]=useState("");
@@ -58,9 +60,9 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
   async function load(){
    setReady(false);setError("");
    const [v,c,t,f,p,a,permission]=await Promise.all([
-    db.from("company_vehicles").select("id,plate,brand,model,model_year,license_holder,used_by_name,fuel_type,engine_cc,electric_kw::text,first_registration,tax_base_value::text,insurance_company,traffic_policy_number,traffic_policy_start,traffic_policy_end,casco_company,casco_policy_number,casco_policy_start,casco_policy_end,notes")
+    db.from("company_vehicles").select("vehicle_category,model_series,trim_package,transmission,body_style,paint_color,odometer_km,id,plate,brand,model,model_year,license_holder,used_by_name,fuel_type,engine_cc,electric_kw::text,first_registration,tax_base_value::text,insurance_company,traffic_policy_number,traffic_policy_start,traffic_policy_end,casco_company,casco_policy_number,casco_policy_start,casco_policy_end,notes")
      .eq("company_id",companyId).order("plate").limit(1001),
-    db.from("company_vehicle_expenses").select("id,vehicle_id,expense_date,expense_type,amount::text,currency,quantity::text,description")
+    db.from("company_vehicle_expenses").select("id,vehicle_id,expense_date,expense_type,other_detail,amount::text,currency,quantity::text,description")
      .eq("company_id",companyId).order("expense_date",{ascending:false}).limit(3001),
     db.from("company_vehicle_mtv").select("id,vehicle_id,tax_year,installment,due_date,amount::text,status,paid_on")
      .eq("company_id",companyId).order("due_date",{ascending:false}).limit(3001),
@@ -106,6 +108,9 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
   const attr=assignments.find(a=>a.vehicle_id===id);
   setHousehold(attr?.household_id??"");setPerson(attr?.person_id??"");
  }
+ const catalog=vehicles.filter(v=>v.brand===brand&&v.model===model&&String(v.model_year)===year);
+ const seriesList=Array.from(new Set(catalog.map(v=>v.model_series).filter(Boolean)));
+ const trims=Array.from(new Set(catalog.filter(v=>v.model_series===series).map(v=>v.trim_package).filter(Boolean)));
  async function saveVehicle(e:FormEvent<HTMLFormElement>){
   e.preventDefault();if(busy.current||!canWrite)return;
   busy.current=true;setSaving(true);setError("");setNotice("");
@@ -117,6 +122,10 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
    const engine=get("engine_cc"),kw=get("electric_kw"),taxValue=get("tax_base_value");
    const payload={
     company_id:companyId,plate:get("plate").toUpperCase(),brand,model,
+    vehicle_category:get("vehicle_category")||null,model_series:series.trim()||null,
+    trim_package:get("trim_package")||null,transmission:get("transmission")||null,
+    body_style:get("body_style")||null,paint_color:get("paint_color")||null,
+    odometer_km:get("odometer_km")?Number(get("odometer_km")):null,
     model_year:Number(year),license_holder:get("license_holder"),used_by_name:get("used_by_name"),
     fuel_type:fuel,engine_cc:engine?Number(engine):null,electric_kw:kw?Number(kw):null,
     first_registration:get("first_registration")||null,
@@ -194,9 +203,10 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
    if(cents(amount)<=BigInt(0))throw Error("Tutar sıfırdan büyük olmalı.");
    const user=await db.auth.getUser();
    if(!user.data.user)throw Error("Oturum sona erdi.");
+   const detail=["HGS","Muayene","Trafik cezası"].includes(get("expense_type"))?get("expense_type"):null;
    const r=await db.from("company_vehicle_expenses").insert({
     company_id:companyId,vehicle_id:selectedId,expense_date:get("expense_date"),
-    expense_type:get("expense_type"),amount,currency:"TRY",
+    expense_type:detail?"other":get("expense_type"),other_detail:detail,amount,currency:"TRY",
     quantity:get("quantity")?Number(get("quantity")):null,
     description:get("description"),recorded_by:user.data.user.id,
    }).select("id").single();
@@ -223,6 +233,8 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
      {vehicles.map(v=><option key={v.id} value={v.id}>{v.plate} · {v.brand} {v.model} ({v.model_year})</option>)}
     </select>}</Field>
     {!!selected&&<div className="mt-4 grid gap-2 text-sm sm:grid-cols-3">
+     <p>{[selected.vehicle_category,selected.model_series,selected.trim_package,selected.transmission,selected.body_style,selected.paint_color].filter(Boolean).join(" · ")}</p>
+     {selected.odometer_km!=null&&<p>Kayıt kilometresi · {selected.odometer_km.toLocaleString("tr-TR")} km</p>}
      <p>Ruhsat sahibi: <strong>{selected.license_holder}</strong></p>
      <p>Kullanan: <strong>{selected.used_by_name||"—"}</strong></p>
      <p>Yakıt: <strong>{fuelLabels[selected.fuel_type]}</strong></p>
@@ -233,12 +245,23 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
    {canWrite&&<form className="grid gap-3 rounded-xl bg-[#111E31] p-5 md:grid-cols-2 xl:grid-cols-3"
      onSubmit={e=>{void saveVehicle(e);}}>
     <h3 className="text-lg font-semibold text-[#B99755] md:col-span-2 xl:col-span-3">Yeni araç ekle</h3>
-    <Field label="Marka *"><select className={input} value={brand} onChange={e=>{setBrand(e.target.value);setModel("");setYear("");}} required>
+    <Field label="Araç kategorisi"><select className={input} name="vehicle_category"><option value="">Seçin</option>
+     {["Otomobil","Arazi / SUV","Hafif ticari","Ağır ticari","Motosiklet","İş makinesi","Diğer"].map(v=><option key={v}>{v}</option>)}</select></Field>
+    <Field label="Marka *"><select className={input} value={brand} onChange={e=>{setBrand(e.target.value);setModel("");setYear("");setSeries("");}} required>
      <option value="">Marka seçin</option>{VEHICLE_BRANDS.map(x=><option key={x}>{x}</option>)}</select></Field>
-    <Field label="Model *"><select className={input} value={model} onChange={e=>{setModel(e.target.value);setYear("");}} disabled={!brand} required>
+    <Field label="Model *"><select className={input} value={model} onChange={e=>{setModel(e.target.value);setYear("");setSeries("");}} disabled={!brand} required>
      <option value="">Model seçin</option>{(VEHICLE_MODELS[brand]??[]).map(x=><option key={x}>{x}</option>)}</select></Field>
-    <Field label="Model yılı *"><select className={input} value={year} onChange={e=>setYear(e.target.value)} disabled={!model} required>
+    <Field label="Model yılı *"><select className={input} value={year} onChange={e=>{setYear(e.target.value);setSeries("")}} disabled={!model} required>
      <option value="">Yıl seçin</option>{VEHICLE_YEARS.map(x=><option key={x} value={x}>{x}</option>)}</select></Field>
+    <Field label="Seri · şirket kataloğu"><input className={input} disabled={!year} value={series} onChange={e=>setSeries(e.target.value)} maxLength={80} list="series"/>
+     <datalist id="series">{seriesList.map(v=><option key={v} value={v??""}/>)}</datalist></Field>
+    <Field label="Donanım paketi"><input key={brand+model+year+series} className={input} disabled={!series.trim()} name="trim_package" maxLength={100} list="trims"/>
+     <datalist id="trims">{trims.map(v=><option key={v} value={v??""}/>)}</datalist></Field>
+    <Field label="Vites"><select className={input} name="transmission"><option value="">Seçin</option><option>Manuel</option><option>Otomatik</option><option>Yarı otomatik</option></select></Field>
+    <Field label="Kasa tipi"><select className={input} name="body_style"><option value="">Seçin</option>
+     {["Sedan","Hatchback","SUV","Station wagon","Coupe","Cabrio","Pick-up","Panelvan","Minibüs","Kamyon","Diğer"].map(v=><option key={v}>{v}</option>)}</select></Field>
+    <Field label="Renk"><input name="paint_color" className={input} maxLength={50}/></Field>
+    <Field label="Kilometre"><input type="number" min={0} max={9999999} name="odometer_km" className={input}/></Field>
     <Field label="Plaka *"><input className={input} name="plate" minLength={4} maxLength={24} required placeholder="34 ABC 123"/></Field>
     <Field label="Ruhsat sahibi *"><input className={input} name="license_holder" minLength={2} maxLength={160} required/></Field>
     <Field label="Kullanan kişi"><input className={input} name="used_by_name" maxLength={160}/></Field>
@@ -285,6 +308,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
        <option value="maintenance">Bakım / onarım</option>
        <option value="traffic_insurance">Trafik sigortası primi</option>
        <option value="casco">Kasko primi</option>
+       <option>HGS</option><option>Muayene</option><option>Trafik cezası</option>
        <option value="other">Diğer gider</option>
       </select></Field>
       <Field label="Tarih"><input className={input} type="date" name="expense_date" defaultValue={today()} required/></Field>
@@ -293,7 +317,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
       <Field label="Açıklama"><input className={input} name="description" maxLength={400}/></Field>
       <button className={button}>Gider kaydet</button>
      </form>}
-     {vehicleCosts.slice(0,15).map(c=><p className="border-t py-2 text-sm" key={c.id}>{c.expense_date} · {c.expense_type} · {valueMoney(String(c.amount),c.currency)}</p>)}
+     {vehicleCosts.slice(0,15).map(c=><p className="border-t py-2 text-sm" key={c.id}>{c.expense_date} · {c.other_detail??c.expense_type} · {valueMoney(String(c.amount),c.currency)}</p>)}
      {!vehicleCosts.length&&<p className="text-sm text-slate-400">Gider kaydı yok.</p>}
     </section>
    </div>}
