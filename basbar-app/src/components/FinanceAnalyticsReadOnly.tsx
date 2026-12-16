@@ -3,6 +3,7 @@
 import LiveExecutiveFinance from "./LiveExecutiveFinance";
 import FinanceTrialBalanceReadOnly from "./FinanceTrialBalanceReadOnly";
 import InvoiceCollectionsReadOnly from "./InvoiceCollectionsReadOnly";
+import BankReconciliationRiskDashboard from "./BankReconciliationRiskDashboard";
 
 /**
  * Read-only reporting hub. Every child uses its own authorized company
@@ -28,6 +29,7 @@ export default function FinanceAnalyticsReadOnly({ companyId }: { companyId: str
       <LiveExecutiveFinance key={"overview-" + companyId} companyId={companyId} />
       <FinanceTrialBalanceReadOnly key={"trial-" + companyId} companyId={companyId} />
       <InvoiceCollectionsReadOnly key={"invoice-" + companyId} companyId={companyId} />
+      <BankReconciliationRiskDashboard key={"bankrisk-" + companyId} companyId={companyId} />
     </section>
   );
 }
