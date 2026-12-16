@@ -11,6 +11,7 @@ import {
   cents,
   labels,
   projectKey,
+  entryProject, unassignedProject,
 } from "../lib/project-analysis";
 import type { Fields, Entry } from "../lib/trade";
 
@@ -62,6 +63,7 @@ function Report({
   close: () => void;
 }) {
   const [from, start] = useState(""),
+    [detail,inspect]=useState<ReturnType<typeof analyze>["rows"][number]|null>(null),
     [to, end] = useState(today),
     [result, calculate] = useState<ReturnType<typeof analyze>>(),
     [full, show] = useState(false),
@@ -89,7 +91,7 @@ function Report({
     sections.forEach((s, i) => {
       line([s]);
       line(cols[i]);
-      rows.filter((r) => r.section === i).forEach((r) => line(r.cells));
+      result!.rows.filter((r) => r.section === i).forEach((r) => line(r.cells));
     });
     buckets.forEach((b, i) => line([b, result!.totals[i]]));
     excel(
@@ -165,7 +167,7 @@ function Report({
           </>
         )}
       </div>
-      <div className="analysis">
+      <div className={"analysis "+(full?"paper-preview":"analysis-calculator")}>
         <h2>{heading}</h2>
         <p>
           Dönem hareketleri ve bitiş tarihindeki açık bakiyeler. Önceki dönemden
@@ -175,7 +177,7 @@ function Report({
         {result && (
           <>
             {full && (
-              <div id="analysis-details">
+              <div id="analysis-details" className="report-page"><header className="report-letterhead"><b>Proje Analizi</b><span>{title} · {unit}</span><small>{dateTR(from)||"Başlangıç"} – {dateTR(to)} · Hareket dökümü</small></header>
                 {filter >= 0 && (
                   <div className="trade-tools">
                     {buckets[filter]}{" "}
@@ -200,7 +202,7 @@ function Report({
                         </thead>
                         <tbody>
                           {group.map((r) => (
-                            <tr key={r.id}>
+                            <tr key={r.id} tabIndex={0} onDoubleClick={()=>inspect(r)} onKeyDown={e=>{if(e.key==="Enter")inspect(r)}}>
                               {r.cells.map((v, j) => (
                                 <td key={j}>{tr(v)}</td>
                               ))}
@@ -216,15 +218,15 @@ function Report({
                 })}
               </div>
             )}
-            <div className="project-results">
-              <h2>Genel proje özeti · {unit}</h2>
+            <div className="project-results report-page">
+              <header className="report-letterhead"><b>Proje Analizi</b><span>{title} · {unit}</span><small>Genel proje özeti · {dateTR(to)}</small></header>
               <p>
                 Çek ve senet ödemeleri nakit toplamına dahildir. Avanslar ve
                 eşleşmemiş ödemeler kesin maliyete girmez. Tutarı açmak için
                 satırı seçin.
               </p>
               <div className="grid md:grid-cols-2 gap-x-6">
-                {buckets.map((s, i) => (
+                {[1,0,3,2,5,4,7,6,9,8,11,10,13,12,15,14,17,16,21,18,22,19,23,20,24,25].map(i=>({s:buckets[i],i})).map(({s,i}) => (
                   <div
                     key={s}
                     className={i >= 18 ? "result-line strong" : "result-line"}
@@ -254,6 +256,7 @@ function Report({
           </>
         )}
       </div>
+      {detail&&<Modal small title="Kaynak hareket" close={()=>inspect(null)}><div className="trade-fields">{cols[detail.section].map((label,i)=><label key={label}>{label}<input readOnly value={tr(detail.cells[i])}/></label>)}<label>Kayıt numarası<input readOnly value={detail.id}/></label>{data.journal.filter(e=>e.id===detail.id).map(e=><p key={e.id}>{e.description} · Borç {e.dr} / Alacak {e.cr}</p>)}{data.bills.find(b=>b.id===detail.id)?.events.filter(e=>e.day<=to).map(e=><p key={e.seq}>{dateTR(e.day)} · {e.description}</p>)}</div></Modal>}
     </Modal>
   );
 }
@@ -288,6 +291,7 @@ export default function MoneyDesk({
     [party, restrict] = useState(""),
     [shares, split] = useState<Fields[]>([]),
     [file, attach] = useState<File>();
+  const [ledgerRow,selectLedger]=useState(""),[ledgerDetail,showLedger]=useState("");
   const root = useRef<HTMLElement>(null);
   const today = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "Europe/Istanbul",
@@ -400,7 +404,7 @@ export default function MoneyDesk({
   const book = data;
   const ps = [{ id: "general", name: center, active: true }, ...data.projects];
   const pname = (k: string | null) =>
-    ps.find((a) => a.id === projectKey(k))?.name || "";
+    k===unassignedProject?"Projesi belirtilmemiş":ps.find((a) => a.id === projectKey(k))?.name || "";
   const account = (k: string) =>
     data.accounts.find((a) => a.code === k)?.name ||
     data.cards.find((a) => a.code === k)?.name ||
@@ -418,7 +422,7 @@ export default function MoneyDesk({
     data.parties.find((a) => a.code === e.dr || a.code === e.cr)?.code ||
     "";
   const proj = (e: Entry) =>
-    pname(data.meta[e.id] ? data.meta[e.id].project : e.project);
+    data.alloc.some(a=>a.payment===e.id)?Array.from(new Set(data.alloc.filter(a=>a.payment===e.id).map(a=>{const invoice=journal.find(j=>j.invoice===a.invoice);return pname(invoice?entryProject(data,invoice):unassignedProject)}))).join(", "):pname(entryProject(data,e));
   const kind = (e: Entry) => data.meta[e.id]?.kind || e.kind;
   const label = (e: Entry) =>
     e.reverses
@@ -475,6 +479,7 @@ export default function MoneyDesk({
       id: a.id,
       cells: [a.name, a.active ? "Aktif" : "Pasif"],
     }));
+    if(journal.some(e=>entryProject(data,e)===unassignedProject))rows.push({id:unassignedProject,cells:["Projesi belirtilmemiş","Kontrol"]});
   } else if (staff) {
     headers = [
       "Tarih",
@@ -1084,21 +1089,16 @@ export default function MoneyDesk({
               "Proje",
             ]}
             ledger
-            id=""
-            select={() => {}}
+            id={ledgerRow}
+            select={selectLedger}
             dates
-            open={(key) =>
-              alert(
-                ledger
-                  .find((r) => r.id === key)
-                  ?.cells.map(tr)
-                  .join("\n"),
-              )
-            }
-            actions={() => null}
+            open={showLedger}
+            actions={key=><button disabled={!key} onClick={()=>showLedger(key)}>Hareketi aç</button>}
+
           />
         </Modal>
       )}
+      {mode==="ledger"&&ledgerDetail&&<Modal small title="Banka hareket fişi" close={()=>showLedger("")}><div className="trade-fields">{ledger.filter(r=>r.id===ledgerDetail).map(r=>r.cells.map((v,i)=><label key={i}>{["Tarih","Belge","Açıklama","Tür","Giriş","Çıkış","Bakiye","Cari","Proje"][i]}<input readOnly value={tr(v)}/></label>))}</div></Modal>}
       {mode === "inspect" && current && (
         <Modal small title={title} close={close}>
           <div className="trade-fields">

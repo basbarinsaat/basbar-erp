@@ -152,3 +152,24 @@ test("eşleştirilen havale ayrı avans sayılmaz", () => {
     [200, 0, 300200, 100200, 200000],
   );
 });
+
+test("İki projeye dağıtılmış havalede yalnızca ilgili fatura payı görünür",()=>{
+ const d=sample();d.journal.push(entry("f2",50000,"cost","supplier",{invoice:"i2",kind:"purchase",project:"b"}));
+ d.alloc[0].amount=60000;d.alloc.push({invoice:"i2",payment:"p",amount:40000});
+ assert.equal(amounts(d)[19],60000);assert.equal(amounts(d,day,"b")[19],40000);
+});
+test("Önceki dönemin gideri bu dönem ters kaydedilirse açılışa göre fark eksi görünür",()=>{
+ const d=sample();d.journal.push(entry("g",12,"cost","b"));d.meta.g={kind:"expense",project:"a"};
+ d.journal.push(entry("r",12,"b","cost",{day:later,reverses:"g"}));
+ assert.equal(amounts(d,later,"a",later)[12],-12);assert.equal(amounts(d,day)[12],12);
+});
+test("Ciro kaynak projedeki çek girişini korur ve hedefe nakit yazmaz",()=>{
+ const d=sample();d.bills.push({id:"ch",currency:"TRY",instrument:"cheque",ref:"C123",party:"cust",outgoing:false,amount:123,issued:day,due:later,events:[{day,status:"held",project:"a",party:"cust"},{day:later,status:"endorse",project:"b",party:"vendor"}]});
+ assert.equal(amounts(d,day)[7],123);assert.equal(amounts(d,later)[7],0);
+ assert.equal(amounts(d,later,"b")[17],123);assert.equal(amounts(d,later,"b")[2],0);
+ assert.ok(analyze(d,"a","",later,"TRY").rows.some(r=>r.id==="ch"&&r.cells.includes("Başka projede ciro edildi")));
+});
+test("Projesi bilinmeyen eski fiş MERKEZ bakiyesine girmez",()=>{
+ const d=sample();d.journal.push(entry("old",200,"supplier","b",{project:null}));
+ assert.equal(amounts(d,day,"general")[19],0);assert.equal(amounts(d,day,"unassigned")[19],200);
+});

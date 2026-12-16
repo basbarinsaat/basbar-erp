@@ -71,6 +71,7 @@ function statusName(k: string, out: boolean) {
 }
 function linkedBill(b: Bill, data: Data) {
   const pay = data.journal.find((e) => e.id === b.payment);
+  const reversal=pay&&data.journal.find(e=>e.reverses===pay.id);
   const events: EventRow[] = [
     {
       day: b.issued,
@@ -96,6 +97,7 @@ function linkedBill(b: Bill, data: Data) {
       account: b.outgoing ? pay.cr : pay.dr,
       description: pay.description,
     });
+  if(reversal)events.push({...events[0],day:reversal.day,seq:3,status:"held",prior:"paid",entry:reversal.id,actor:"",description:"Ödeme ters kaydı · "+reversal.ref});
   return { ...b, events };
 }
 export function Modal({
