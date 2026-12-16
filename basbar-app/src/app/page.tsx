@@ -11,6 +11,7 @@ import InvoiceCollectionsReadOnly from "../components/InvoiceCollectionsReadOnly
 import BankCashReadOnly from "../components/BankCashReadOnly";
 import ChequePortfolioReadOnly from "../components/ChequePortfolioReadOnly";
 import ReceivedInstrumentCustody from "../components/ReceivedInstrumentCustody";
+import ChequeReviewWorkspace from "../components/ChequeReviewWorkspace";
 import ProjectCostWorkspace from "../components/ProjectCostWorkspace";
 import LiveExecutiveFinance from "../components/LiveExecutiveFinance";
 import FinanceAnalyticsReadOnly from "../components/FinanceAnalyticsReadOnly";
@@ -369,6 +370,7 @@ export default function Home() {
   <div className="space-y-6">
   <ChequePortfolioReadOnly key={companyId} companyId={companyId} />
   <ReceivedInstrumentCustody key={"received-"+companyId} companyId={companyId} />
+  <ChequeReviewWorkspace key={"review-"+companyId} companyId={companyId} />
   </div>
 ) : active === "Banka ve Kasa" && companyId ? (
   <BankCashReadOnly key={companyId} companyId={companyId} />
