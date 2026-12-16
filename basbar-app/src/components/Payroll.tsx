@@ -1,0 +1,236 @@
+"use client";
+import { useEffect, useState, type FormEvent } from "react";
+import { createClient } from "../lib/supabase/client";
+import { formatMoney } from "../lib/family-finance";
+import { movementNames, payroll, type Movement } from "../lib/period-totals";
+const box = "rounded-lg bg-white border p-2 min-w-0";
+const money = (v: bigint | null) =>
+  v === null ? "Ücret bekleniyor" : formatMoney(v, "TRY");
+export default function Payroll({
+  company,
+  people,
+  today,
+}: {
+  company: string;
+  people: { id: string; full_name: string; employee_code: string }[];
+  today: string;
+}) {
+  const [employee, select] = useState(""),
+    [month, period] = useState(today.slice(0, 7));
+  return (
+    <details className="rounded-xl border p-4 text-sm">
+      <summary className="font-bold cursor-pointer">
+        Personel hareketleri ve ön bordro
+      </summary>
+      <p className="my-3">
+        Net ücret ve onaylı TL karşılıklarından hesaplanır. Resmî bordro ve SGK
+        hesabı yapılmaz. Ödeme kaydı bankaya talimat göndermez.
+      </p>
+      <select
+        className={box}
+        aria-label="Personel"
+        value={employee}
+        onChange={(e) => select(e.target.value)}
+      >
+        <option value="">Personel seçin</option>
+        {people.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.employee_code} · {p.full_name}
+          </option>
+        ))}
+      </select>
+      <input
+        className={box}
+        type="month"
+        value={month}
+        max={today.slice(0, 7)}
+        onChange={(e) => period(e.target.value)}
+      />
+      {employee && month && month <= today.slice(0, 7) && (
+        <Entries
+          key={company + employee + month}
+          company={company}
+          employee={employee}
+          month={month}
+          today={today}
+        />
+      )}
+    </details>
+  );
+}
+function Entries({
+  company,
+  employee,
+  month,
+  today,
+}: {
+  company: string;
+  employee: string;
+  month: string;
+  today: string;
+}) {
+  const [db] = useState(createClient),
+    [rows, load] = useState<Movement[]>(),
+    [msg, message] = useState(""),
+    [version, refresh] = useState(0),
+    [kind, choose] = useState("base"),
+    [busy, wait] = useState(false);
+  const [y, m] = month.split("-").map(Number);
+  const end = [
+    month + "-" + new Date(Date.UTC(y, m, 0)).getUTCDate(),
+    today,
+  ].sort()[0];
+  useEffect(() => {
+    let live = true;
+    db.from("payroll_inputs")
+      .select("reference,occurred_on,kind,amount::text,quantity", {
+        count: "exact",
+      })
+      .eq("company_id", company)
+      .eq("employee_id", employee)
+      .gte("occurred_on", month + "-01")
+      .lte("occurred_on", end)
+      .order("occurred_on")
+      .then((r) => {
+        if (!live) return;
+        if (r.error || r.count !== r.data.length) {
+          message("Dönem hareketleri tam okunamadı.");
+          return;
+        }
+        load(r.data as unknown as Movement[]);
+      });
+    return () => {
+      live = false;
+    };
+  }, [db, company, employee, month, end, version]);
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (busy || !rows) return;
+    const form = e.currentTarget;
+    const d = Object.fromEntries(new FormData(form));
+    if (!confirm("Hareket personel kartına kalıcı olarak eklensin mi?")) return;
+    wait(true);
+    const r = await db
+      .from("payroll_inputs")
+      .insert({
+        company_id: company,
+        employee_id: employee,
+        kind,
+        amount: String(d.amount ?? "0").replace(",", "."),
+        reference: String(d.reference).trim().toUpperCase(),
+        quantity: d.quantity,
+        occurred_on: d.day,
+      });
+    wait(false);
+    if (r.error) {
+      message(
+        r.error.code === "23505"
+          ? "Ücret veya referans zaten kayıtlı."
+          : "Tutar, yetki ve tarih bilgilerini kontrol edin.",
+      );
+      return;
+    }
+    form.reset();
+    choose("base");
+    load(undefined);
+    refresh((n) => n + 1);
+    message("Hareket kaydedildi.");
+  }
+  const t = payroll(rows ?? []);
+  return (
+    <div className="space-y-3 mt-3">
+      {msg && <p role="status">{msg}</p>}
+      {rows && (
+        <>
+          <div className="grid gap-2 md:grid-cols-5">
+            {[t.base, t.add, t.cut, t.paid, t.remaining].map((n, i) => (
+              <div className="bg-slate-100 p-3 rounded-lg" key={i}>
+                {
+                  [
+                    "Net ücret",
+                    "Ek kazanç",
+                    "Kesinti",
+                    "Avans ve ödemeler",
+                    "Kalan",
+                  ][i]
+                }
+                <b className="block">{money(n)}</b>
+              </div>
+            ))}
+          </div>
+          <form className="grid gap-2 sm:grid-cols-3" onSubmit={submit}>
+            <input
+              className={box}
+              type="date"
+              name="day"
+              min={month + "-01"}
+              max={end}
+              defaultValue={end}
+              required
+            />
+            <select
+              className={box}
+              value={kind}
+              onChange={(e) => choose(e.target.value)}
+            >
+              {Object.entries(movementNames).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+            <label>
+              Miktar (
+              {kind === "overtime"
+                ? "saat"
+                : kind.includes("leave") || ["absence", "sick"].includes(kind)
+                  ? "gün"
+                  : "adet"}
+              ){" "}
+              <input
+                className={box + " w-24"}
+                type="number"
+                step=".01"
+                min=".01"
+                max="366"
+                name="quantity"
+                defaultValue="1"
+                required
+              />
+            </label>
+            <input
+              key={kind}
+              disabled={["paid_leave", "annual_leave"].includes(kind)}
+              name="amount"
+              type="number"
+              className={box}
+              placeholder="Toplam TL karşılığı"
+              min="0"
+              step=".01"
+              required
+            />
+            <input
+              className={box}
+              placeholder="Benzersiz belge referansı"
+              name="reference"
+              maxLength={120}
+              required
+            />
+            <button
+              disabled={busy}
+              className="bg-slate-900 rounded text-white p-2"
+            >
+              Hareket ekle
+            </button>
+          </form>
+          {rows.map((r) => (
+            <p key={r.reference} className="border-b py-2">
+              {r.occurred_on} · {r.reference} · {movementNames[r.kind]} ·{" "}
+              {r.quantity} · {r.amount} TL
+            </p>
+          ))}
+        </>
+      )}
+    </div>
+  );
+}
