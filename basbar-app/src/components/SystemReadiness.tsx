@@ -52,6 +52,17 @@ export default function SystemReadiness({companyId}:{companyId:string}){
       {label:"Proje kartları tablosu",run:async()=>db.from("construction_projects").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
       {label:"Maliyet belgeleri tablosu",run:async()=>db.from("project_cost_documents").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
       {label:"Proje ödemeleri / verilen çekler",run:async()=>db.from("project_cost_payments").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
+      {label:"Personel okuma yetkisi",run:async()=>{
+        const result=await db.rpc("can_access_company_employees",{p_company_id:companyId,p_write:false});
+        return !result.error&&result.data!==true?{error:{code:"42501"}}:result;
+      }},
+      {label:"Personel sicili tablosu",run:async()=>db.from("company_employees").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
+      {label:"Stok okuma yetkisi",run:async()=>{
+        const result=await db.rpc("can_access_company_stock",{p_company_id:companyId,p_write:false});
+        return !result.error&&result.data!==true?{error:{code:"42501"}}:result;
+      }},
+      {label:"Stok kartları tablosu",run:async()=>db.from("company_stock_items").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
+      {label:"Stok hareketleri tablosu",run:async()=>db.from("company_stock_movements").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
     ];
     const checks=await Promise.all(tests.map(async task=>{
       try{
@@ -66,7 +77,7 @@ export default function SystemReadiness({companyId}:{companyId:string}){
   return <section className="rounded-xl border bg-white p-6 space-y-4">
     <div><h2 className="text-xl font-bold">Sistem Ayarları · Canlı Altyapı Kontrolü</h2>
       <p className="mt-2 text-sm text-gray-600">
-        Seçili şirket ve mevcut oturumun erişebildiği finans ve proje kaynaklarını
+        Seçili şirket ve mevcut oturumun erişebildiği finans, proje, personel ve stok kaynaklarını
         salt-okunur kontrol eder. Testler finansal kayıt oluşturmaz, güncellemez ve silmez.
       </p></div>
     <button className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-50"
