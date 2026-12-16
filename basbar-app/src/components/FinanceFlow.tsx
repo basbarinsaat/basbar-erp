@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import { extraFlows,type Data } from "../lib/trade";
 import { createClient } from "../lib/supabase/client";
 import {
   figures,
@@ -40,10 +41,11 @@ const names = [
   "Alınan açık çek",
   "Verilen açık senet",
   "Alınan açık senet",
-  "Kalan borç",
-  "Kalan alacak",
+  "Fatura borcu",
+  "Fatura alacağı",
   "Net nakit",
   "Satış − alış",
+  "Ciro (nakit dışı)",
 ];
 const action: Record<string, string> = {
   invoice: "Fatura kaydı",
@@ -86,6 +88,7 @@ export default function FinanceFlow({
     [due, maturity] = useState(""),
     [late, overdue] = useState(false);
   const [db] = useState(createClient);
+  const [trade,desk]=useState<Data>();
   const instruments = section === "Çek ve Senet";
   useEffect(() => {
     let live = true;
@@ -104,12 +107,18 @@ export default function FinanceFlow({
           );
           return;
         }
-        show(r.data);
+        if(section==="Proje Yönetimi"){
+          db.rpc("trade_desk",{c:company,op:"read",b:{}}).then(result=>{
+            if(!live)return;
+            if(result.error){show(undefined);message("Proje hareketleri alınamadı.");return}
+            desk(result.data);show(r.data)
+          })
+        }else show(r.data);
       });
     return () => {
       live = false;
     };
-  }, [db, company, day, today, currency, version]);
+  }, [db, company, day, today, currency, version,section]);
   function reset() {
     show(undefined);
     message("");
@@ -135,6 +144,13 @@ export default function FinanceFlow({
         (!instruments || !direction || purchase(d) === (direction === "out")),
     ) ?? [];
   const amounts = totals(docs);
+  if(trade){
+    const extras=extraFlows(trade,day,currency,project,party)
+    for(let i=0;i<8;i++)amounts[i]+=extras[i]
+    amounts[10]=amounts[3]-amounts[2]
+    amounts[11]=amounts[1]-amounts[0]
+    amounts.push(extras[8])
+  }
   const fmt = (n: bigint) => {
     const v = n < 0 ? -n : n;
     return (
