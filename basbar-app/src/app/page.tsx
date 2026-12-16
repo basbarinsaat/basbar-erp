@@ -12,6 +12,7 @@ import BankCashReadOnly from "../components/BankCashReadOnly";
 import ChequePortfolioReadOnly from "../components/ChequePortfolioReadOnly";
 import ProjectLedgerReadOnly from "../components/ProjectLedgerReadOnly";
 import LiveExecutiveFinance from "../components/LiveExecutiveFinance";
+import FinanceAnalyticsReadOnly from "../components/FinanceAnalyticsReadOnly";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import {
@@ -337,6 +338,8 @@ export default function Home() {
   )?.role ?? ""}
   departmentCodes={departments.map(d => d.code)}
 />
+) : active === "Analiz ve Raporlar" && companyId ? (
+  <FinanceAnalyticsReadOnly key={companyId} companyId={companyId} />
 ) : active === "Proje ve İnşaat" && companyId ? (
   <ProjectLedgerReadOnly key={companyId} companyId={companyId} />
 ) : active === "Çek ve Senet" && companyId ? (
