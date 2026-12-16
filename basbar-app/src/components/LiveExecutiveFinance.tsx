@@ -5,7 +5,6 @@ import { validateFinanceCashReport } from "../lib/live-cash-validation";
 import { validateFinanceCounterpartyReport } from "../lib/live-cari-validation";
 
 type Currency="TRY"|"USD"|"EUR";
-type Values={receivable:bigint|null;payable:bigint|null;bank:bigint|null;cash:bigint|null};
 type Result={state:"loading"|"ready"|"error";value?:{first:bigint|null;second:bigint|null};message?:string};
 function readCents(value:string):bigint{
   if(typeof value!=="string"|| !/^-?(0|[1-9]\d*)(?:\.\d{1,2})?$/.test(value))
@@ -51,7 +50,6 @@ export default function LiveExecutiveFinance({companyId}:{companyId:string}){
   const [parties,setParties]=useState<Result>({state:"loading"});
   useEffect(()=>{
     let active=true;
-    setCash({state:"loading"});setParties({state:"loading"});
     async function get(procedure:string,parse:(raw:unknown)=>{first:bigint|null;second:bigint|null},save:(value:Result)=>void){
       try{
         const r=await db.rpc(procedure,{p_company_id:companyId,p_currency:currency});
@@ -79,10 +77,10 @@ export default function LiveExecutiveFinance({companyId}:{companyId:string}){
         <p className="mt-1 text-xs text-gray-600">Seçili şirkette kayıtlı muhasebe fişleri · Bağımsız banka teyidi değildir.</p></div>
       <div className="flex gap-2">
         <select aria-label="Mali görünüm para birimi" className="rounded-lg border p-2"
-          value={currency} onChange={e=>setCurrency(e.target.value as Currency)}>
+          value={currency} onChange={e=>{setCash({state:"loading"});setParties({state:"loading"});setCurrency(e.target.value as Currency);}}>
           {(["TRY","USD","EUR"] as const).map(v=><option key={v}>{v}</option>)}
         </select>
-        <button className="rounded-lg border px-3 py-2" onClick={()=>setRefresh(v=>v+1)}>Yenile</button>
+        <button className="rounded-lg border px-3 py-2" onClick={()=>{setCash({state:"loading"});setParties({state:"loading"});setRefresh(v=>v+1);}}>Yenile</button>
       </div>
     </div>
     <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
