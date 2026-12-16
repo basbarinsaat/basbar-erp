@@ -6,6 +6,7 @@ import { createClient } from "../lib/supabase/client";
 import CompanyManagement from "../components/CompanyManagement";
 import FinanceJournalReadOnly from "../components/FinanceJournalReadOnly";
 import FinanceTrialBalanceReadOnly from "../components/FinanceTrialBalanceReadOnly";
+import CariHesaplarReadOnly from "../components/CariHesaplarReadOnly";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import {
@@ -331,6 +332,8 @@ export default function Home() {
   )?.role ?? ""}
   departmentCodes={departments.map(d => d.code)}
 />
+) : active === "Cari Hesaplar" && companyId ? (
+  <CariHesaplarReadOnly key={companyId} companyId={companyId} />
 ) : active === "Finans ve Muhasebe" && companyId ? (
   <div className="space-y-6">
     <FinanceJournalReadOnly key={companyId} companyId={companyId} />
