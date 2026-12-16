@@ -56,3 +56,13 @@ test("Mali fişlerin kuruşları, borç/alacak hesapları ve ters kayıt alanlar
     { ...valid, reverses_entry_id: "3a749673-54b3-4fcd-936f-a701938e3dc3", is_reversed: true },
   ], today).length, 1);
 });
+
+test("Mali fiş kendi kendini tersleyemez; büyük/küçük UUID tekrarı reddedilir", () => {
+  assert.throws(() => validateFinanceJournalRows([
+    { ...valid, reverses_entry_id: valid.id },
+  ], today), /tutarsız/);
+  const mixed = "3A749673-54B3-4FCD-936F-A701938E3DC2";
+  assert.throws(() => validateFinanceJournalRows([
+    valid, { ...valid, id: mixed },
+  ], today), /tutarsız/);
+});

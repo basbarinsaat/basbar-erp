@@ -47,12 +47,14 @@ export function validateFinanceJournalRows(raw: unknown, todayIstanbul: string):
   const ids = new Set<string>();
   let previousDate = todayIstanbul;
   for (const row of raw) {
-    if (!hasFinanceJournalFields(row) || ids.has(row.id) ||
+    if (!hasFinanceJournalFields(row) ||
+        ids.has(row.id.toLowerCase()) ||
         row.entry_date > previousDate || !("is_reversed" in row) ||
-        typeof row.is_reversed !== "boolean") {
+        typeof row.is_reversed !== "boolean" ||
+        row.reverses_entry_id?.toLowerCase() === row.id.toLowerCase()) {
       throw new Error("Mali fiş kaydında tarih, hesap, tutar veya kimlik tutarsız.");
     }
-    ids.add(row.id);
+    ids.add(row.id.toLowerCase());
     previousDate = row.entry_date;
   }
   return raw as JournalSourceEntry[];
