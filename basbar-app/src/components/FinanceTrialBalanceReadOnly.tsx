@@ -7,14 +7,14 @@ type BalanceRow = { account: string; opening: string; debit: string; credit: str
 type BalanceTotals = { opening_debit: string; opening_credit: string; debit: string; credit: string; closing_debit: string; closing_credit: string };
 type Balance = { period_entry_count: number; rows: BalanceRow[]; totals: BalanceTotals };
 const fields = ["opening_debit", "opening_credit", "debit", "credit", "closing_debit", "closing_credit"] as const;
-const zero = 0n;
+const zero = BigInt(0);
 function cents(v: unknown, signed = false): bigint {
   if (typeof v !== "string" || !/^-?(0|[1-9]\d*)(?:\.\d{1,2})?$/.test(v)) throw Error("Mizan tutarı geçersiz.");
   const neg = v.startsWith("-");
   if (neg && !signed) throw Error("Mizan toplamında negatif tutar.");
   const [whole, fraction = ""] = (neg ? v.slice(1) : v).split(".");
-  const sum = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
-  if (sum > 999999999999999n) throw Error("Mizan tutar sınırı aşıldı.");
+  const sum = BigInt(whole) * 10BigInt(0) + BigInt(fraction.padEnd(2, "0"));
+  if (sum > BigInt("999999999999999")) throw Error("Mizan tutar sınırı aşıldı.");
   return neg ? -sum : sum;
 }
 function validate(raw: unknown): Balance {
