@@ -18,3 +18,13 @@ test("Faturaya bağlı çek: portföy, bankada bekleme ve tek tahsilat",()=>{
  const r=report(paid);assert.equal(r.totals[7],0);assert.equal(r.totals[3],100000);assert.equal(r.totals[5],100000);
  assert.deepEqual(linkedBill(cheque,book).events.map(e=>[e.seq,e.status]),[[1,"held"],[2,"bank"],[3,"paid"]]);
 });
+test("Verilen senedin iptali yalnızca taahhüdü kaldırır",()=>{
+ const currency="TRY",project="p",issued="2026-01-01",cancelled="2026-02-01";
+ const book={accounts:[],parties:[],cards:[],bills:[],docs:[],shares:[],payments:[],meta:{},alloc:[],
+ journal:[{id:"f",invoice:"i",day:issued,project,currency,kind:"purchase",amount:"1000",party:"320"}],
+ linked:[{id:"b",invoice:"i",issued,due:cancelled,project,currency,instrument:"note",amount:1000,outgoing:true,custody:[{day:cancelled,status:"cancel"}]}]};
+ const r=(day)=>analyze(book,project,"",day,currency).totals.map(n=>n/100);
+ assert.equal(r(issued)[10],1000);assert.equal(r(issued)[14],0);
+ assert.equal(r(cancelled)[10],0);assert.equal(r(cancelled)[14],1000);
+ assert.equal(r(cancelled)[18],1000);assert.equal(r(cancelled)[19],0);assert.equal(r(cancelled)[20],1000);
+});

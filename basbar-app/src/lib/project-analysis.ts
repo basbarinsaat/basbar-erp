@@ -265,12 +265,12 @@ export function analyze(
       continue;
     }
     if (!matches(b.project)) continue;
-    if (!pay)
+    const custody = b.custody?.filter(h=>h.day<=to).at(-1);
+    if (!pay && !["returned","cancel"].includes(custody?.status || "held"))
       reserved.set(
         b.invoice!,
         (reserved.get(b.invoice!) || 0) + cents(b.amount),
       );
-    const custody = b.custody?.filter(h=>h.day<=to).at(-1);
     instrument(
       b.id,
       custody?.day || b.issued,

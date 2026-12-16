@@ -897,9 +897,9 @@ export default function TradeDesk({
     current && last
       ? Object.keys(stages).filter((k) =>
           current.invoice
-            ? (!current.payment && (current.outgoing ? k === "paid" : ({
-                held:["paid","endorse","bank","pledge","bounce"],
-                bank:["paid","held","bounce"], pledge:["paid","held","bounce"], bounce:["held"],
+            ? (!current.payment && (current.outgoing ? last.status==="held" && ["paid","cancel","returned"].includes(k) : ({
+                held:["paid","endorse","bank","pledge","bounce","returned","cancel"],
+                bank:["paid","held","bounce"], pledge:["paid","held","bounce"], bounce:["held","returned","cancel"],
               } as Record<string,string[]>)[last.status]?.includes(k)))
             : k !== last.status &&
               (current.outgoing
