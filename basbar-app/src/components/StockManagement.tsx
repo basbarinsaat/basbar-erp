@@ -1,4 +1,5 @@
 "use client";
+import ItemAliases from "./ItemAliases";
 
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
@@ -172,6 +173,7 @@ export default function StockManagement({companyId}:{companyId:string}){
     {error&&<p role="alert" className="text-red-700">{error}</p>}
     {notice&&<p role="status" className="text-green-800">{notice}</p>}
     {!items&&!error?<p>Stok kayıtları ve yetki kontrol ediliyor…</p>:items&&<>
+      {canWrite&&<ItemAliases key={companyId} companyId={companyId} items={items} units={unitLabels}/>}
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-lg border p-3"><p className="text-sm">Malzeme kartı</p><strong>{items.length}</strong></div>
         <div className="rounded-lg border p-3"><p className="text-sm">Aktif kart</p><strong>{items.filter(i=>i.is_active).length}</strong></div>
