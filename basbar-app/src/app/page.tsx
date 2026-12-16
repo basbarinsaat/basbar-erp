@@ -5,6 +5,7 @@ import Link from "next/link";
 import { createClient } from "../lib/supabase/client";
 import CompanyManagement from "../components/CompanyManagement";
 import FinanceJournalReadOnly from "../components/FinanceJournalReadOnly";
+import FinanceTrialBalanceReadOnly from "../components/FinanceTrialBalanceReadOnly";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import {
@@ -331,7 +332,10 @@ export default function Home() {
   departmentCodes={departments.map(d => d.code)}
 />
 ) : active === "Finans ve Muhasebe" && companyId ? (
-  <FinanceJournalReadOnly key={companyId} companyId={companyId} />
+  <div className="space-y-6">
+    <FinanceJournalReadOnly key={companyId} companyId={companyId} />
+    <FinanceTrialBalanceReadOnly key={"mizan-" + companyId} companyId={companyId} />
+  </div>
 ) : active === "Araçlar" && companyId ? (
   <CompanyVehicleManagement key={companyId} companyId={companyId}/>
 ) : active === "Gayrimenkul ve Kira" && companyId ? (
