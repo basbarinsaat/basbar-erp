@@ -15,11 +15,12 @@ import LiveExecutiveFinance from "../components/LiveExecutiveFinance";
 import FinanceAnalyticsReadOnly from "../components/FinanceAnalyticsReadOnly";
 import SystemReadiness from "../components/SystemReadiness";
 import PersonnelDirectory from "../components/PersonnelDirectory";
+import StockManagement from "../components/StockManagement";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import {
   LayoutDashboard, Building2, Users, Receipt,
-  Landmark, Wallet, House, HardHat,
+  Landmark, Wallet, House, HardHat, Package,
   UserRound, ChartNoAxesCombined, Bot, Settings,
   LogOut, Calculator, Scale, Building
 } from "lucide-react";
@@ -37,6 +38,7 @@ import {
   { name: "Proje ve İnşaat", icon: HardHat, code: "PRJ" },
   { name: "Site Yönetimi", icon: Building, code: "STE" },
   { name: "Personel Yönetimi", icon: UserRound, code: "IK" },
+  { name: "Stok Yönetimi", icon: Package, code: "STK" },
   { name: "Hukuk ve Sözleşmeler", icon: Scale, code: "HUK" },
   { name: "Analiz ve Raporlar", icon: ChartNoAxesCombined, code: "RPR" },
   { name: "ABİDİN", icon: Bot, code: "GM" },
@@ -247,6 +249,8 @@ export default function Home() {
     !departmentError &&
     (
       departments.some(d => d.code === menu.code) ||
+      (menu.name === "Stok Yönetimi" && memberships.some(m =>
+        m.company_id === companyId && ["owner", "admin"].includes(m.role))) ||
       (
         menu.name === "Şirket Yönetimi" &&
         departments.some(d => d.code === "FIN")
@@ -340,6 +344,8 @@ export default function Home() {
   )?.role ?? ""}
   departmentCodes={departments.map(d => d.code)}
 />
+) : active === "Stok Yönetimi" && companyId ? (
+  <StockManagement key={companyId} companyId={companyId} />
 ) : active === "Personel Yönetimi" && companyId ? (
   <PersonnelDirectory key={companyId} companyId={companyId} />
 ) : active === "Sistem Ayarları" && companyId ? (
