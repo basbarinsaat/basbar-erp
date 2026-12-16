@@ -7,10 +7,12 @@ const box = "rounded-lg bg-white border p-2 min-w-0";
 const money = (v: bigint | null) =>
   v === null ? "Ücret bekleniyor" : formatMoney(v, "TRY");
 export default function Payroll({
+  pane = 0,
   company,
   people,
   today,
 }: {
+  pane?: number;
   company: string;
   people: { id: string; full_name: string; employee_code: string }[];
   today: string;
@@ -18,7 +20,10 @@ export default function Payroll({
   const [employee, select] = useState(""),
     [month, period] = useState(today.slice(0, 7));
   return (
-    <details className="rounded-xl border p-4 text-sm">
+    <details
+      open={pane > 0 && pane < 6}
+      className="rounded-xl border p-4 text-sm"
+    >
       <summary className="font-bold cursor-pointer">
         Personel hareketleri ve ön bordro
       </summary>
@@ -48,6 +53,7 @@ export default function Payroll({
       />
       {employee && month && month <= today.slice(0, 7) && (
         <Entries
+          pane={pane}
           key={company + employee + month}
           company={company}
           employee={employee}
@@ -59,11 +65,13 @@ export default function Payroll({
   );
 }
 function Entries({
+  pane,
   company,
   employee,
   month,
   today,
 }: {
+  pane: number;
   company: string;
   employee: string;
   month: string;
@@ -73,7 +81,9 @@ function Entries({
     [rows, load] = useState<Movement[]>(),
     [msg, message] = useState(""),
     [version, refresh] = useState(0),
-    [kind, choose] = useState("base"),
+    [kind, choose] = useState(
+      pane === 2 ? "paid_leave" : pane === 3 ? "overtime" : "base",
+    ),
     [busy, wait] = useState(false);
   const [y, m] = month.split("-").map(Number);
   const end = [
@@ -110,17 +120,15 @@ function Entries({
     const d = Object.fromEntries(new FormData(form));
     if (!confirm("Hareket personel kartına kalıcı olarak eklensin mi?")) return;
     wait(true);
-    const r = await db
-      .from("payroll_inputs")
-      .insert({
-        company_id: company,
-        employee_id: employee,
-        kind,
-        amount: String(d.amount ?? "0").replace(",", "."),
-        reference: String(d.reference).trim().toUpperCase(),
-        quantity: d.quantity,
-        occurred_on: d.day,
-      });
+    const r = await db.from("payroll_inputs").insert({
+      company_id: company,
+      employee_id: employee,
+      kind,
+      amount: String(d.amount ?? "0").replace(",", "."),
+      reference: String(d.reference).trim().toUpperCase(),
+      quantity: d.quantity,
+      occurred_on: d.day,
+    });
     wait(false);
     if (r.error) {
       message(
@@ -136,6 +144,12 @@ function Entries({
     refresh((n) => n + 1);
     message("Hareket kaydedildi.");
   }
+  const allowed = (k: string) =>
+    pane === 2
+      ? k.includes("leave") || k === "sick"
+      : pane === 3
+        ? k.includes("leave") || ["overtime", "absence", "sick"].includes(k)
+        : true;
   const t = payroll(rows ?? []);
   return (
     <div className="space-y-3 mt-3">
@@ -158,7 +172,11 @@ function Entries({
               </div>
             ))}
           </div>
-          <form className="grid gap-2 sm:grid-cols-3" onSubmit={submit}>
+          <form
+            hidden={pane === 5}
+            className={pane === 5 ? "hidden" : "grid gap-2 sm:grid-cols-3"}
+            onSubmit={submit}
+          >
             <input
               className={box}
               type="date"
@@ -173,11 +191,13 @@ function Entries({
               value={kind}
               onChange={(e) => choose(e.target.value)}
             >
-              {Object.entries(movementNames).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
+              {Object.entries(movementNames)
+                .filter(([k]) => allowed(k))
+                .map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
+                  </option>
+                ))}
             </select>
             <label>
               Miktar (
@@ -223,12 +243,17 @@ function Entries({
               Hareket ekle
             </button>
           </form>
-          {rows.map((r) => (
-            <p key={r.reference} className="border-b py-2">
-              {r.occurred_on} · {r.reference} · {movementNames[r.kind]} ·{" "}
-              {r.quantity} · {r.amount} TL
-            </p>
-          ))}
+          {pane === 5 && (
+            <button onClick={() => window.print()}>Raporu yazdır</button>
+          )}
+          {rows
+            .filter((r) => allowed(r.kind))
+            .map((r) => (
+              <p key={r.reference} className="border-b py-2">
+                {r.occurred_on} · {r.reference} · {movementNames[r.kind]} ·{" "}
+                {r.quantity} · {r.amount} TL
+              </p>
+            ))}
         </>
       )}
     </div>

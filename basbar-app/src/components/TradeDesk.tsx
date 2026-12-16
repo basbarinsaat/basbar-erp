@@ -98,7 +98,7 @@ function linkedBill(b: Bill, data: Data) {
     });
   return { ...b, events };
 }
-function Modal({
+export function Modal({
   title,
   close,
   children,
