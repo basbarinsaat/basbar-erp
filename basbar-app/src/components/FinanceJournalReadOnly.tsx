@@ -17,8 +17,8 @@ type JournalRow = {
 type Currency = "TRY" | "USD" | "EUR";
 const currencyChoices: Currency[] = ["TRY", "USD", "EUR"];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const amountPattern = /^(?:0|[1-9]\\d{0,15})(?:\\.\\d{1,2})?$/;
-const datePattern = /^\\d{4}-\\d{2}-\\d{2}$/;
+const amountPattern = /^(?:0|[1-9]\d{0,15})(?:\.\d{1,2})?$/;
+const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 function validDate(day: unknown): day is string {
   if (typeof day !== "string" || !datePattern.test(day)) return false;
   const value = new Date(day + "T00:00:00.000Z");
@@ -60,7 +60,7 @@ function validateRows(raw: unknown): JournalRow[] {
 }
 function displayAmount(value: string, currency: Currency): string {
   const [whole, fraction = ""] = value.split(".");
-  return whole.replace(/\\B(?=(\\d{3})+(?!\\d))/g, ".") + "," +
+  return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," +
     fraction.padEnd(2, "0") + " " + (currency === "TRY" ? "₺" : currency);
 }
 
