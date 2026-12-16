@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import BankStatementImportPanel from "./BankStatementImportPanel";
 import { validateFinanceCashReport, type FinanceCashReport } from "../lib/live-cash-validation";
 
 type Currency = "TRY" | "USD" | "EUR";
@@ -80,6 +81,7 @@ export default function BankCashReadOnly({ companyId }: { companyId: string }) {
           </table></div>}
       </>
     }
+    <BankStatementImportPanel companyId={companyId} currency={currency} />
     <p className="text-xs text-gray-500">Salt-okunur görünüm. Banka entegrasyonu, ekstre içe aktarma ve ödeme kaydetme işlemi yapmaz.</p>
   </section>;
 }
