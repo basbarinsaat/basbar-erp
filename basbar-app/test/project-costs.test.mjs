@@ -193,3 +193,52 @@ test("Gelecekte bankada kapanacağı kaydedilen çek geçmiş nakit takviminde a
   assert.equal(after.unpaidChequeCents, 0n);
   assert.equal(after.disbursedCents, 60_000_000n);
 });
+
+test("Farklı kimliklerle aynı belge numarası iki kere maliyete eklenmez", () => {
+  assert.throws(
+    () => summarizeProjectCosts([
+      cost("100.00"),
+      { ...cost("200.00"), id: "inv2", reference: " F-001 " },
+    ], [], "2026-12-15"),
+    /belge numarası tekrarlanıyor/,
+  );
+});
+
+test("Farklı ödeme kimlikleriyle aynı referans iki kez nakit çıkışına girmez", () => {
+  assert.throws(
+    () => summarizeProjectCosts([cost()], [
+      bank,
+      { ...bank, id: "bank2", reference: " HAVALE-1 " },
+    ], "2026-12-15"),
+    /referansı tekrarlanıyor/,
+  );
+});
+
+test("Henüz gerçekleşmemiş mükerrer belgeler ve ödemeler de reddedilir", () => {
+  assert.throws(
+    () => summarizeProjectCosts([
+      { ...cost(), date: "2027-01-01" },
+      { ...cost(), id: "inv2", date: "2027-01-02" },
+    ], [], "2026-12-15"),
+    /belge numarası tekrarlanıyor/,
+  );
+  assert.throws(
+    () => summarizeProjectCosts([], [
+      { ...bank, date: "2027-01-01" },
+      { ...bank, id: "bank2", date: "2027-01-02" },
+    ], "2026-12-15"),
+    /referansı tekrarlanıyor/,
+  );
+});
+
+test("Farklı referanslı geçerli belgeler ve ödemeler ayrı hesaplanır", () => {
+  const summary = summarizeProjectCosts([
+    cost("100.00"),
+    { ...cost("200.00"), id: "inv2", reference: "F-002" },
+  ], [
+    { ...bank, amount: "50.00" },
+    { ...bank, id: "bank2", documentId: "inv2", reference: "HAVALE-2", amount: "60.00" },
+  ], "2026-12-15");
+  assert.equal(summary.committedCents, 30000n);
+  assert.equal(summary.disbursedCents, 11000n);
+});
