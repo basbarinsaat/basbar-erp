@@ -10,6 +10,7 @@ import CariHesaplarReadOnly from "../components/CariHesaplarReadOnly";
 import InvoiceCollectionsReadOnly from "../components/InvoiceCollectionsReadOnly";
 import BankCashReadOnly from "../components/BankCashReadOnly";
 import ChequePortfolioReadOnly from "../components/ChequePortfolioReadOnly";
+import ProjectLedgerReadOnly from "../components/ProjectLedgerReadOnly";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import {
@@ -335,6 +336,8 @@ export default function Home() {
   )?.role ?? ""}
   departmentCodes={departments.map(d => d.code)}
 />
+) : active === "Proje ve İnşaat" && companyId ? (
+  <ProjectLedgerReadOnly key={companyId} companyId={companyId} />
 ) : active === "Çek ve Senet" && companyId ? (
   <ChequePortfolioReadOnly key={companyId} companyId={companyId} />
 ) : active === "Banka ve Kasa" && companyId ? (
