@@ -1,5 +1,6 @@
 "use client";
 
+import {MemberCards} from "./PersonalPortal";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 import Link from "next/link";
@@ -330,6 +331,7 @@ export default function FamilyFinanceDashboard() {
     </div>}
     {householdId && !ready && <p role="status">Seçilen aileye ait kayıtlar doğrulanıyor…</p>}
     {ready && <>
+      {household?.owner_user_id===userId&&<MemberCards key={householdId} people={data.people}/>}
       <p className="text-sm text-slate-600">{household?.name} · {canWrite?"Kayıt yetkisi var":"Salt okunur aile erişimi"} · TRY/USD/EUR ayrı hesaplanır.</p>
       {section==="overview" && <section className="space-y-4">
         <FamilyAssetPolicies householdId={householdId} assets={data.assets} canWrite={canWrite}/>

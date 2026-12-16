@@ -25,7 +25,8 @@ export default function LoginPage() {
       if (error) {
         setError('Giriş başarısız. Bilgilerinizi kontrol ediniz.')
       } else {
-        window.location.href = '/'
+        const invites = await supabase.rpc('personal_portal',{op:'list'})
+        window.location.href = Array.isArray(invites.data) && invites.data.length ? '/family/personal' : '/'
       }
     } catch {
       setError('Bağlantı hatası. Tekrar deneyiniz.')
