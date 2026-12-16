@@ -11,6 +11,7 @@ import InvoiceCollectionsReadOnly from "../components/InvoiceCollectionsReadOnly
 import BankCashReadOnly from "../components/BankCashReadOnly";
 import ChequePortfolioReadOnly from "../components/ChequePortfolioReadOnly";
 import ProjectLedgerReadOnly from "../components/ProjectLedgerReadOnly";
+import LiveExecutiveFinance from "../components/LiveExecutiveFinance";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import {
@@ -378,24 +379,7 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {[
-                "Toplam Varlık",
-                "Toplam Alacak",
-                "Toplam Borç",
-                "Aylık Kira Geliri",
-                "Banka Bakiyesi",
-                "Kasa Bakiyesi"
-              ].map(item => (
-                <div key={item} className="bg-white border border-gray-200 rounded-xl p-6">
-                  <p className="text-gray-500 text-sm">{item}</p>
-                  <p className="text-3xl font-bold mt-4">—</p>
-                  <p className="text-xs text-gray-400 mt-3">
-                    Henüz veri bağlanmadı
-                  </p>
-                </div>
-              ))}
-            </div>
+            {companyId && <LiveExecutiveFinance key={companyId} companyId={companyId} />}
 
             <div className="grid md:grid-cols-2 gap-5 mt-6">
               <div className="bg-white rounded-xl border border-gray-200 p-6">
