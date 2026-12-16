@@ -19,37 +19,32 @@ import SystemReadiness from "../components/SystemReadiness";
 import PersonnelDirectory from "../components/PersonnelDirectory";
 import StockManagement from "../components/StockManagement";
 import ContractRegistry from "../components/ContractRegistry";
-import SiteOperations from "../components/SiteOperations";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
-import {
-  LayoutDashboard, Building2, Users, Receipt,
-  Landmark, Wallet, House, HardHat, Package,
-  UserRound, ChartNoAxesCombined, Bot, Settings,
-  LogOut, Calculator, Scale, Building
-} from "lucide-react";
+import { LogOut, ChartNoAxesCombined } from "lucide-react";
 
- const menus = [
-  { name: "Yönetim Paneli", icon: LayoutDashboard, code: null },
-  { name: "Şirket Yönetimi", icon: Building2, code: "GM" },
-  { name: "Finans ve Muhasebe", icon: Calculator, code: "FIN" },
-  { name: "Cari Hesaplar", icon: Users, code: "CARI" },
-  { name: "Fatura ve Tahsilat", icon: Receipt, code: "FAT" },
-  { name: "Banka ve Kasa", icon: Landmark, code: "BNK" },
-  { name: "Çek ve Senet", icon: Wallet, code: "CEK" },
-  { name: "Gayrimenkul ve Kira", icon: House, code: "GYM" },
-  { name: "Araçlar", icon: Wallet, code: "GYM" },
-  { name: "Proje ve İnşaat", icon: HardHat, code: "PRJ" },
-  { name: "Site Yönetimi", icon: Building, code: "STE" },
-  { name: "Personel Yönetimi", icon: UserRound, code: "IK" },
-  { name: "Stok Yönetimi", icon: Package, code: "STK" },
-  { name: "Hukuk ve Sözleşmeler", icon: Scale, code: "HUK" },
-  { name: "Analiz ve Raporlar", icon: ChartNoAxesCombined, code: "RPR" },
-  { name: "ABİDİN", icon: Bot, code: "GM" },
-  { name: "Sistem Ayarları", icon: Settings, code: "BT" }
+const menus = [
+  { name: "Yönetim Paneli", tile: 0, code: null },
+  { name: "Şirket Yönetimi", tile: 1, code: "GM" },
+  { name: "Stok Yönetimi", tile: 2, code: "STK" },
+  { name: "Cari Hesaplar", tile: 3, code: "CARI" },
+  { name: "Fatura Yönetimi", tile: 4, code: "FAT" },
+  { name: "Çek ve Senet", tile: 5, code: "CEK" },
+  { name: "Banka ve Kasa", tile: 6, code: "BNK" },
+  { name: "Personel Yönetimi", tile: 7, code: "IK" },
+  { name: "Proje Yönetimi", tile: 8, code: "PRJ" },
+  { name: "Gayrimenkul ve Kira", tile: 9, code: "GYM" },
+  { name: "Araçlar", tile: 10, code: "GYM" },
+  { name: "Aile", tile: 11, code: null },
+  { name: "Hukuk ve Sözleşmeler", tile: 12, code: "HUK" },
+  { name: "Genel Muhasebe", tile: 13, code: "FIN" },
+  { name: "Analiz ve Raporlar", tile: -1, code: "RPR" },
+  { name: "ABİDİN", tile: 14, code: "GM" },
+  { name: "Sistem Ayarları", tile: 15, code: "BT" },
 ];
 
 type Company = {
+  code: string;
   id: string;
   name: string;
 };
@@ -107,7 +102,9 @@ export default function Home() {
         const { data: companyData, error: companyError } =
           await supabase
             .from("companies")
-            .select("id, name")
+            .select("id, name, code")
+            .in("code", ["BASBAR", "BASBAR_YILMAZ"])
+            .eq("is_active", true)
             .order("name");
 
         if (companyError) throw companyError;
@@ -204,7 +201,7 @@ export default function Home() {
       <div className="min-h-screen bg-[#141b25] text-white flex items-center justify-center">
         <div className="text-center">
           <h1 className="text-3xl font-bold text-[#c9a66b]">
-            BAŞBAR ERP
+            BAŞBAR DİJİTAL YAZILIM
           </h1>
           <p className="mt-4">Sistem yükleniyor...</p>
         </div>
@@ -233,20 +230,16 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f4f5f7] text-[#17212e] flex">
-      <aside className="w-64 bg-[#141b25] text-white p-5 shrink-0">
-        <div className="text-2xl font-bold text-[#c9a66b]">
-          BAŞBAR ERP
+    <div className="min-h-screen bg-[#f4f5f7] text-[#17212e]">
+      <header className="flex flex-wrap gap-4 items-center justify-between bg-[#111e30] text-white px-5 py-4 border-b-2 border-[#c9a66b]">
+        <div className="font-semibold tracking-widest"><span className="text-[#e7c589] font-serif text-xl">BAŞBAR</span> DİJİTAL YAZILIM</div>
+        <div className="flex flex-wrap items-center gap-4 text-sm">
+          <span>{userName} · {role}</span>
+          <button onClick={logout} className="flex gap-2 items-center text-amber-100"><LogOut size={16}/>Güvenli Çıkış</button>
+          {logoutError && <p role="alert">{logoutError}</p>}
         </div>
-        <p className="text-xs text-gray-400 mt-2">
-          Dijital Genel Müdürlük
-        </p>
-
-        <div className="mt-10 mb-3 text-xs text-gray-400">
-          GENEL MÜDÜRLÜK
-        </div>
-
-        
+      </header>
+      <nav aria-label="Modüller" className="module-grid">
 {menus.filter(menu =>
   menu.code === null ||
   (!departmentLoading &&
@@ -257,8 +250,6 @@ export default function Home() {
         m.company_id === companyId && ["owner", "admin"].includes(m.role))) ||
       (menu.name === "Hukuk ve Sözleşmeler" && memberships.some(m =>
         m.company_id === companyId && ["owner", "admin"].includes(m.role))) ||
-      (menu.name === "Site Yönetimi" && memberships.some(m =>
-        m.company_id === companyId && ["owner", "admin"].includes(m.role))) ||
       (
         menu.name === "Şirket Yönetimi" &&
         departments.some(d => d.code === "FIN")
@@ -268,48 +259,15 @@ export default function Home() {
         departments.some(d => d.code === "FIN")
       )
     ))
-).map(({ name, icon: Icon }) => (
-
-          <button
-            key={name}
-            onClick={() => setActive(name)}
-            className={`flex items-center gap-3 w-full p-3 rounded-lg text-sm mb-1 text-left ${
-              active === name
-                ? "bg-[#c9a66b] text-black"
-                : "hover:bg-white/10"
-            }`}
-          >
-            <Icon size={18} />
+).map(({name,tile}) => (
+          <button key={name} aria-current={active === name ? "page" : undefined} onClick={() => setActive(name)}>
+            {tile < 0 ? <ChartNoAxesCombined size={48} color="#9a722f"/> :
+              <span aria-hidden style={{backgroundPosition: `${tile%4*100/3}% ${Math.floor(tile/4)*100/3}%`}}/>}
             {name}
           </button>
         ))}
-
-        <Link
-          href="/family"
-          className="mt-4 mb-3 flex items-center gap-3 w-full rounded-lg border border-[#c9a66b]/50 px-3 py-3 text-left text-sm text-[#e5c78c] hover:bg-white/10"
-        >
-          <House size={18} />
-          Aile ve Kişisel Finans
-        </Link>
-        <div className="border-t border-white/10 mt-6 pt-5">
-          <p className="text-sm font-semibold">{userName}</p>
-          <p className="text-xs text-[#c9a66b] mt-1">{role}</p>
-
-          <button
-            onClick={logout}
-            className="flex items-center gap-3 mt-5 text-sm text-gray-300 hover:text-white"
-          >
-            <LogOut size={18} />
-            Güvenli Çıkış
-          </button>
-
-          {logoutError && (
-            <p className="mt-3 text-xs text-red-300">{logoutError}</p>
-          )}
-        </div>
-      </aside>
-
-      <main className="flex-1 p-8">
+      </nav>
+      <main key={companyId} className="p-3 md:p-6 overflow-x-auto">
         <header className="flex flex-wrap justify-between items-center gap-4 mb-8">
           <div>
             <h1 className="text-2xl font-bold">{active}</h1>
@@ -320,7 +278,7 @@ export default function Home() {
 
           <div className="flex gap-3">
             <select
-              value={companyId}
+              aria-label="Aktif şirket" value={companyId}
               onChange={(e) => {
                 setDepartments([]);
                 setDepartmentLoading(true);
@@ -332,13 +290,13 @@ export default function Home() {
             >
               {companies.map(c => (
                 <option key={c.id} value={c.id}>
-                  {c.name}
+                  {c.code === "BASBAR_YILMAZ" ? "BAŞBAR Yılmaz" : c.name}
                 </option>
               ))}
             </select>
 
             <div className="bg-[#141b25] text-white rounded-lg p-3">
-              2027
+              {new Date().getFullYear()}
             </div>
           </div>
         </header>
@@ -352,8 +310,13 @@ export default function Home() {
   )?.role ?? ""}
   departmentCodes={departments.map(d => d.code)}
 />
-) : active === "Site Yönetimi" && companyId ? (
-  <SiteOperations key={companyId} companyId={companyId} />
+) : active === "Aile" ? (
+  <section className="rounded-xl bg-white p-6">
+    {company?.code === "BASBAR_YILMAZ" ? "Bu şirkete ait aile kaydı bulunmuyor." :
+      <Link className="inline-block rounded-lg bg-slate-900 px-5 py-3 text-white" href="/family">Aile Alanım →</Link>}
+  </section>
+) : active === "ABİDİN" ? (
+  <p>Asistan bağlantısı henüz etkinleştirilmedi.</p>
 ) : active === "Hukuk ve Sözleşmeler" && companyId ? (
   <ContractRegistry key={companyId} companyId={companyId} />
 ) : active === "Stok Yönetimi" && companyId ? (
@@ -364,7 +327,7 @@ export default function Home() {
   <SystemReadiness key={companyId} companyId={companyId} />
 ) : active === "Analiz ve Raporlar" && companyId ? (
   <FinanceAnalyticsReadOnly key={companyId} companyId={companyId} />
-) : active === "Proje ve İnşaat" && companyId ? (
+) : active === "Proje Yönetimi" && companyId ? (
   <ProjectCostWorkspace key={companyId} companyId={companyId} />
 ) : active === "Çek ve Senet" && companyId ? (
   <div className="space-y-6">
@@ -374,11 +337,11 @@ export default function Home() {
   </div>
 ) : active === "Banka ve Kasa" && companyId ? (
   <BankCashReadOnly key={companyId} companyId={companyId} />
-) : active === "Fatura ve Tahsilat" && companyId ? (
+) : active === "Fatura Yönetimi" && companyId ? (
   <InvoiceCollectionsReadOnly key={companyId} companyId={companyId} />
 ) : active === "Cari Hesaplar" && companyId ? (
   <CariHesaplarReadOnly key={companyId} companyId={companyId} />
-) : active === "Finans ve Muhasebe" && companyId ? (
+) : active === "Genel Muhasebe" && companyId ? (
   <div className="space-y-6">
     <FinanceJournalReadOnly key={companyId} companyId={companyId} />
     <FinanceTrialBalanceReadOnly key={"mizan-" + companyId} companyId={companyId} />
@@ -394,7 +357,7 @@ export default function Home() {
           <>
             <div className="bg-[#141b25] text-white rounded-xl p-8 mb-6">
               <p className="text-[#c9a66b] text-sm">
-                BAŞBAR DİJİTAL GENEL MÜDÜRLÜĞÜ
+                BAŞBAR DİJİTAL YAZILIM
               </p>
 
               <h2 className="text-3xl font-bold mt-3">

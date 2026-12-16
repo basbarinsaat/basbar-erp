@@ -301,7 +301,7 @@ export default function FamilyFinanceDashboard() {
 
   return <main className="mx-auto max-w-7xl space-y-5 p-4 text-slate-900 md:p-8">
     <header className="rounded-2xl bg-slate-900 p-6 text-white">
-      <Link href="/" className="text-sm text-amber-200 underline">BAŞBAR ERP ana sayfa</Link>
+      <Link href="/" className="text-sm text-amber-200 underline">BAŞBAR DİJİTAL YAZILIM ana sayfa</Link>
       <h1 className="mt-3 text-3xl font-bold">Aile ve Kişisel Finans</h1>
       <p className="mt-2 text-sm text-slate-300">Özel aile kasası · Şirket muhasebesinden ve şirket yetkilerinden bağımsızdır.</p>
     </header>
