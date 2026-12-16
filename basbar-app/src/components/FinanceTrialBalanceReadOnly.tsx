@@ -13,7 +13,7 @@ function cents(v: unknown, signed = false): bigint {
   const neg = v.startsWith("-");
   if (neg && !signed) throw Error("Mizan toplamında negatif tutar.");
   const [whole, fraction = ""] = (neg ? v.slice(1) : v).split(".");
-  const sum = BigInt(whole) * 10BigInt(0) + BigInt(fraction.padEnd(2, "0"));
+  const sum = BigInt(whole) * BigInt(100) + BigInt(fraction.padEnd(2, "0"));
   if (sum > BigInt("999999999999999")) throw Error("Mizan tutar sınırı aşıldı.");
   return neg ? -sum : sum;
 }
