@@ -226,7 +226,7 @@ function Report({
                 satırı seçin.
               </p>
               <div className="grid md:grid-cols-2 gap-x-6">
-                {[1,0,3,2,5,4,7,6,9,8,11,10,13,12,15,14,17,16,21,18,22,19,23,20,24,25].map(i=>({s:buckets[i],i})).map(({s,i}) => (
+                {[1,0,3,2,5,4,7,6,9,8,11,10,13,12,15,14,17,16,26,21,18,22,19,23,20,24,25].map(i=>({s:buckets[i],i})).map(({s,i}) => (
                   <div
                     key={s}
                     className={i >= 18 ? "result-line strong" : "result-line"}

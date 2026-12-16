@@ -7,6 +7,7 @@ export type DocumentFlow = {
   day: string;
   due: string;
   amount: string;
+  withheld?: string;
   payments: { noncash?: boolean; day: string; amount: string; cash: string; reference: string }[];
   promises: {
     day: string;
@@ -34,7 +35,7 @@ export function totals(docs: DocumentFlow[]) {
   const a = Array<bigint>(12).fill(BigInt(0));
   for (const d of docs) {
     const i = purchase(d) ? 0 : 1;
-    a[i] += minor(d.amount);
+    a[i] += minor(d.amount) + minor(d.withheld || "0");
     const f = figures(d);
     a[2 + i] += d.payments.filter(p=>!p.noncash).reduce((sum,p)=>sum+minor(p.amount),BigInt(0));
     a[8 + i] += f.due;
