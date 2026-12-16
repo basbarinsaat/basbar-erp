@@ -1,6 +1,7 @@
 
 "use client";
 
+import LeaseCards from "./LeaseCards";
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 import PropertyFinancials from "./PropertyFinancials";
@@ -928,6 +929,7 @@ setIsOwner(
                       <p className="text-xs text-[#B99755] mt-1">
                         {p.project_name}
                       </p>
+                      <LeaseCards companyId={companyId} propertyId={p.id}/>
 
                     </td>
 

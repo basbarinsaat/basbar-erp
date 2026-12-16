@@ -11,7 +11,7 @@ type Family={id:string;name:string};
 type Member={id:string;household_id:string;display_name:string};
 type Attribution={property_id:string;household_id:string;person_id:string};
 const field="rounded-lg border border-slate-700 bg-[#0B1424] px-3 py-2 text-sm text-white";
-export default function PropertyOccupancyFamily({companyId}:{companyId:string}){
+export default function PropertyOccupancyFamily({companyId,showFamily=false}:{companyId:string;showFamily?:boolean}){
  const [db]=useState(createClient);
  const [properties,setProperties]=useState<Property[]>([]);
  const [tenants,setTenants]=useState<Tenant[]>([]);
@@ -43,10 +43,10 @@ export default function PropertyOccupancyFamily({companyId}:{companyId:string}){
       .eq("company_id",companyId).in("status",["active","draft"]).limit(1001),
     db.from("property_occupancies").select("company_id,property_id,occupancy_type,tenant_id,occupant_name")
       .eq("company_id",companyId).limit(1001),
-    db.from("family_households").select("id,name").limit(1001),
-    db.from("family_people").select("id,household_id,display_name").limit(1001),
-    db.from("family_rent_entitlements").select("property_id,household_id,person_id")
-      .eq("company_id",companyId).limit(1001),
+    showFamily?db.from("family_households").select("id,name").limit(1001):{data:[],error:null},
+    showFamily?db.from("family_people").select("id,household_id,display_name").limit(1001):{data:[],error:null},
+    showFamily?db.from("family_rent_entitlements").select("property_id,household_id,person_id")
+      .eq("company_id",companyId).limit(1001):{data:[],error:null},
    ]);
    if(!active)return;
    const required=[ps,ts,ls,os];
@@ -64,7 +64,7 @@ export default function PropertyOccupancyFamily({companyId}:{companyId:string}){
    setLoading(false);
   }
   void load();return()=>{active=false;};
- },[db,companyId,revision]);
+ },[db,companyId,revision,showFamily]);
  const selected=properties.find(x=>x.id===propertyId);
  const lease=leases.find(x=>x.property_id===propertyId&&x.status==="active")
    ??leases.find(x=>x.property_id===propertyId&&x.status==="draft");
@@ -134,7 +134,7 @@ export default function PropertyOccupancyFamily({companyId}:{companyId:string}){
    <h3 className="text-lg font-semibold text-[#B99755]">Taşınmazı kim kullanıyor? Kira geliri kime ait?</h3>
    <p className="text-sm text-slate-300">
     Taşınmazı bir kez kaydedin; kiracıyı ERP kiracılarından seçin veya oturanın adını yazın.
-    Kira bedeli burada tekrar girilmez. Gelirin ailedeki sahibini ayrı seçin.
+    Kira bedeli burada tekrar girilmez. {showFamily&&"Gelirin ailedeki sahibini ayrı seçin."}
    </p>
   </div>
   <button type="button" className="rounded border px-3 py-2 text-xs"
@@ -172,7 +172,7 @@ export default function PropertyOccupancyFamily({companyId}:{companyId:string}){
      </>:<p>Bu taşınmaza ait aktif kira sözleşmesi yok. Sözleşmeyi ERP Kira Sözleşmeleri bölümünde oluşturun; tutar buraya otomatik gelecektir.</p>}
    </div>}
   </form>}
-  {selected&&lease&&<div className="space-y-2 rounded-lg border border-[#B99755]/40 p-4">
+  {showFamily&&selected&&lease&&<div className="space-y-2 rounded-lg border border-[#B99755]/40 p-4">
    <h4 className="font-semibold text-[#B99755]">Kira gelirinin ailedeki sahibi</h4>
    <p className="text-xs text-slate-300">
     Tahsil edilmiş kira mevcut ERP Tahsilat kayıtlarından okunur. Bu alan şirket kayıtlarını değiştirmez.

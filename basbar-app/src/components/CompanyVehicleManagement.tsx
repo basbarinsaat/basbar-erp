@@ -28,7 +28,7 @@ const valueMoney=(s:string,c="TRY")=>{
 function Field({label,children}:{label:string;children:React.ReactNode}){
  return <label className="grid gap-1 text-sm text-slate-200">{label}{children}</label>;
 }
-export default function CompanyVehicleManagement({companyId}:{companyId:string}){
+export default function CompanyVehicleManagement({companyId,showFamily=false}:{companyId:string;showFamily?:boolean}){
  const [db]=useState(createClient);
  const [vehicles,setVehicles]=useState<Vehicle[]>([]);
  const [costs,setCosts]=useState<Cost[]>([]);
@@ -66,9 +66,9 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
      .eq("company_id",companyId).order("expense_date",{ascending:false}).limit(3001),
     db.from("company_vehicle_mtv").select("id,vehicle_id,tax_year,installment,due_date,amount::text,status,paid_on")
      .eq("company_id",companyId).order("due_date",{ascending:false}).limit(3001),
-    db.from("family_households").select("id,name").limit(1001),
-    db.from("family_people").select("id,household_id,display_name").limit(1001),
-    db.from("family_vehicle_beneficiaries").select("vehicle_id,household_id,person_id").eq("company_id",companyId).limit(1001),
+    showFamily?db.from("family_households").select("id,name").limit(1001):{data:[],error:null},
+    showFamily?db.from("family_people").select("id,household_id,display_name").limit(1001):{data:[],error:null},
+    showFamily?db.from("family_vehicle_beneficiaries").select("vehicle_id,household_id,person_id").eq("company_id",companyId).limit(1001):{data:[],error:null},
     db.rpc("can_manage_properties",{p_company_id:companyId}),
    ]);
    if(!active)return;
@@ -88,7 +88,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
    setReady(true);
   }
   void load();return()=>{active=false;};
- },[db,companyId,revision]);
+ },[db,companyId,revision,showFamily]);
  const selected=vehicles.find(v=>v.id===selectedId);
  const assignment=assignments.find(a=>a.vehicle_id===selectedId);
  const members=people.filter(p=>p.household_id===household);
@@ -322,7 +322,7 @@ export default function CompanyVehicleManagement({companyId}:{companyId:string})
     </section>
    </div>}
    <CompanyVehicleInvoiceMatching companyId={companyId} vehicles={vehicles} canWrite={canWrite} onChanged={()=>setRevision(x=>x+1)}/>
-   {!!selected&&<section className="space-y-3 rounded-xl bg-[#111E31] p-5">
+   {showFamily&&!!selected&&<section className="space-y-3 rounded-xl bg-[#111E31] p-5">
     <h3 className="font-semibold text-[#B99755]">Araç giderleri ailede kime ait?</h3>
     <p className="text-xs text-slate-300">Bu bağlantı aile üyesinin maliyet raporunda gösterim içindir; şirket muhasebesinde ikinci gider oluşturmaz.</p>
     <div className="grid gap-3 sm:grid-cols-2">

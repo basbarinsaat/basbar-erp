@@ -218,6 +218,7 @@ export default function Home() {
           <p className="mt-4">
             {error || "Yetkili olduğunuz aktif şirket bulunamadı."}
           </p>
+          {!error&&<Link href="/family" className="block mt-4 underline">Aile Alanım</Link>}
           <button
             onClick={logout}
             className="mt-6 bg-[#141b25] text-white p-3 rounded-lg"
@@ -349,9 +350,9 @@ export default function Home() {
     <FinanceTrialBalanceReadOnly key={"mizan-" + companyId} companyId={companyId} />
   </div>
 ) : active === "Araçlar" && companyId ? (
-  <CompanyVehicleManagement key={companyId} companyId={companyId}/>
+  <CompanyVehicleManagement showFamily={company?.code==="BASBAR"} key={companyId} companyId={companyId}/>
 ) : active === "Gayrimenkul ve Kira" && companyId ? (
-  <RealEstateManagement
+  <RealEstateManagement showFamily={company?.code==="BASBAR"}
     key={companyId}
     companyId={companyId}
   />
