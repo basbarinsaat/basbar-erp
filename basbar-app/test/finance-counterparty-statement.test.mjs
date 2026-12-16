@@ -1,7 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  exportCounterpartyReconciliationCsv,
   exportCounterpartyStatementCsv,
+  reconcileCounterpartyBalance,
   validateCounterpartyStatement,
 } from "../src/lib/finance-counterparty-statement.ts";
 
@@ -105,4 +107,47 @@ test("CSV kapsamı ve koşan bakiyeyi içerir, metin formüllerini etkisizleşti
   assert.ok(csv.includes(`"'=1+1";"'\t@ETKISIZ(""not"")";"25.15";"";"125.40"`));
   assert.match(csv, /"Kapanış";"2026-12-12";"";"";"25.15";"36.55";"88.85"/);
   assert.throws(() => exportCounterpartyStatementCsv({ ...report, debit: "0" }), /toplamı/);
+});
+
+const counterpartyEvidence = {
+  date: scope.end, reference: "Mutabakat belgesi 1", amount: "88,85", direction: "receivable",
+};
+
+test("Cari mutabakat aynı tarihli elle bildirilen tutarı kuruş hassasiyetiyle karşılaştırır", () => {
+  assert.deepEqual(reconcileCounterpartyBalance(raw(), scope, counterpartyEvidence), {
+    date: scope.end, reference: "Mutabakat belgesi 1", closing: "88.85", external: "88.85", difference: "0.00",
+  });
+  const large = { ...raw(), opening: "100000000000000001.00", closing: "99999999999999989.60" };
+  assert.equal(reconcileCounterpartyBalance(large, scope, {
+    ...counterpartyEvidence, amount: "99999999999999989,59",
+  }).difference, "0.01");
+  const payable = reconcileCounterpartyBalance(raw(), scope, {
+    ...counterpartyEvidence, amount: "2.15", direction: "payable",
+  });
+  assert.equal(payable.external, "-2.15");
+  assert.equal(payable.difference, "91.00");
+});
+
+test("Mutabakat tarih, şirket, para birimi ve eksik ekstre farklarını reddeder", () => {
+  assert.throws(() => reconcileCounterpartyBalance(raw(), scope, {
+    ...counterpartyEvidence, date: "2026-12-11",
+  }), /kapanış tarihi/);
+  assert.throws(() => reconcileCounterpartyBalance(raw(), { ...scope, currency: "USD" }, counterpartyEvidence), /uyuşmuyor/);
+  assert.throws(() => reconcileCounterpartyBalance({ ...raw(), company_id: "farklı" }, scope, counterpartyEvidence), /uyuşmuyor/);
+  assert.throws(() => reconcileCounterpartyBalance({ ...raw(), movement_count: 4 }, scope, counterpartyEvidence), /hareket listesi/);
+  for (const amount of ["", "1.234", "1.000,01", "0,001", "-15.00", "1e3"]) {
+    assert.throws(() => reconcileCounterpartyBalance(raw(), scope, { ...counterpartyEvidence, amount }), /binlik ayırıcı/);
+  }
+  assert.throws(() => reconcileCounterpartyBalance(raw(), scope, {
+    ...counterpartyEvidence, reference: "\n ",
+  }), /belge numarası/);
+});
+
+test("Mutabakat CSV'sine kapsam ve kaynak işlenir, formül girişleri kaçırılır", () => {
+  const csv = exportCounterpartyReconciliationCsv(raw(), scope, {
+    ...counterpartyEvidence, reference: '=TOPLA("1")', amount: "90,00",
+  });
+  assert.ok(csv.startsWith('\uFEFF"Şirket Kimliği"'));
+  assert.ok(csv.includes(`"${scope.companyId}";"120.A";"TRY";"2026-12-10";"2026-12-12"`));
+  assert.ok(csv.includes(`"'=TOPLA(""1"")";"88.85";"90.00";"'-1.15"`));
 });

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   eligibleInvoicePaymentSources,
+  prepareInvoiceSourceReversal,
   summarizeCounterpartyOpenInvoices,
   validateFinanceInvoiceOverview,
 } from "../src/lib/finance-invoice-validation.ts";
@@ -24,6 +25,39 @@ const overview = () => ({
   invoices: [invoice("1")],
   invoice_sources: [],
   payment_sources: [paymentSource("2")],
+});
+
+test("Fatura ters kaydı şirket, para birimi ve gösterilen mahsup tutarıyla gönderilir", () => {
+  const companyId = "70000000-0000-4000-8000-000000000001";
+  const invoiceId = "70000000-0000-4000-8000-000000000002";
+  const row = invoice(invoiceId, {
+    status: "settled", amount: "9999999999999999.99", allocated: "9999999999999999.99", remaining: "0",
+  });
+  assert.deepEqual(prepareInvoiceSourceReversal(row, companyId, "USD", " Kaynak fiş hatalı ", true), {
+    p_company_id: companyId,
+    p_invoice_id: invoiceId,
+    p_currency: "USD",
+    p_expected_allocated: "9999999999999999.99",
+    p_reason: "Kaynak fiş hatalı",
+  });
+});
+
+test("Fatura ters kaydı açık onay, gerekçe, geçerli kapsam ve kuruş ister", () => {
+  const companyId = "70000000-0000-4000-8000-000000000001";
+  const row = invoice("70000000-0000-4000-8000-000000000002");
+  for (const [candidate, company, currency, reason, confirmed] of [
+    [row, companyId, "TRY", "Gerekçe", false],
+    [row, companyId, "TRY", " \t\n ", true],
+    [row, companyId, "TRY", "x".repeat(501), true],
+    [row, companyId, "GBP", "Gerekçe", true],
+    [row, "şirket-yok", "TRY", "Gerekçe", true],
+    [{ ...row, id: "fatura-yok" }, companyId, "TRY", "Gerekçe", true],
+    [{ ...row, status: "reversed" }, companyId, "TRY", "Gerekçe", true],
+    [{ ...row, allocated: "4.005" }, companyId, "TRY", "Gerekçe", true],
+    [{ ...row, allocated: 12.00 }, companyId, "TRY", "Gerekçe", true],
+  ]) {
+    assert.throws(() => prepareInvoiceSourceReversal(candidate, company, currency, reason, confirmed));
+  }
 });
 
 test("Kesin kuruşlu mahsup sonrası kalan fatura borcu doğrulanır", () => {

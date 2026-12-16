@@ -24,7 +24,7 @@ INSERT INTO public.finance_journal_entries(
   amount,description,source_reference,recorded_by
 )
 SELECT gen_random_uuid(),'f6600000-0000-4000-8000-000000000001',
-  date '2026-12-01','TRY','120.99','600.99',
+  (now() AT TIME ZONE 'Europe/Istanbul')::date,'TRY','120.99','600.99',
   (100.25+g)::numeric(18,2),'Synthetic invoice source',
   'CAP3-FAT-'||g::text,'f6500000-0000-4000-8000-000000000001'
 FROM generate_series(1,101) g;
@@ -33,7 +33,7 @@ INSERT INTO public.finance_invoices(
   company_id,account_code,journal_entry_id,number,due_date,recorded_by
 )
 SELECT company_id,'120.99',id,'CAP3-FATURA-'||source_reference,
-  date '2027-01-31','f6500000-0000-4000-8000-000000000001'
+  entry_date + 30,'f6500000-0000-4000-8000-000000000001'
 FROM public.finance_journal_entries
 WHERE company_id='f6600000-0000-4000-8000-000000000001';
 

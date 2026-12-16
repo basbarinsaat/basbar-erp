@@ -162,3 +162,29 @@ export function eligibleInvoicePaymentSources(
     source.account_code === invoice.account_code && source.kind === invoice.kind,
   );
 }
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function prepareInvoiceSourceReversal(
+  invoice: Pick<InvoiceOverviewItem, "id" | "allocated" | "status">,
+  companyId: string,
+  currency: string,
+  reasonInput: string,
+  confirmed: boolean,
+) {
+  const reason = reasonInput.trim();
+  const reasonLength = Array.from(reason).length;
+  if (!confirmed || reasonLength < 1 || reasonLength > 500 ||
+      !uuid.test(companyId) || !uuid.test(invoice.id) || !["TRY", "USD", "EUR"].includes(currency) ||
+      !["open", "overdue", "settled"].includes(invoice.status)) {
+    throw new Error("Ters kayıt için geçerli fatura, gerekçe ve açık onay gerekli.");
+  }
+  money(invoice.allocated);
+  return {
+    p_company_id: companyId,
+    p_invoice_id: invoice.id,
+    p_currency: currency,
+    p_expected_allocated: invoice.allocated,
+    p_reason: reason,
+  };
+}

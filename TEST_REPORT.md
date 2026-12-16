@@ -410,3 +410,10 @@ Yalıtılmış Bash regresyon paketi ve gerçek çevrimdışı PostgreSQL 17.12 
 - Ağsız PostgreSQL 17'de cari ekstre ve departman iş kayıtları SQL testleri geçti. Test; şirket, departman ve rol izolasyonunu, aynı referansın güvenli tekrarını, denetim kayıtlarını, geçersiz ve eski sürümle durum geçişlerinin reddini kapsadı.
 - 262 uygulama testi, tip kontrolü ve derleme geçti. Lint sıfır hata ve iki mevcut uyarıyla tamamlandı. Yeni regresyonlar departman ve tarih kurallarını, cari/banka/kasa toplamlarını ve aylık/yıllık finans karşılaştırmasını doğruladı.
 - Canlı veritabanı, mevcut Supabase test projesi ve gerçek belgeler kullanılmadı. Canlıya geçiş ve gerçek kullanıcı kabulü ayrı adımlardır.
+
+## Finans, Cari ve Fatura kabul paketi
+
+- `npm test` 283/283, TypeScript ve geliştirme derlemesi başarılı. Lint sıfır hata ve iki mevcut uyarı verdi.
+- Ağsız PostgreSQL 17'de 13 SQL kabul senaryosu geçti. Çift taraflı kayıt, ters kayıt, hesap planı, mizan, bakiye, TRY/USD/EUR, bütçe revizyonu ve denetimi, şirket/rol izolasyonu, kısmi mahsup ve 101 satırlık fatura senaryosu doğrulandı.
+- Cari mutabakat sentetik Chromium oturumunda yanlış tarihi reddetti, aynı tarihli kuruş farkını ve CSV formül korumasını doğruladı. Şirket ve para birimi görünümü yetki kapsamındaki RPC'ye bağlı kaldı.
+- Üretim ve mevcut yönetilen Supabase test projesinde migration çalıştırılmadı. Yeni migration'lar yerel PostgreSQL ve ayrı CI Supabase PostgreSQL imajı ile doğrulanır.

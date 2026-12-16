@@ -117,3 +117,7 @@ Cari Hesaplar ekranında hesap, para birimi ve tarih seçimiyle açılış, dön
 Site, Personel, Hukuk ve Bilgi Teknolojileri için kaynak numarası ve son tarih içeren kalıcı iş kayıtları, durum geçişleri ve denetim kaydı geliştirildi. ABİDİN gecikmiş, 7 gün ve 30 gün içindeki yetkili iş kayıtlarını gösterir. Yönetim Paneli kesinleşmiş fişlerden cari alacak ve borcu, banka ve kasa muhasebe bakiyesini gösterir. Analiz ve Raporlar tamamlanan finans dönemlerini aylık ve yıllık karşılaştırır.
 
 Departman şeması `20261213201759_add_department_operations.sql` dosyasında yer alır. Canlı kurulum için doğrulanmış üretim yedeği ve bağımsız geri yükleme bekleniyor. Ayrıntılı bordro, site aidatı, belge depolama ve imza, banka teyidi, şirketler arası mali eliminasyon ve ABİDİN yapay zekâ raporları ayrıca geliştirilip kabul edilmelidir. [Yol haritası](ROADMAP.md#modül-programı)
+
+## Finans, Cari ve Fatura kapatma çalışması
+
+Şirket ve para birimi kapsamlı aylık bütçe ve gerçekleşen karşılaştırması, tam dönem mali fiş CSV'si, aynı tarihli belgeli cari mutabakat karşılaştırması ve gerekçeli fatura kaynak fişi ters kaydı geliştirildi. Fatura alıcı/satıcı korumaları korundu. Yeni bütçe ve fatura RPC'leri izole sentetik doğrulamadır. Yönetilen test kullanıcı kabulü ve üretime geçiş ayrı aşamalardır. [Kabul paketi](CURRENT_MODULES_CLOSEOUT.md#finans-cari-ve-fatura-kabul-paketi)

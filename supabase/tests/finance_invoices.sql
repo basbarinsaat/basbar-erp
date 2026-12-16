@@ -39,6 +39,7 @@ DECLARE
     unrelated_payment uuid;
     allocation_request uuid := gen_random_uuid();
     allocation uuid;
+    invoice_reversal uuid;
     report jsonb;
     invoice_row jsonb;
 BEGIN
@@ -153,7 +154,42 @@ BEGIN
         RAISE EXCEPTION 'Expected separate currency report';
     END IF;
 
-    PERFORM public.reverse_finance_journal_entry(company_a,invoice_entry_a,'Müşteri faturasını tersle');
+    BEGIN
+        PERFORM public.reverse_finance_invoice_source(company_a,invoice_a,'USD','90.25','Yanlış para birimi');
+        RAISE EXCEPTION 'Expected wrong currency denial';
+    EXCEPTION WHEN no_data_found THEN NULL;
+    END;
+    BEGIN
+        PERFORM public.reverse_finance_invoice_source(company_a,payment,'TRY','90.25','Kaynak fatura değil');
+        RAISE EXCEPTION 'Expected a payment journal ID to be rejected as an invoice ID';
+    EXCEPTION WHEN no_data_found THEN NULL;
+    END;
+    BEGIN
+        PERFORM public.reverse_finance_invoice_source(company_a,invoice_a,'TRY','90.24','Önceki görünüm');
+        RAISE EXCEPTION 'Expected the changed applied amount to be rejected';
+    EXCEPTION WHEN serialization_failure THEN NULL;
+    END;
+    BEGIN
+        PERFORM public.reverse_finance_invoice_source(company_a,invoice_a,'TRY','90.25',E' \t\n');
+        RAISE EXCEPTION 'Expected a whitespace-only reason to be rejected';
+    EXCEPTION WHEN invalid_parameter_value THEN NULL;
+    END;
+
+    invoice_reversal := public.reverse_finance_invoice_source(
+        company_a,invoice_a,'TRY','90.25',' Müşteri faturasını tersle '
+    );
+    IF public.reverse_finance_invoice_source(company_a,invoice_a,'TRY','90.25','Müşteri faturasını tersle')
+       IS DISTINCT FROM invoice_reversal
+       OR (SELECT count(*) FROM public.audit_logs WHERE company_id=company_a
+           AND action='finance_journal_reversed' AND record_id=invoice_reversal::text
+           AND new_data->>'reason'='Müşteri faturasını tersle') <> 1
+       OR NOT EXISTS (
+           SELECT 1 FROM public.finance_journal_entries j WHERE j.company_id=company_a
+             AND j.id=invoice_reversal AND j.reverses_entry_id=invoice_entry_a
+             AND j.debit_account='600' AND j.credit_account='120' AND j.amount=100.50
+       ) THEN
+        RAISE EXCEPTION 'Expected the same balanced reversal and a single audit record';
+    END IF;
     report := public.get_finance_invoice_overview(company_a,'TRY');
     SELECT i INTO invoice_row FROM jsonb_array_elements(report->'invoices') i
     WHERE i->>'id'=invoice_a::text;
@@ -201,6 +237,17 @@ BEGIN
     unrelated_payment := public.post_finance_journal_entry(company_b,gen_random_uuid(),fixture_day,'TRY',
         '102','120','999.99','Diğer şirket tahsilatı','INVOICE-FIX-5');
 
+    BEGIN
+        PERFORM public.reverse_finance_invoice_source(company_b,invoice_b,'TRY','0','Diğer şirket faturası');
+        RAISE EXCEPTION 'Expected the invoice outside the authorized company to be hidden';
+    EXCEPTION WHEN no_data_found THEN NULL;
+    END;
+    BEGIN
+        PERFORM public.reverse_finance_invoice_source(company_a,invoice_b,'TRY','0','Yetkisiz şirket');
+        RAISE EXCEPTION 'Expected denial for an unauthorized company';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+
     PERFORM set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000001',true);
     BEGIN
         PERFORM public.allocate_finance_invoice_payment(company_a,invoice_b,unrelated_payment,'1.00',gen_random_uuid());
@@ -227,12 +274,28 @@ BEGIN
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
     BEGIN
+        PERFORM public.reverse_finance_invoice_source(company_a,invoice_b,'TRY','0','FAT görüntüleyici');
+        RAISE EXCEPTION 'Expected FAT source reversal denial';
+    EXCEPTION WHEN insufficient_privilege THEN NULL;
+    END;
+    BEGIN
         PERFORM public.get_finance_invoice_overview(company_b,'TRY');
         RAISE EXCEPTION 'Expected cross-company report denial';
     EXCEPTION WHEN insufficient_privilege THEN NULL;
     END;
 END
 $checks$;
+
+RESET ROLE;
+DO $grants$
+BEGIN
+    IF has_function_privilege('anon','public.reverse_finance_invoice_source(uuid,uuid,text,text,text)','EXECUTE')
+       OR has_function_privilege('service_role','public.reverse_finance_invoice_source(uuid,uuid,text,text,text)','EXECUTE')
+       OR has_schema_privilege('anon','finance_invoice_internal','USAGE') THEN
+        RAISE EXCEPTION 'Expected source reversal to be available only to authenticated callers';
+    END IF;
+END
+$grants$;
 
 ROLLBACK;
 SELECT 'Invoice registration, matching, caps, idempotency, reversal, audit and role scope verified' AS result;
