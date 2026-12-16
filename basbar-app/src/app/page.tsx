@@ -14,6 +14,7 @@ import ProjectLedgerReadOnly from "../components/ProjectLedgerReadOnly";
 import LiveExecutiveFinance from "../components/LiveExecutiveFinance";
 import FinanceAnalyticsReadOnly from "../components/FinanceAnalyticsReadOnly";
 import SystemReadiness from "../components/SystemReadiness";
+import PersonnelDirectory from "../components/PersonnelDirectory";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import {
@@ -339,6 +340,8 @@ export default function Home() {
   )?.role ?? ""}
   departmentCodes={departments.map(d => d.code)}
 />
+) : active === "Personel Yönetimi" && companyId ? (
+  <PersonnelDirectory key={companyId} companyId={companyId} />
 ) : active === "Sistem Ayarları" && companyId ? (
   <SystemReadiness key={companyId} companyId={companyId} />
 ) : active === "Analiz ve Raporlar" && companyId ? (
