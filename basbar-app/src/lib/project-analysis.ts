@@ -116,6 +116,14 @@ export const cents = (x: number | string) => {
   return v;
 };
 export const projectKey = (v: string | null) => v ?? "general";
+export const unassignedProject="unassigned";
+export function entryProject(data:Book,e:Entry){
+ const m=data.meta[e.id];
+ if(m)return projectKey(m.project);
+ if(e.project)return e.project;
+ if(e.kind||e.bill)return "general";
+ return unassignedProject;
+}
 export const cols = [
   ["Tarih", "Belge", "Cari", "Tür", "Alış", "Satış", "Ödenen", "Kalan"],
   ["Tarih", "Belge", "Cari", "İşlem", "Yöntem", "Tahsilat", "Ödeme"],
@@ -145,7 +153,7 @@ export function analyze(
   from: string,
   to: string,
   currency: string,
-) {
+): {rows:Detail[];totals:number[]} {
   const rows: Detail[] = [];
   const matches = (id: string | null) => projectKey(id) === project;
   const within = (day: string) => day >= from && day <= to;
@@ -264,7 +272,13 @@ export function analyze(
   }
   for (const b of data.bills) {
     const ev = b.events.filter((h) => h.day <= to).at(-1);
-    if (!ev || b.currency !== currency || !matches(ev.project)) continue;
+    if (!ev || b.currency !== currency) continue;
+    if (!matches(ev.project)) {
+      const original=b.events[0];
+      if(original && matches(original.project) && within(original.day) && ev.status==="endorse")
+        add(2,b.id,original.day,[b.ref,name(b.party),b.instrument==="cheque"?"Çek":"Senet",b.bank||"",b.due,b.outgoing?0:cents(b.amount),b.outgoing?cents(b.amount):0,"Başka projede ciro edildi"],[]);
+      continue;
+    }
     const pay = ev.status === "paid" ? byId.get(ev.entry || "") : undefined;
     instrument(
       b.id,
@@ -286,6 +300,7 @@ export function analyze(
       .map((a) => [a.code, a.type]),
   );
   const alloc = data.alloc.filter((a) => byId.has(a.payment));
+  const invoiceProjects = new Map(entries.filter(e => e.invoice).map(e => [e.invoice!, entryProject(data,e)]));
   const closed = new Set(
     entries.map((e) => data.meta[e.id]?.parent).filter(Boolean),
   );
@@ -294,8 +309,19 @@ export function analyze(
       kind = m?.kind || e.kind;
     const shares = data.shares.filter((s) => s.id === e.id);
     const part = shares.find((s) => matches(s.project));
-    if (shares.length ? !part : !matches(m ? m.project : e.project)) continue;
-    const v = cents(part?.amount ?? e.amount);
+    const allocations = alloc.filter(a => a.payment === e.id);
+    let v = cents(e.amount);
+    if (shares.length) {
+      if (!part) continue;
+      v = cents(part.amount);
+    } else if (allocations.length) {
+      const allocated = allocations.reduce((sum,a)=>sum+cents(a.amount),0);
+      if (allocated > v) throw Error("Faturaya dağıtılan ödeme fiş tutarını aşıyor: "+e.ref);
+      const residual = v - allocated;
+      v = allocations.reduce((sum,a)=>sum+((invoiceProjects.get(a.invoice)??unassignedProject)===project?cents(a.amount):0),0);
+      if ((m?projectKey(m.project):unassignedProject)===project) v += residual;
+      if (!v) continue;
+    } else if (entryProject(data,e)!==project) continue;
     const party = name(
       m?.party ||
         e.party ||
@@ -479,6 +505,26 @@ export function analyze(
         [16, p.document_id ? 0 : v],
       ],
     );
+  }
+  // Bakiye kalemleri bitiş gününe, dönem hareketleri ise iki kesim tarihi arasına aittir.
+  const corrections = from ? journal.filter(e=>e.reverses && within(e.day) &&
+    journal.some(original=>original.id===e.reverses && original.day<from)) : [];
+  if(corrections.length){
+    const priorDay = new Date(Date.parse(from+"T00:00:00Z")-86400000).toISOString().slice(0,10);
+    const opening = analyze(data,project,"",priorDay,currency);
+    for(const reversal of corrections){
+      const linked = data.linked.find(b=>b.payment===reversal.reverses);
+      const standalone = data.bills.find(b=>b.events.some(h=>h.entry===reversal.reverses && h.status==="paid"));
+      for(const prior of opening.rows.filter(r=>r.id===reversal.reverses || (r.section===2 && (r.id===linked?.id || r.id===standalone?.id)))){
+        const flowIndices=[0,1,2,3,4,5,8,9,12,13,16];
+        const parts: [number,number][] = flowIndices.filter(i=>prior.values[i]).map(i=>[i,-prior.values[i]]);
+        if(!parts.length)continue;
+        const cells=prior.cells.slice(1).map(v=>typeof v==="number"?-v:v);
+        if(prior.section===0){cells[5]=0;cells[6]=0;}
+        cells[prior.section===3?2:prior.section===2?7:2]="Ters kayıt · "+reversal.ref;
+        add(prior.section,reversal.id, reversal.day,cells,parts);
+      }
+    }
   }
   const totals = buckets.map((_, i) =>
     rows.reduce((s, r) => {

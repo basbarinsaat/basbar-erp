@@ -71,6 +71,7 @@ function statusName(k: string, out: boolean) {
 }
 function linkedBill(b: Bill, data: Data) {
   const pay = data.journal.find((e) => e.id === b.payment);
+  const reversal=pay&&data.journal.find(e=>e.reverses===pay.id);
   const events: EventRow[] = [
     {
       day: b.issued,
@@ -96,6 +97,7 @@ function linkedBill(b: Bill, data: Data) {
       account: b.outgoing ? pay.cr : pay.dr,
       description: pay.description,
     });
+  if(reversal)events.push({...events[0],day:reversal.day,seq:3,status:"held",prior:"paid",entry:reversal.id,actor:"",description:"Ödeme ters kaydı · "+reversal.ref});
   return { ...b, events };
 }
 export function Modal({
@@ -120,6 +122,7 @@ export function Modal({
       ref={ref}
       className={"trade-dialog " + (small ? "small" : "")}
       onCancel={(e) => {
+        e.stopPropagation();
         e.preventDefault();
         close();
       }}
@@ -171,6 +174,9 @@ export default function TradeDesk({
     [until, due] = useState("");
   const [selectedEntry, highlight] = useState("");
   const saving = useRef(false);
+  const initialForm=useRef("");
+  const changed=!!op&&(files.length>0||JSON.stringify([f,lines])!==initialForm.current);
+  useEffect(()=>{if(!changed)return;const guard=(e:BeforeUnloadEvent)=>e.preventDefault();window.addEventListener("beforeunload",guard);return()=>window.removeEventListener("beforeunload",guard)},[changed]);
   useEffect(() => {
     let live = true;
     db.rpc("trade_desk", { c: company, op: "read", b: {} }).then(
@@ -540,7 +546,7 @@ export default function TradeDesk({
     reload((n) => n + 1);
   };
   function close() {
-    if (!saving.current) {
+    if (!saving.current && (!changed || confirm("Kaydedilmemiş değişikliklerden vazgeçilsin mi?"))) {
       mode("");
       error("");
       form({});
@@ -601,10 +607,12 @@ export default function TradeDesk({
             : b.ref + " · " + (b.invoice ? statusName("paid", b.outgoing) : ""),
       });
     }
+    const initialLines=[blank()];
+    initialForm.current=JSON.stringify([base,initialLines]);
     form(base);
     mode(action);
     error("");
-    rows([blank()]);
+    rows(initialLines);
     mark(0);
     switchTab(false);
   }

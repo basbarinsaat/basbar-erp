@@ -83,6 +83,8 @@ export default function Grid({
     [menu, show] = useState<number[]>([]);
   const [widths, size] = useState<Record<number, number>>({});
   const root = useRef<HTMLDivElement>(null);
+  const [ledgerSelection,setLedgerSelection]=useState("");
+  const chooseRow=(value:string)=>{setLedgerSelection(value);select(value)};
   const opening = ledger
     ? rows
         .filter((r) => r.day! < from)
@@ -109,7 +111,8 @@ export default function Grid({
             : String(x).localeCompare(String(y), "tr", { numeric: true }))
       );
     });
-  const selected = shown.some((r) => r.id === id) ? id : "";
+  const currentId=id||(ledger?ledgerSelection:"");
+  const selected = shown.some((r) => r.id === currentId) ? currentId : "";
   useEffect(() => {
     if (focusId) {
       const reset = setTimeout(() => {
@@ -155,7 +158,7 @@ export default function Grid({
     ...(ledger
       ? [
           "Devir " + money(opening),
-          "Bakiye " + money(opening + sum(4) - sum(5)),
+          "Hesap bakiyesi " + money(rows.filter(r=>!to||r.day!<=to).reduce((v,r)=>v+Number(r.cells[4])-Number(r.cells[5]),0)),
         ]
       : []),
   ].join("   ·   ");
@@ -234,7 +237,7 @@ export default function Grid({
               shown.findIndex((r) => r.id === selected) +
               (e.key === "ArrowDown" ? 1 : -1);
             if (shown[i]) {
-              select(shown[i].id);
+              chooseRow(shown[i].id);
               root.current
                 ?.querySelectorAll("tbody tr")
                 [i]?.scrollIntoView({ block: "nearest" });
@@ -296,11 +299,11 @@ export default function Grid({
                 key={r.id}
                 data-tone={r.tone}
                 aria-selected={selected === r.id}
-                onClick={() => select(r.id)}
+                onClick={() => chooseRow(r.id)}
                 onDoubleClick={() => open(r.id)}
                 onContextMenu={(e) => {
                   e.preventDefault();
-                  select(r.id);
+                  chooseRow(r.id);
                   show([
                     Math.max(0, Math.min(innerWidth - 210, e.clientX)),
                     Math.max(0, Math.min(innerHeight - 340, e.clientY)),
