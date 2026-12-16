@@ -82,7 +82,7 @@ function referenceFound(payment: ReconcilePayment, bank: StatementRow) {
   // reference token is compared after punctuation/diacritic normalization.
   // Unrecognized spacing is deliberately downgraded to human review.
   const tokens = (bank.reference + " " + bank.description)
-    .split(/\\s+/u)
+    .split(/\s+/u)
     .map(normalizedReference)
     .filter(Boolean);
   return tokens.includes(candidate);
