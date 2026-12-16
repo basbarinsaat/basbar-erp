@@ -2,10 +2,11 @@
 import {useState,useEffect,useRef,type FormEvent} from "react";
 import {createClient} from "../lib/supabase/client";
 import {periodWage} from "../lib/period-wage";
-import type {Movement} from "../lib/period-totals";
+import {excel} from "./TradeGrid";
+import {movementNames,type Movement} from "../lib/period-totals";
 type Term={id:string;monthly_gross:number;reference:string;effective_month:string;pension_support:boolean;exemption:boolean};
 type Calculation=ReturnType<typeof periodWage>;
-type Review={id:string;reference:string;calculation:Calculation;official_net:number|null;filename:string|null;recorded_at:string};
+type Review={id:string;reference:string;calculation:Calculation & {movements?:Movement[];termReference?:string};official_net:number|null;filename:string|null;recorded_at:string};
 const money=(value:number)=>(value/100).toLocaleString("tr-TR",{style:"currency",currency:"TRY"});
 const input="border rounded p-2 w-full", button="border rounded px-3 py-2";
 function decimal(value:string){return /^\d{1,10}([.,]\d{1,2})?$/.test(value)?Math.round(Number(value.replace(",","."))*100):NaN;}
@@ -37,13 +38,14 @@ export default function PayrollPeriod({company,employee,month,rows,fullName}:{co
  let calculation:Calculation|undefined,problem="";
  if(term&&payDays!==""&&days!==""){try{calculation=periodWage(Math.round(Number(term.monthly_gross)*100),Number(payDays.replace(",",".")),Number(days),decimal(extras),decimal(previous),decimal(exemption),term.exemption,term.pension_support,sum("advance","amount"),sum("deduction","amount"),sum("salary_payment","amount"))}catch(e){problem=String(e)}}
  async function saveReview(e:FormEvent<HTMLFormElement>){e.preventDefault();const form=e.currentTarget,f=new FormData(form);if(!term||!calculation)return;
- const snapshot=calculation;await perform(async()=>{const file=f.get("pdf") as File,hasFile=file.size>0,net=String(f.get("official")||"");
+ const snapshot={...calculation,termReference:term.reference,movements:rows.map(({reference,occurred_on,kind,amount,quantity})=>({reference,occurred_on,kind,amount,quantity}))};await perform(async()=>{const file=f.get("pdf") as File,hasFile=file.size>0,net=String(f.get("official")||"");
  if(hasFile!==!!net||(hasFile&&!Number.isFinite(decimal(net))))throw Error("Resmî net ücret ve PDF birlikte girilmeli.");
  const {error}=await db.from("employee_payroll_reviews").insert({id:crypto.randomUUID(),company_id:company,employee_id:employee,period:referenceDate,term_id:term.id,calculation:snapshot,reference:String(f.get("ref")).trim(),official_net:hasFile?decimal(net)/100:null,filename:hasFile?file.name:null,document:hasFile?await pdfContent(file):null});
  if(error)throw Error(error.code==="23505"?"Bu dönem referansı kullanılmış.":error.message);form.reset();refresh(v=>v+1);notify("Dönem hesabı arşivlendi.")})}
  async function download(row:Review){await perform(async()=>{const {data,error}=await db.from("employee_payroll_reviews").select("document").eq("company_id",company).eq("employee_id",employee).eq("id",row.id).single();if(error||!data?.document)throw Error("Belge okunamadı.");const blob=new Blob([Uint8Array.from(atob(data.document),c=>c.charCodeAt(0))],{type:"application/pdf"});const url=URL.createObjectURL(blob),a=document.createElement("a");a.download=row.filename||"Bordro.pdf";a.href=url;a.click();setTimeout(()=>URL.revokeObjectURL(url),3000)})}
  function amountField(label:string,value:string,update:(v:string)=>void){return <label>{label}<input className={input} inputMode="decimal" value={value} onChange={e=>update(e.target.value)}/></label>}
- function statement(c:Calculation){return <table className="w-full text-sm"><tbody>{Object.entries({"Hak edilen temel brüt":c.earned,"Ek brüt kazanç":c.extras,"Toplam brüt":c.gross,"Çalışan primi":c.pension,"İşsizlik primi":c.unemployment,"Gelir vergisi matrahı":c.base,"Kesilecek gelir vergisi":c.tax-c.exempt,"Damga vergisi":c.stamp,"Net ücret":c.net,"Avans":c.advances,"Diğer net kesintiler":c.deductions,"Ödenmiş maaş":c.paid,"Kalan ödeme":c.remaining}).map(([label,v])=><tr key={label}><th className="text-left">{label}</th><td className="text-right">{money(v)}</td></tr>)}</tbody></table>}
+ function lines(c:Calculation){return Object.entries({"Hak edilen temel brüt":c.earned,"Ek brüt kazanç":c.extras,"Toplam brüt":c.gross,"Çalışan primi":c.pension,"İşsizlik primi":c.unemployment,"Gelir vergisi matrahı":c.base,"Kesilecek gelir vergisi":c.tax-c.exempt,"Damga vergisi":c.stamp,"Net ücret":c.net,"Avans":c.advances,"Diğer net kesintiler":c.deductions,"Ödenmiş maaş":c.paid,"Kalan ödeme":c.remaining})}
+ function statement(c:Calculation){return <table className="w-full text-sm"><tbody>{lines(c).map(([label,v])=><tr key={label}><th className="text-left">{label}</th><td className="text-right">{money(v)}</td></tr>)}</tbody></table>}
  return <section className="border rounded p-3 space-y-3"><h3 className="font-bold">Sözleşmeden dönem hesabı · {fullName} · {month}</h3>
  {message&&<p role="status">{message}</p>}
  {loaded&&<><details><summary>{term?"Sözleşme koşullarını incele veya yeni sürüm ekle":"Sözleşme koşullarını tanımla"}</summary>
@@ -59,5 +61,8 @@ export default function PayrollPeriod({company,employee,month,rows,fullName}:{co
  {calculation&&<>{statement(calculation)}<form className="grid gap-2 sm:grid-cols-2" onSubmit={saveReview}><label>Dönem kayıt referansı<input required name="ref" maxLength={120} className={input}/></label>
  <label>Mali müşavir bordrosu (PDF)<input name="pdf" type="file" accept="application/pdf"/></label><label>Belgedeki net ücret (TL)<input name="official" className={input} inputMode="decimal"/></label><button disabled={busy} className={button}>Dönem hesabını arşivle</button></form></>}</>}
  <h4 className="font-semibold">Dönem geçmişi</h4>{history.length===0&&<p>Bu ay için arşivlenmiş hesap yok.</p>}{history.map(r=><div className="border-b flex flex-wrap gap-3 p-1" key={r.id}><button onClick={()=>select(r)}>{r.reference} · {new Date(r.recorded_at).toLocaleString("tr-TR",{timeZone:"Europe/Istanbul"})}</button><span>Net {money(r.calculation.net)}</span>{r.official_net!==null&&<span>Resmî net {money(Math.round(r.official_net*100))} · Resmî − ERP {money(Math.round(r.official_net*100)-r.calculation.net)}</span>}{r.filename&&<button disabled={busy} onClick={()=>download(r)}>PDF indir</button>}</div>)}
- {selected&&<div><h4>{selected.reference} · {selected.calculation.payDays} ücret günü · {selected.calculation.insuredDays} prim günü</h4>{statement(selected.calculation)}<button className={button} onClick={()=>select(null)}>Kapat</button></div>}</>}</section>
+ {selected&&<div><h4>{selected.reference} · {selected.calculation.payDays} ücret günü · {selected.calculation.insuredDays} prim günü</h4>{statement(selected.calculation)}<p>Sözleşme {selected.calculation.termReference||"—"} · Önceki ücret matrahı {money(selected.calculation.previous)} · Önceki istisna matrahı {money(selected.calculation.exemptionBase)}</p>
+ {selected.calculation.movements?.map(r=><p key={r.reference}>{r.occurred_on} · {r.reference} · {movementNames[r.kind]} · {r.quantity} · {money(Math.round(Number(r.amount)*100))}</p>)}
+ <button className={button} onClick={()=>excel([...lines(selected.calculation).map(([label,v])=>({id:label,cells:[label,v]})),...(selected.calculation.movements||[]).map(r=>({id:r.reference,cells:[movementNames[r.kind],Math.round(Number(r.amount)*100),r.occurred_on,r.reference,String(r.quantity)]}))],["Kalem","Tutar (TL)","Tarih","Referans","Miktar"],fullName+" · "+month+" · "+selected.reference,"Sözleşme "+(selected.calculation.termReference||"—"))}>Dönem hesabını Excel indir</button>
+ <button className={button} onClick={()=>select(null)}>Kapat</button></div>}</>}</section>
 }
