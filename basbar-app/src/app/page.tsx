@@ -1,5 +1,6 @@
 "use client";
 
+import Connections from "../components/Connections";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { createClient } from "../lib/supabase/client";
@@ -305,6 +306,7 @@ export default function Home() {
           </div>
         </header>
 
+        {companyId&&["Fatura Yönetimi","Sistem Ayarları"].includes(active)&&<Connections key={active+companyId} company={companyId}/>}
         {companyId && ["Fatura Yönetimi","Cari Hesaplar","Banka ve Kasa","Çek ve Senet","Proje Yönetimi","Genel Muhasebe"].includes(active)&&
           <FinanceFlow key={companyId+active} section={active} company={companyId} changed={()=>refreshJournal(n=>n+1)}/>}
         {active === "Şirket Yönetimi" && companyId ? (
