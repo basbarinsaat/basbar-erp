@@ -1,3 +1,4 @@
+import { workbook } from "../lib/workbook";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 export type Row = {
   id: string;
@@ -28,38 +29,19 @@ export function excel(
   title: string,
   footer: string,
 ) {
-  const xml = (s: string) =>
-    s
-      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
-      .replaceAll("&", "&amp;")
-      .replaceAll("<", "&lt;")
-      .replaceAll(">", "&gt;");
-  const sheet = [[title], cols, ...rows.map((r) => r.cells), [footer]]
-    .map(
-      (line) =>
-        "<Row>" +
-        line
-          .map((v) =>
-            typeof v === "number"
-              ? '<Cell><Data ss:Type="Number">' + v / 100 + "</Data></Cell>"
-              : '<Cell><Data ss:Type="String">' +
-                xml(v ?? "") +
-                "</Data></Cell>",
-          )
-          .join("") +
-        "</Row>",
-    )
-    .join("");
-  download(
-    "Basbar.xml",
-    new Blob(
-      [
-        '<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="BAŞBAR"><Table>' +
-          sheet +
-          "</Table></Worksheet></Workbook>",
-      ],
-      { type: "application/vnd.ms-excel" },
+  const sheet = workbook([
+    [title],
+    cols,
+    ...rows.map((row) =>
+      row.cells.map((v) => (typeof v === "number" ? v / 100 : v)),
     ),
+    [footer],
+  ]);
+  download(
+    "BAŞBAR-" + title.replace(/[^\p{L}\d.-]+/gu, "-").slice(0, 100) + ".xlsx",
+    new Blob([new Uint8Array(sheet)], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    }),
   );
 }
 export default function Grid({

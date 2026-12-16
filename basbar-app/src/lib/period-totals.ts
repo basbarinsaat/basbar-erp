@@ -1,5 +1,6 @@
 import { cents } from "./family-finance.ts";
 export const movementNames = {
+  worked: "Çalışılan gün",
   base: "Aylık net ücret",
   paid_leave: "Ücretli izin",
   unpaid_leave: "Ücretsiz izin",

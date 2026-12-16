@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
+import { excel } from "./TradeGrid";
 import { formatMoney } from "../lib/family-finance";
 import { movementNames, payroll, type Movement } from "../lib/period-totals";
 const box = "rounded-lg bg-white border p-2 min-w-0";
@@ -57,6 +58,7 @@ export default function Payroll({
           key={company + employee + month}
           company={company}
           employee={employee}
+          fullName={people.find((p) => p.id === employee)?.full_name || ""}
           month={month}
           today={today}
         />
@@ -65,6 +67,7 @@ export default function Payroll({
   );
 }
 function Entries({
+  fullName,
   pane,
   company,
   employee,
@@ -73,6 +76,7 @@ function Entries({
 }: {
   pane: number;
   company: string;
+  fullName: string;
   employee: string;
   month: string;
   today: string;
@@ -82,7 +86,7 @@ function Entries({
     [msg, message] = useState(""),
     [version, refresh] = useState(0),
     [kind, choose] = useState(
-      pane === 2 ? "paid_leave" : pane === 3 ? "overtime" : "base",
+      pane === 2 ? "paid_leave" : pane === 3 ? "worked" : "base",
     ),
     [busy, wait] = useState(false);
   const [y, m] = month.split("-").map(Number);
@@ -148,7 +152,7 @@ function Entries({
     pane === 2
       ? k.includes("leave") || k === "sick"
       : pane === 3
-        ? k.includes("leave") || ["overtime", "absence", "sick"].includes(k)
+        ? k.includes("leave") || ["worked","overtime", "absence", "sick"].includes(k)
         : true;
   const t = payroll(rows ?? []);
   return (
@@ -156,6 +160,79 @@ function Entries({
       {msg && <p role="status">{msg}</p>}
       {rows && (
         <>
+          {pane >= 2 && pane <= 5 && (
+            <section className="overflow-auto p-2">
+              <h3 className="font-bold">
+                {fullName} · {month} · Dönem dökümü
+              </h3>
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr>
+                    <th>Hareket</th>
+                    <th>Gün / saat / adet</th>
+                    <th>TL karşılığı</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {Object.entries(movementNames)
+                    .filter(
+                      ([k]) => allowed(k) && rows.some((r) => r.kind === k),
+                    )
+                    .map(([k, label]) => {
+                      const group = rows.filter((r) => r.kind === k);
+                      return (
+                        <tr key={k}>
+                          <td>{label}</td>
+                          <td>
+                            {(
+                              group.reduce(
+                                (n, r) =>
+                                  n + Math.round(Number(r.quantity) * 100),
+                                0,
+                              ) / 100
+                            ).toLocaleString("tr-TR")}
+                          </td>
+                          <td>
+                            {money(
+                              group.reduce(
+                                (n, r) =>
+                                  n +
+                                  BigInt(Math.round(Number(r.amount) * 100)),
+                                BigInt(0),
+                              ),
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+              <button
+                className={box}
+                onClick={() =>
+                  excel(
+                    rows
+                      .filter((r) => allowed(r.kind))
+                      .map((r) => ({
+                        id: r.reference,
+                        cells: [
+                          r.occurred_on,
+                          r.reference,
+                          movementNames[r.kind],
+                          String(r.quantity),
+                          Math.round(Number(r.amount) * 100),
+                        ],
+                      })),
+                    ["Tarih", "Belge", "İşlem", "Miktar", "Tutar (TL)"],
+                    fullName + " · " + month,
+                    "Dönem sonu kalan " + money(t.remaining),
+                  )
+                }
+              >
+                Excel indir
+              </button>
+            </section>
+          )}
           <div className="grid gap-2 md:grid-cols-5">
             {[t.base, t.add, t.cut, t.paid, t.remaining].map((n, i) => (
               <div className="bg-slate-100 p-3 rounded-lg" key={i}>
@@ -203,7 +280,7 @@ function Entries({
               Miktar (
               {kind === "overtime"
                 ? "saat"
-                : kind.includes("leave") || ["absence", "sick"].includes(kind)
+                : kind.includes("leave") || ["worked","absence", "sick"].includes(kind)
                   ? "gün"
                   : "adet"}
               ){" "}
@@ -212,7 +289,7 @@ function Entries({
                 type="number"
                 step=".01"
                 min=".01"
-                max="366"
+                max={kind==="worked"?1:366}
                 name="quantity"
                 defaultValue="1"
                 required
@@ -220,7 +297,7 @@ function Entries({
             </label>
             <input
               key={kind}
-              disabled={["paid_leave", "annual_leave"].includes(kind)}
+              disabled={["worked","paid_leave", "annual_leave"].includes(kind)}
               name="amount"
               type="number"
               className={box}
