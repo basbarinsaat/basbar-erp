@@ -90,14 +90,16 @@ function linkedBill(b: Bill, data: Data) {
       ...events[0],
       actor: b.settled,
       day: pay.day,
-      status: "paid",
+      status: b.endorsement ? "endorse" : "paid",
+      party: b.endorsement?.party ?? b.party,
+      project: b.endorsement ? b.endorsement.project : b.project,
       prior: "held",
       seq: 2,
       entry: pay.id,
-      account: b.outgoing ? pay.cr : pay.dr,
+      account: b.endorsement ? "" : b.outgoing ? pay.cr : pay.dr,
       description: pay.description,
     });
-  if(reversal)events.push({...events[0],day:reversal.day,seq:3,status:"held",prior:"paid",entry:reversal.id,actor:"",description:"Ödeme ters kaydı · "+reversal.ref});
+  if(reversal)events.push({...events[0],day:reversal.day,seq:3,status:"held",prior:b.endorsement?"endorse":"paid",entry:reversal.id,actor:"",description:"Ödeme ters kaydı · "+reversal.ref});
   return { ...b, events };
 }
 export function Modal({
@@ -240,7 +242,7 @@ export default function TradeDesk({
     const b = e.bill ? bill(e.bill) : bills.find((b) => b.payment === e.id);
     if (b)
       return b.events.at(-1)?.status === "endorse"
-        ? "Ciro edilen çek"
+        ? (b.instrument === "note" ? "Ciro edilen senet" : "Ciro edilen çek")
         : (b.outgoing ? "Verilen " : "Alınan ") +
             (b.instrument === "note" ? "senet" : "çek");
     return acctType(e.dr) === "bank"
@@ -539,7 +541,14 @@ export default function TradeDesk({
         ],
       });
     }
-  const update = (k: string, v: string) => form((s) => ({ ...s, [k]: v }));
+  const update = (k: string, v: string) => form((s) => {
+    if (op === "status" && current?.invoice && ["kind","other","project"].includes(k)) {
+      const next = {...s,[k]:v,destination:""};
+      if (k === "kind") return {...next,other:"",description:current.ref+" · "+statusName(v,current.outgoing),project:v==="endorse"?s.project:keyOf(current.project)};
+      return next;
+    }
+    return {...s,[k]:v};
+  });
   const refresh = () => {
     load(true);
     error("");
@@ -691,12 +700,13 @@ export default function TradeDesk({
       const r = linked
         ? await db.rpc("finance_flow", {
             c: company,
-            op: "settle",
+            op: f.kind === "endorse" ? "endorse" : "settle",
             body: {
               ...f,
               ref: f.request,
               promise: current?.id,
               invoice: current?.invoice,
+              destination: f.kind === "endorse" ? f.destination || null : null,
             },
           })
         : await db.rpc("trade_desk", { c: company, op, b });
@@ -832,7 +842,7 @@ export default function TradeDesk({
           </option>
         ))}
     </>,
-    !!current?.invoice && op === "status",
+    !!current?.invoice && op === "status" && f.kind !== "endorse",
   );
   const accounts = (...types: string[]) =>
     data.accounts
@@ -908,7 +918,7 @@ export default function TradeDesk({
     current && last
       ? Object.keys(stages).filter((k) =>
           current.invoice
-            ? k === "paid"
+            ? last.status === "held" && (k === "paid" || (!current.outgoing && k === "endorse"))
             : k !== last.status &&
               (current.outgoing
                 ? ["paid", "returned", "cancel", "bounce"].includes(k)
@@ -1480,7 +1490,8 @@ export default function TradeDesk({
                     {input("day", "İşlem tarihi", "date")}
                     {projects}
                     {f.kind === "endorse" &&
-                      dropdown("other", "Ciro edilen cari", parties)}
+                      dropdown("other", "Ciro edilen cari", current.invoice ? accounts("supplier") : parties)}
+                    {current.invoice && f.kind === "endorse" && dropdown("destination", "Kapatılacak alış faturası (varsa)", data.journal.filter(e => e.invoice && e.party === f.other && keyOf(e.project) === f.project && e.currency === current.currency && ["purchase","service_in"].includes(e.kind) && !data.journal.some(r=>r.reverses===e.id)).map(e=><option key={e.id} value={e.invoice}>{e.ref} · {e.day}</option>))}
                     {["bank", "paid", "pledge"].includes(f.kind) &&
                       dropdown(
                         "other",
