@@ -1,4 +1,5 @@
 "use client";
+import PeriodComparison from "./PeriodComparison";
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
 
@@ -115,6 +116,7 @@ export default function FinanceTrialBalanceReadOnly({ companyId }: { companyId: 
     </form>
     {error && <p role="alert" className="text-red-700">{error}</p>}
     {loading ? <p>Mizan yükleniyor…</p> : balance && <>
+      <PeriodComparison key={companyId+period.start+period.end+currency} companyId={companyId} start={period.start} end={period.end} currency={currency} rows={balance.rows}/>
       <p className="text-sm">Dönem içi fiş sayısı: <strong>{balance.period_entry_count}</strong></p>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[720px] text-sm text-left">

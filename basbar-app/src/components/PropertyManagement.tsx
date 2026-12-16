@@ -1,6 +1,7 @@
 
 "use client";
 
+import LandCatalog,{type Land} from "./LandCatalog";
 import LeaseCards from "./LeaseCards";
 import { useEffect, useState } from "react";
 import { createClient } from "../lib/supabase/client";
@@ -241,6 +242,26 @@ setIsOwner(
     };
   }, [companyId, supabase, reload]);
 
+  const [catalog,setCatalog]=useState<Land[]>([]);
+  const [catalogRevision,refreshCatalog]=useState(0);
+  const [catalogError,catalogNotice]=useState(false);
+  useEffect(()=>{
+    let live=true;
+    async function load(){
+      const rows:Land[]=[];
+      for(let start=0;start<50000;start+=500){
+        const r=await supabase.from("land_catalog").select("company_id,province,district,neighborhood,block_number,parcel_number,building_block,independent_unit_number,verified_at",{count:"exact"}).eq("company_id",companyId).order("id").range(start,start+499);
+        if(!live)return;
+        if(r.error||r.count===null||r.count>50000)break;
+        rows.push(...r.data);
+        if(rows.length===r.count){setCatalog(rows);catalogNotice(false);return}
+        if(!r.data.length)break;
+      }
+      setCatalog([]);catalogNotice(true);
+    }
+    void load();return()=>{live=false};
+  },[companyId,catalogRevision,supabase]);
+
   const activeProperties = properties.filter(
     (p) => p.is_active && p.status !== "sold"
   );
@@ -256,7 +277,7 @@ setIsOwner(
   function options(field:string){
     const i=path.findIndex(x=>x===field);
     if(i<3||!form.neighborhood)return [];
-    return [...new Set(activeProperties.filter(row=>row.company_id===companyId && row.verified_at &&
+    return [...new Set([...catalog,...activeProperties].filter(row=>row.company_id===companyId && row.verified_at &&
       path.slice(0,i).every(k=>(row[k]??"").trim() === (form[k]??"").trim()))
       .map(row=>row[path[i]]?.trim()).filter((v):v is string=>!!v))]
       .sort((a,b)=>a.localeCompare(b,"tr",{numeric:true}));
@@ -586,6 +607,8 @@ setIsOwner(
 
       </div>
 
+      {canManage&&<LandCatalog company={companyId} refresh={()=>refreshCatalog(n=>n+1)}/>}
+      {catalogError&&<p className="text-amber-200">Ada ve parsel kataloğu tam yüklenemedi.</p>}
       {loading ? (
         <p className="text-slate-400">
           Taşınmazlar yükleniyor...
@@ -728,7 +751,7 @@ setIsOwner(
                   province={form.province??""} district={form.district??""}
                   neighborhood={form.neighborhood??""}
                   onChange={addressChange}/>
-                <p className="md:col-span-2 text-xs text-slate-300">Ada, parsel, blok ve bölüm önerileri bu şirketin doğrulanmış taşınmazlarından gelir. Listede yoksa tapudaki bilgiyi girin.</p>
+                <p className="md:col-span-2 text-xs text-slate-300">Ada, parsel, blok ve bölüm önerileri şirket kataloğu ve doğrulanmış taşınmazlardan gelir. Listede yoksa tapudaki bilgiyi girin.</p>
 
                 {fields.filter(({key})=>!["province","district","neighborhood"].includes(key)).map(({ key, label, type }) => (
                   <label key={key} className="block">

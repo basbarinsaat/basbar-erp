@@ -14,6 +14,8 @@ export default function CompanyPropertyGeographyFields({
 }:{province:string;district:string;neighborhood:string;
  onChange:(field:"province"|"district"|"neighborhood",value:string)=>void;
 }){
+ const [search,filter]=useState("");
+ const match=(v:string)=>v.toLocaleLowerCase("tr-TR").includes(search.toLocaleLowerCase("tr-TR").trim());
  const [provinces,setProvinces]=useState<Option[]>([]);
  const [districts,setDistricts]=useState<Option[]>([]);
  const [neighborhoods,setNeighborhoods]=useState<Option[]>([]);
@@ -43,31 +45,32 @@ export default function CompanyPropertyGeographyFields({
   return()=>{active=false;};
  },[districtId]);
  return <div className="grid gap-3 md:col-span-2 md:grid-cols-3">
+  <input className={cls+" md:col-span-3"} type="search" value={search} placeholder="İl, ilçe veya mahalle listelerinde ara" onChange={e=>filter(e.target.value)}/>
   <label className="grid gap-1 text-sm">İl *
    <select className={cls} required value={province} onChange={e=>{
-    onChange("province",e.target.value);onChange("district","");onChange("neighborhood","");
+    filter("");onChange("province",e.target.value);onChange("district","");onChange("neighborhood","");
     setDistricts([]);setNeighborhoods([]);
    }}>
     <option value="">İl seçin</option>
     {province&&!provinces.some(x=>x.name===province)&&<option value={province}>{province}</option>}
-    {provinces.map(x=><option key={x.id} value={x.name}>{x.name}</option>)}
+    {provinces.filter(x=>x.name===province||match(x.name)).map(x=><option key={x.id} value={x.name}>{x.name}</option>)}
    </select>
   </label>
   <label className="grid gap-1 text-sm">İlçe *
    <select className={cls} required value={district} disabled={!provinceId} onChange={e=>{
-    onChange("district",e.target.value);onChange("neighborhood","");setNeighborhoods([]);
+    filter("");onChange("district",e.target.value);onChange("neighborhood","");setNeighborhoods([]);
    }}>
     <option value="">İlçe seçin</option>
     {district&&!districts.some(x=>x.name===district)&&<option value={district}>{district}</option>}
-    {districts.map(x=><option key={x.id} value={x.name}>{x.name}</option>)}
+    {districts.filter(x=>x.name===district||match(x.name)).map(x=><option key={x.id} value={x.name}>{x.name}</option>)}
    </select>
   </label>
   <label className="grid gap-1 text-sm">Mahalle *
    <select className={cls} required value={neighborhood} disabled={!districtId}
-    onChange={e=>onChange("neighborhood",e.target.value)}>
+    onChange={e=>{filter("");onChange("neighborhood",e.target.value)}}>
     <option value="">Mahalle seçin</option>
     {neighborhood&&!neighborhoods.some(x=>x.name===neighborhood)&&<option value={neighborhood}>{neighborhood}</option>}
-    {neighborhoods.map(x=><option key={x.id} value={x.name}>{x.name}</option>)}
+    {neighborhoods.filter(x=>x.name===neighborhood||match(x.name)).map(x=><option key={x.id} value={x.name}>{x.name}</option>)}
    </select>
   </label>
   {error&&<p className="text-xs text-amber-300 md:col-span-3">{error}. Liste yüklenmeden yeni taşınmaz kaydı tamamlanamaz.</p>}

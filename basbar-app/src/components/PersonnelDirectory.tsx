@@ -1,5 +1,6 @@
 "use client";
 
+import Payroll from "./Payroll";
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 
@@ -147,13 +148,14 @@ export default function PersonnelDirectory({companyId}:{companyId:string}) {
     <div><h2 className="text-xl font-bold">Personel Yönetimi · Personel Kartları</h2>
       <p className="mt-2 text-sm text-gray-600">
         Şirket bazlı personel sicili. ERP giriş kullanıcılarından ayrıdır;
-        ücret, bordro, SGK ve izin bakiyeleri bu ilk kayıtta tutulmaz.
+        ücret ve izin hareketleri yetkili ön bordro alanında izlenir.
         Silme işlemi yoktur; ayrılan personel durumuyla izlenir.
       </p></div>
     {error&&<p role="alert" className="text-red-700">{error}</p>}
     {notice&&<p role="status" className="text-green-800">{notice}</p>}
     {!employees&&!error?<p>Yetkili personel kartları yükleniyor…</p>:
      employees&&<>
+      {canWrite&&<Payroll company={companyId} people={employees} today={today}/>}
       <div className="flex flex-wrap gap-3 items-end">
         <label className="grid gap-1 text-sm">Ara
           <input className="rounded-lg border p-2" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Ad, sicil, görev"/></label>

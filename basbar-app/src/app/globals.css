@@ -11,3 +11,9 @@ button:enabled { cursor: pointer }
  .module-grid { display:flex; overflow:auto; scroll-snap-type:x proximity }
  .module-grid button { min-width:92px; scroll-snap-align:center }
 }
+@media print {
+ body.printing-period * { visibility:hidden }
+ body.printing-period .period-print,body.printing-period .period-print * { visibility:visible }
+ body.printing-period .period-print { position:absolute; inset:0; background:white; font-size:10pt; overflow:visible }
+ body.printing-period *:has(.period-print) { overflow:visible }
+}

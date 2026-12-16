@@ -1,5 +1,7 @@
 "use client";
 
+import AbidinBrief from "../components/AbidinBrief";
+import Connections from "../components/Connections";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { createClient } from "../lib/supabase/client";
@@ -19,6 +21,7 @@ import SystemReadiness from "../components/SystemReadiness";
 import PersonnelDirectory from "../components/PersonnelDirectory";
 import StockManagement from "../components/StockManagement";
 import ContractRegistry from "../components/ContractRegistry";
+import FinanceFlow from "../components/FinanceFlow";
 import OfficialReview from "../components/OfficialReview";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
@@ -75,6 +78,7 @@ export default function Home() {
   const [departments, setDepartments] = useState<Department[]>([]);
   const [memberships, setMemberships] = useState<Membership[]>([]);
   const [companyId, setCompanyId] = useState("");
+  const [journalRevision,refreshJournal]=useState(0);
   const [active, setActive] = useState("Yönetim Paneli");
   const [userName, setUserName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -303,6 +307,9 @@ export default function Home() {
           </div>
         </header>
 
+        {companyId&&["Fatura Yönetimi","Sistem Ayarları"].includes(active)&&<Connections key={active+companyId} company={companyId}/>}
+        {companyId && ["Fatura Yönetimi","Cari Hesaplar","Banka ve Kasa","Çek ve Senet","Proje Yönetimi","Genel Muhasebe"].includes(active)&&
+          <FinanceFlow key={companyId+active} section={active} company={companyId} changed={()=>refreshJournal(n=>n+1)}/>}
         {active === "Şirket Yönetimi" && companyId ? (
   <CompanyManagement
   key={companyId}
@@ -318,7 +325,7 @@ export default function Home() {
       <Link className="inline-block rounded-lg bg-slate-900 px-5 py-3 text-white" href="/family">Aile Alanım →</Link>}
   </section>
 ) : active === "ABİDİN" ? (
-  <p>Asistan bağlantısı henüz etkinleştirilmedi.</p>
+  <AbidinBrief key={companyId} company={companyId} open={setActive}/>
 ) : active === "Hukuk ve Sözleşmeler" && companyId ? (
   <ContractRegistry key={companyId} companyId={companyId} />
 ) : active === "Stok Yönetimi" && companyId ? (
@@ -333,21 +340,21 @@ export default function Home() {
   <ProjectCostWorkspace key={companyId} companyId={companyId} />
 ) : active === "Çek ve Senet" && companyId ? (
   <div className="space-y-6">
-  <ChequePortfolioReadOnly key={companyId} companyId={companyId} />
+  <ChequePortfolioReadOnly key={companyId+journalRevision} companyId={companyId} />
   <ReceivedInstrumentCustody key={"received-"+companyId} companyId={companyId} />
   <ChequeReviewWorkspace key={"review-"+companyId} companyId={companyId} />
   </div>
 ) : active === "Banka ve Kasa" && companyId ? (
-  <BankCashReadOnly key={companyId} companyId={companyId} />
+  <BankCashReadOnly key={companyId+journalRevision} companyId={companyId} />
 ) : active === "Fatura Yönetimi" && companyId ? (
-  <InvoiceCollectionsReadOnly key={companyId} companyId={companyId} />
+  <InvoiceCollectionsReadOnly key={companyId+journalRevision} companyId={companyId} />
 ) : active === "Cari Hesaplar" && companyId ? (
-  <CariHesaplarReadOnly key={companyId} companyId={companyId} />
+  <CariHesaplarReadOnly key={companyId+journalRevision} companyId={companyId} />
 ) : active === "Genel Muhasebe" && companyId ? (
   <div className="space-y-6">
     <OfficialReview key={"official-"+companyId} companyId={companyId} name={company?.name??""}/>
-    <FinanceJournalReadOnly key={companyId} companyId={companyId} />
-    <FinanceTrialBalanceReadOnly key={"mizan-" + companyId} companyId={companyId} />
+    <FinanceJournalReadOnly key={companyId+journalRevision} companyId={companyId} />
+    <FinanceTrialBalanceReadOnly key={"mizan-" + companyId+journalRevision} companyId={companyId} />
   </div>
 ) : active === "Araçlar" && companyId ? (
   <CompanyVehicleManagement showFamily={company?.code==="BASBAR"} key={companyId} companyId={companyId}/>
