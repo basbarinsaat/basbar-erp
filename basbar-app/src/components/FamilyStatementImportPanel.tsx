@@ -28,6 +28,7 @@ export default function FamilyStatementImportPanel({
  const [db]=useState(createClient);
  const [accountId,setAccountId]=useState("");
  const [staged,setStaged]=useState<Staged|null>(null);
+ const [cardPayments,mark]=useState<string[]>([]);
  const [approved,setApproved]=useState(false);
  const [cycle,setCycle]=useState<1|3>(1);
  const [period,setPeriod]=useState("");
@@ -82,7 +83,7 @@ export default function FamilyStatementImportPanel({
      const {start,end}=coverage();
      if(lines.some(line=>line.date<start||line.date>end))
        throw Error("CSV işlemlerinin tamamı seçilen 1 veya 3 aylık dönemde olmalı.");
-     setStaged({account:selected,name:file.name,lines});
+     mark([]);setStaged({account:selected,name:file.name,lines});
      setMessage(lines.length+" işlem yerel olarak doğrulandı; henüz aile veritabanına gönderilmedi.");
    }catch(cause){
      if(selectionVersion.current!==request)return;
@@ -97,8 +98,8 @@ export default function FamilyStatementImportPanel({
        household_id:householdId,
        account_id:safeStaged.account.id,
        occurred_on:line.date,
-       kind:familyStatementKind(line.amountCents,safeStaged.account.kind as "bank"|"credit_card"),
-       category:line.category,
+       kind:cardPayments.includes(line.id)?"transfer_out":familyStatementKind(line.amountCents,safeStaged.account.kind as "bank"|"credit_card"),
+       category:cardPayments.includes(line.id)?"Kart borcu ödemesi":line.category,
        description:line.description,
        amount:sql(line.amountCents),
        currency:line.currency,
@@ -183,11 +184,11 @@ export default function FamilyStatementImportPanel({
    {safeStaged&&<>
      <p className="font-semibold">{safeStaged.name} · {safeStaged.lines.length} hareket</p>
      <div className="max-h-52 overflow-auto">
-       {safeStaged.lines.slice(0,20).map(x=><div className="flex justify-between gap-2 border-b py-1 text-xs" key={x.id}>
+       {safeStaged.lines.map(x=><div className="flex justify-between gap-2 border-b py-1 text-xs" key={x.id}>
          <span>{x.date} · {x.description||x.id} · {x.category}</span>
+         {safeStaged.account.kind==="bank"&&x.amountCents<BigInt(0)&&<label><input disabled={busy} type="checkbox" checked={cardPayments.includes(x.id)} onChange={e=>{setApproved(false);mark(e.target.checked?[...cardPayments,x.id]:cardPayments.filter(id=>id!==x.id))}}/> Kart borcu ödemesi</label>}
          <strong>{formatMoney(x.amountCents,x.currency)}</strong>
        </div>)}
-       {safeStaged.lines.length>20&&<p className="text-xs text-slate-600">İlk 20 satır gösteriliyor; tamamı aktarımda doğrulanır.</p>}
      </div>
      <label className="flex gap-2 text-sm"><input type="checkbox" checked={approved} onChange={e=>setApproved(e.target.checked)}/>
        Bu verilerin gerçek banka tarafından doğrulanmadığını ve aile gelir-gider kayıtlarına ekleneceğini onaylıyorum.</label>
