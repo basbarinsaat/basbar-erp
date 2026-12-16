@@ -6,6 +6,7 @@ import { createClient } from "../lib/supabase/client";
 import { validateFinanceCashReport } from "../lib/finance-cash-report-validation";
 import BankStatementImportPanel from "./BankStatementImportPanel";
 import BankReconciliationRiskDashboard from "./BankReconciliationRiskDashboard";
+import BankPeriodReconciliation from "./BankPeriodReconciliation";
 import FinanceCashFirstRun from "./FinanceCashFirstRun";
 
 type CashAccount = {
@@ -201,6 +202,7 @@ export default function CashAccounts({ companyId }: { companyId: string }) {
         companyId={companyId}
         currency={currency}
       />
+      <BankPeriodReconciliation key={"period:" + companyId + ":" + currency} companyId={companyId} currency={currency} />
     </section>
   );
 }
