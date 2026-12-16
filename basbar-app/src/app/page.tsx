@@ -17,6 +17,7 @@ import SystemReadiness from "../components/SystemReadiness";
 import PersonnelDirectory from "../components/PersonnelDirectory";
 import StockManagement from "../components/StockManagement";
 import ContractRegistry from "../components/ContractRegistry";
+import SiteOperations from "../components/SiteOperations";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import {
@@ -254,6 +255,8 @@ export default function Home() {
         m.company_id === companyId && ["owner", "admin"].includes(m.role))) ||
       (menu.name === "Hukuk ve Sözleşmeler" && memberships.some(m =>
         m.company_id === companyId && ["owner", "admin"].includes(m.role))) ||
+      (menu.name === "Site Yönetimi" && memberships.some(m =>
+        m.company_id === companyId && ["owner", "admin"].includes(m.role))) ||
       (
         menu.name === "Şirket Yönetimi" &&
         departments.some(d => d.code === "FIN")
@@ -347,6 +350,8 @@ export default function Home() {
   )?.role ?? ""}
   departmentCodes={departments.map(d => d.code)}
 />
+) : active === "Site Yönetimi" && companyId ? (
+  <SiteOperations key={companyId} companyId={companyId} />
 ) : active === "Hukuk ve Sözleşmeler" && companyId ? (
   <ContractRegistry key={companyId} companyId={companyId} />
 ) : active === "Stok Yönetimi" && companyId ? (
