@@ -1,34 +1,17 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import CounterpartyOpenInvoices from "./CounterpartyOpenInvoices";
+import CounterpartyStatement from "./CounterpartyStatement";
+import {
+  validateFinanceCounterpartyReport,
+  type FinanceCounterparty as Party,
+  type FinanceCounterpartyAccount as Account,
+  type FinanceCounterpartyReport as Report,
+} from "../lib/finance-counterparty-validation";
+import { requireFinanceAccountReceipt } from "../lib/financial-write-receipt";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
-
-type Party = {
-  code: string;
-  name: string;
-  kind: "customer" | "supplier";
-  is_active: boolean;
-  balance: string;
-};
-
-type Movement = {
-  id: string;
-  code: string;
-  date: string;
-  source_reference: string;
-  description: string;
-  amount: string;
-};
-
-type Account = { code: string; name: string; kind: "asset" | "liability" };
-
-type Report = {
-  parties: Party[];
-  movements: Movement[];
-  editable_accounts: Account[];
-  can_edit: boolean;
-};
 
 const partyKinds = {
   customer: "Müşteri",
@@ -167,11 +150,14 @@ function CariReport({
   const [feedback, setFeedback] = useState("");
   const [editing, setEditing] = useState<Party | null>(null);
   const [revision, setRevision] = useState(0);
+  const busy = useRef(false);
 
   useEffect(() => {
     let active = true;
 
     async function load() {
+      setReport(null);
+      setError("");
       try {
         const result = await db.rpc("get_finance_counterparties", {
           p_company_id: companyId,
@@ -186,9 +172,14 @@ function CariReport({
           );
           return;
         }
-        setReport(result.data as Report);
-      } catch {
-        if (active) setError("Cari hesaplar yüklenemedi.");
+        setReport(validateFinanceCounterpartyReport(result.data));
+      } catch (cause) {
+        if (active) {
+          setReport(null);
+          setError(
+            cause instanceof Error ? cause.message : "Cari hesaplar doğrulanamadı.",
+          );
+        }
       }
     }
 
@@ -200,7 +191,7 @@ function CariReport({
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!report?.can_edit || saving) return;
+    if (!report?.can_edit || busy.current) return;
     const fields = new FormData(event.currentTarget);
     const accountCode = editing?.code ?? String(fields.get("account") ?? "");
     const name = String(fields.get("name") ?? "").trim();
@@ -209,6 +200,7 @@ function CariReport({
       return;
     }
 
+    busy.current = true;
     setSaving(true);
     setFeedback("");
     try {
@@ -218,7 +210,7 @@ function CariReport({
         p_name: name,
         p_is_active: fields.get("active") === "on",
       });
-      if (result.error || !result.data) {
+      if (result.error) {
         const messages: Record<string, string> = {
           "42501": "Cari hesapları değiştirme yetkiniz yok.",
           "22023": "Muhasebe hesabını ve cari hesap adını kontrol edin.",
@@ -229,13 +221,17 @@ function CariReport({
         );
         return;
       }
+      requireFinanceAccountReceipt(result.data, accountCode);
       setFeedback("Cari hesap kaydedildi.");
       setEditing(null);
       setReport(null);
       setRevision((current) => current + 1);
     } catch {
-      setFeedback("Cari hesap kaydedilemedi. Tekrar deneyin.");
+      setFeedback(
+        "Cari hesap kaydı doğrulanamadı. Yeniden denemeden önce listeyi kontrol edin.",
+      );
     } finally {
+      busy.current = false;
       setSaving(false);
     }
   }
@@ -322,6 +318,21 @@ function CariReport({
         </div>
       ) : (
         <p>Bu şirket için tanımlı cari hesap bulunmuyor.</p>
+      )}
+      {report.parties.length > 0 && (
+        <>
+          <CounterpartyStatement
+            key={companyId + ":" + currency}
+            companyId={companyId}
+            currency={currency}
+            parties={report.parties}
+          />
+          <CounterpartyOpenInvoices
+            companyId={companyId}
+            currency={currency}
+            parties={report.parties}
+          />
+        </>
       )}
       <div className="space-y-2 overflow-x-auto">
         <h3 className="font-semibold">Son cari hesap hareketleri</h3>

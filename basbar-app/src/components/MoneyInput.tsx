@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { exactTurkishMoneyNumber, formatTurkishMoneyCents, parseTurkishMoneyCents } from "../lib/money-input-precision";
 
 type MoneyInputProps = {
   value: string;
@@ -12,17 +13,7 @@ type MoneyInputProps = {
 };
 
 export function parseMoney(value: string): number | null {
-  if (!value.trim()) return null;
-
-  const normalized = value.replace(/\./g, "").replace(",", ".");
-
-  if (!/^\d+(\.\d{1,2})?$/.test(normalized)) {
-    return null;
-  }
-
-  const number = Number(normalized);
-
-  return Number.isFinite(number) ? number : null;
+  return exactTurkishMoneyNumber(value);
 }
 
 export function formatMoneyInput(
@@ -71,18 +62,17 @@ export default function MoneyInput({
   }
 
   function handleBlur() {
-    const number = parseMoney(value);
-
-    if (number !== null) {
-      onChange(formatMoneyInput(number));
+    const cents = parseTurkishMoneyCents(value);
+    if (cents !== null) {
+      onChange(formatTurkishMoneyCents(cents));
     }
-
-    setInvalid(false);
+    setInvalid(cents === null && value.trim() !== "");
   }
 
   return (
     <input
       type="text"
+      maxLength={80}
       inputMode="decimal"
       autoComplete="off"
       value={value}

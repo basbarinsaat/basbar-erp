@@ -1,11 +1,16 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { assertRentCompanyRecords, assertRentLeaseRelations } from "../lib/rent-company-scope";
+import { requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
+import { validateRentIncreaseRows } from "../lib/rental-ledger-validation";
 import MoneyInput, { parseMoney } from "./MoneyInput";
 
 type Lease = {
   id: string;
+  company_id: string;
   contract_code: string;
   property_id: string;
   tenant_id: string;
@@ -17,6 +22,7 @@ type Lease = {
 
 type Increase = {
   id: string;
+  company_id: string;
   lease_id: string;
   increase_code: string;
   effective_date: string;
@@ -32,6 +38,7 @@ type Increase = {
 
 type NamedRecord = {
   id: string;
+  company_id: string;
   name: string;
 };
 
@@ -100,6 +107,10 @@ export default function RentIncreaseManagement({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const writeBusy = useRef(false);
+  const uncertainWrite = useRef(false);
+  const [needsReview, setNeedsReview] = useState(false);
+  const [reviewLoaded, setReviewLoaded] = useState(false);
   const [reload, setReload] = useState(0);
 
   const [loadError, setLoadError] = useState("");
@@ -139,49 +150,56 @@ export default function RentIncreaseManagement({
       setCancelId(null);
 
       try {
-        const results = await Promise.all([
-
-          supabase.from("lease_contracts")
-            .select("id,contract_code,property_id,tenant_id,monthly_rent,currency,status,next_increase_date")
-            .eq("company_id", companyId),
-
-          supabase.from("rent_increases")
-            .select("id,lease_id,increase_code,effective_date,previous_rent,new_rent,increase_rate,currency,increase_type,reference_rate,next_increase_date,status")
+        const [
+          leaseRows, increaseRows, propertyRows, tenantRows,
+          managePermission, approvePermission,
+        ] = await Promise.all([
+          loadCompleteFinanceRows<Lease>((from, to) => supabase
+            .from("lease_contracts")
+            .select("id,company_id,contract_code,property_id,tenant_id,monthly_rent,currency,status,next_increase_date", { count: "exact" })
+            .eq("company_id", companyId).order("id").range(from, to)),
+          loadCompleteFinanceRows<Increase>((from, to) => supabase
+            .from("rent_increases")
+            .select("id,company_id,lease_id,increase_code,effective_date,previous_rent,new_rent,increase_rate,currency,increase_type,reference_rate,next_increase_date,status", { count: "exact" })
             .eq("company_id", companyId)
-            .order("effective_date", { ascending: false }),
-
-          supabase.from("properties")
-            .select("id,name")
-            .eq("company_id", companyId),
-
-          supabase.from("tenants")
-            .select("id,name")
-            .eq("company_id", companyId),
-
-          supabase.rpc("can_manage_rent_increases", {
-            p_company_id: companyId,
-          }),
-
-          supabase.rpc("can_approve_rent_increases", {
-            p_company_id: companyId,
-          }),
-
+            .order("effective_date", { ascending: false })
+            .order("id").range(from, to)),
+          loadCompleteFinanceRows<NamedRecord>((from, to) => supabase
+            .from("properties")
+            .select("id,company_id,name", { count: "exact" })
+            .eq("company_id", companyId).order("id").range(from, to)),
+          loadCompleteFinanceRows<NamedRecord>((from, to) => supabase
+            .from("tenants")
+            .select("id,company_id,name", { count: "exact" })
+            .eq("company_id", companyId).order("id").range(from, to)),
+          supabase.rpc("can_manage_rent_increases", { p_company_id: companyId }),
+          supabase.rpc("can_approve_rent_increases", { p_company_id: companyId }),
         ]);
 
         if (cancelled) return;
-
-        const failed = results.find((r) => r.error);
-
-        if (failed?.error) {
-          throw new Error(failed.error.message);
+        if (managePermission.error || approvePermission.error) {
+          throw new Error("Kira artış yetkileri doğrulanamadı.");
+        }
+        assertRentCompanyRecords(leaseRows, companyId);
+        assertRentCompanyRecords(increaseRows, companyId);
+        validateRentIncreaseRows(increaseRows);
+        assertRentCompanyRecords(propertyRows, companyId);
+        assertRentCompanyRecords(tenantRows, companyId);
+        assertRentLeaseRelations(leaseRows, propertyRows, tenantRows);
+        const leaseMap = new Map(leaseRows.map((row) => [row.id, row]));
+        if (increaseRows.some((row) =>
+          !leaseMap.has(row.lease_id) ||
+          leaseMap.get(row.lease_id)?.currency !== row.currency)) {
+          throw new Error("Kira artışının sözleşme veya para birimi doğrulanamadı.");
         }
 
-        setLeases(results[0].data || []);
-        setIncreases(results[1].data || []);
-        setProperties(results[2].data || []);
-        setTenants(results[3].data || []);
-        setCanManage(results[4].data === true);
-        setCanApprove(results[5].data === true);
+        setLeases(leaseRows);
+        setIncreases(increaseRows);
+        setProperties(propertyRows);
+        setTenants(tenantRows);
+        setCanManage(managePermission.data === true);
+        setCanApprove(approvePermission.data === true);
+        if (uncertainWrite.current) setReviewLoaded(true);
 
       } catch (e) {
 
@@ -293,12 +311,13 @@ export default function RentIncreaseManagement({
   async function runOperation(
     operation: () => PromiseLike<{
       error: { message: string } | null;
+      data: unknown;
     }>,
     success: string
   ) {
 
-    if (saving || loading || loadError) return;
-
+    if (writeBusy.current || uncertainWrite.current || saving || loading || loadError) return;
+    writeBusy.current = true;
     setSaving(true);
     setError("");
     setMessage("");
@@ -312,13 +331,18 @@ export default function RentIncreaseManagement({
         return;
       }
 
+      requireRentOperationReceipt(result.data);
       setMessage(success);
       closeForms();
       setReload((r) => r + 1);
 
     } catch {
-      setError("İşlem sonucu doğrulanamadı. Tekrar işlem yapmadan önce kayıtları yenileyiniz.");
+      uncertainWrite.current = true;
+      setNeedsReview(true);
+      setReviewLoaded(false);
+      setError("Artış işleminin sonucu belirsiz. Yeni işlem göndermeden önce kayıtları yenileyip kontrol edin.");
     } finally {
+      writeBusy.current = false;
       setSaving(false);
     }
   }
@@ -477,6 +501,30 @@ export default function RentIncreaseManagement({
         </div>
       )}
 
+      {needsReview && (
+        <div role="alert" className="space-y-2 rounded-lg border border-amber-500 p-4">
+          <p>Kira artışının sonucu belirsiz. Aynı artışı, onayı veya uygulamayı yeniden göndermeyin.</p>
+          <button type="button" className={buttonClass}
+            disabled={loading || saving}
+            onClick={() => {
+              setReviewLoaded(false);
+              setReload((r) => r + 1);
+            }}>
+            Kira artış kayıtlarını yeniden yükle
+          </button>
+          {reviewLoaded && !loadError && !loading && (
+            <button type="button" className="ml-2 rounded-lg border border-amber-400 px-3 py-2"
+              onClick={() => {
+                uncertainWrite.current = false;
+                setNeedsReview(false);
+                setReviewLoaded(false);
+                setError("");
+              }}>
+              Yenilenen artış kayıtlarını kontrol ettim
+            </button>
+          )}
+        </div>
+      )}
       {message && (
         <div className="bg-green-900/30 text-green-300 p-4 rounded-lg">
           {message}

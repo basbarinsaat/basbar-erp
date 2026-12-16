@@ -3,18 +3,10 @@
 import { useEffect, useState } from "react";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
-
-type Amounts = {
-  gross: string;
-  cash: string;
-  last_year_gross: string;
-  last_year_cash: string;
-};
-
-type History = {
-  months: ({ month: string } & Amounts)[];
-  totals: Amounts;
-};
+import {
+  validateRentalReportingHistory,
+  type RentalHistory,
+} from "../lib/rental-history-validation";
 
 const monthFormat = new Intl.DateTimeFormat("tr-TR", {
   month: "long",
@@ -30,7 +22,7 @@ export default function RentalReportingHistory({
   companyId: string;
   currency: string;
 }) {
-  const [history, setHistory] = useState<History | null>(null);
+  const [history, setHistory] = useState<RentalHistory | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -50,9 +42,9 @@ export default function RentalReportingHistory({
           );
           return;
         }
-        setHistory(result.data as History);
+        setHistory(validateRentalReportingHistory(result.data));
       } catch {
-        if (active) setError("Kira geçmişi yüklenemedi.");
+        if (active) setError("Kira geçmişi yüklenemedi veya mali toplamlar doğrulanamadı.");
       }
     }
     void load();

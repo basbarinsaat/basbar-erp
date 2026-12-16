@@ -1,11 +1,15 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import RentCashFlowProjection from "./RentCashFlowProjection";
+import RentFollowupExport from "./RentFollowupExport";
 import {
   formatRentReceivable,
   summarizeRentReceivables,
 } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { validateCompleteJsonbReportRows } from "../lib/jsonb-report-rows";
+import { assertRentReportReconciliation } from "../lib/rent-report-reconciliation";
 
 type Financial = {
   currency: string;
@@ -67,6 +71,9 @@ const money = (v: number | null, currency: string) =>
   v === null
     ? "Belirlenmedi"
     : new Intl.NumberFormat("tr-TR", { style: "currency", currency }).format(v);
+const todayIstanbul = () => new Intl.DateTimeFormat("sv-SE", {
+  timeZone: "Europe/Istanbul",
+}).format(new Date());
 const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
   dateStyle: "short",
   timeZone: "Europe/Istanbul",
@@ -114,6 +121,7 @@ function ApprovedIncreaseSchedule({
   const [schedule, setSchedule] = useState<IncreaseSchedule>({
     status: "loading",
   });
+  const [visibleCount, setVisibleCount] = useState(increasePageSize);
 
   useEffect(() => {
     let active = true;
@@ -130,19 +138,25 @@ function ApprovedIncreaseSchedule({
           return;
         }
 
-        const result = await db
-          .from("rent_increases")
-          .select("id, increase_code, effective_date, previous_rent, new_rent")
-          .eq("company_id", companyId)
-          .eq("currency", currency)
-          .eq("status", "approved")
-          .gte("effective_date", date)
-          .order("effective_date")
-          .order("id")
-          .limit(increasePageSize + 1);
-
-        if (result.error) throw result.error;
-        if (active) setSchedule({ status: "ready", rows: result.data ?? [] });
+        const rows = await loadCompleteFinanceRows<ApprovedIncrease>(
+          (from, to) =>
+            db.from("rent_increases")
+              .select(
+                "id,increase_code,effective_date,previous_rent,new_rent",
+                { count: "exact" },
+              )
+              .eq("company_id", companyId)
+              .eq("currency", currency)
+              .eq("status", "approved")
+              .gte("effective_date", date)
+              .order("effective_date")
+              .order("id")
+              .range(from, to),
+        );
+        if (active) {
+          setVisibleCount(increasePageSize);
+          setSchedule({ status: "ready", rows });
+        }
       } catch {
         if (active) setSchedule({ status: "error" });
       }
@@ -179,7 +193,7 @@ function ApprovedIncreaseSchedule({
                 </tr>
               </thead>
               <tbody>
-                {schedule.rows.slice(0, increasePageSize).map((row) => (
+                {schedule.rows.slice(0, visibleCount).map((row) => (
                   <tr key={row.id} className="border-t border-gray-700">
                     <td className="p-2">{row.increase_code}</td>
                     <td>{formatDate(row.effective_date)}</td>
@@ -189,8 +203,17 @@ function ApprovedIncreaseSchedule({
                 ))}
               </tbody>
             </table>
-            {schedule.rows.length > increasePageSize && (
-              <p className="mt-2">İlk {increasePageSize} artış gösteriliyor.</p>
+            <p className="mt-2 text-xs text-gray-300">
+              {Math.min(visibleCount, schedule.rows.length)} / {schedule.rows.length}
+              {" "}onaylı artış gösteriliyor.
+            </p>
+            {visibleCount < schedule.rows.length && (
+              <button type="button"
+                onClick={() => setVisibleCount((count) => count + increasePageSize)}
+                className="mt-2 rounded-lg border border-gray-500 px-3 py-2 text-sm">
+                Sonraki {Math.min(increasePageSize, schedule.rows.length - visibleCount)}
+                {" "}artışı göster
+              </button>
             )}
           </div>
         ) : (
@@ -199,7 +222,7 @@ function ApprovedIncreaseSchedule({
     </section>
   );
 }
-export default function RentReportManagement({
+function RentReportManagementInner({
   companyId,
 }: {
   companyId: string;
@@ -224,27 +247,44 @@ export default function RentReportManagement({
       setRisks([]);
       try {
         const args = { p_company_id: companyId };
-        const results = await Promise.all(
-          [
-            "get_rent_report_summary",
-            "get_rent_receivable_aging",
-            "get_rent_open_receivables",
-            "get_rent_tenant_risk_report",
-          ].map((name) => db.rpc(name, args)),
-        );
+        // These four RPCs return JSONB objects/arrays, not SQL SETOF rows.
+        // Never apply PostgREST range/count/order to nested JSONB arrays.
+        const [summaryResult, agingResult, receivableResult, riskResult] =
+          await Promise.all([
+            db.rpc("get_rent_report_summary", args),
+            db.rpc("get_rent_receivable_aging", args),
+            db.rpc("get_rent_open_receivables", args),
+            db.rpc("get_rent_tenant_risk_report", args),
+          ]);
         if (!active) return;
-        const failed = results.find((r) => r.error);
-        if (failed?.error)
-          throw new Error(
-            failed.error.code === "42501"
-              ? "Bu şirketin kira raporlarını görüntüleme yetkiniz yok."
-              : "Kira raporları yüklenemedi. Tekrar deneyiniz.",
-          );
-        if (!results[0].data) throw new Error("Rapor verisi bulunamadı.");
-        setSummary(results[0].data as Summary);
-        setAging((results[1].data as Aging[]) || []);
-        setReceivables((results[2].data as Receivable[]) || []);
-        setRisks((results[3].data as Risk[]) || []);
+        const failed = summaryResult.error ?? agingResult.error ??
+          receivableResult.error ?? riskResult.error;
+        if (failed) throw new Error(
+          failed.code === "42501"
+            ? "Bu şirketin kira raporlarını görüntüleme yetkiniz yok."
+            : "Kira raporları yüklenemedi. Tekrar deneyiniz.",
+        );
+        if (!summaryResult.data || !Array.isArray(agingResult.data)) {
+          throw new Error("Kira raporlarının kaynak veri biçimi geçersiz.");
+        }
+        const allReceivables = validateCompleteJsonbReportRows<Receivable>(
+          receivableResult.data,
+          (row) => typeof row.accrual_id === "string" ? row.accrual_id : undefined,
+        );
+        const allRisks = validateCompleteJsonbReportRows<Risk>(
+          riskResult.data,
+          (row) => typeof row.tenant_id === "string" &&
+            typeof row.currency === "string"
+            ? row.tenant_id + "|" + row.currency : undefined,
+        );
+        assertRentReportReconciliation(
+          summaryResult.data, agingResult.data,
+          allReceivables, allRisks, companyId, todayIstanbul(),
+        );
+        setSummary(summaryResult.data as Summary);
+        setAging(agingResult.data as Aging[]);
+        setReceivables(allReceivables);
+        setRisks(allRisks);
       } catch (e) {
         if (active)
           setError(e instanceof Error ? e.message : "Rapor yüklenemedi.");
@@ -259,9 +299,24 @@ export default function RentReportManagement({
   }, [db, companyId, revision]);
   const f = summary?.financials.find((x) => x.currency === currency);
   const a = aging.find((x) => x.currency === currency);
-  const maturities = summary
-    ? summarizeRentReceivables(receivables, summary.report_date, currency)
-    : null;
+  const maturityCalculation = useMemo(() => {
+    if (!summary) return { maturities: null, error: "" };
+    try {
+      return {
+        maturities: summarizeRentReceivables(
+          receivables, summary.report_date, currency,
+        ),
+        error: "",
+      };
+    } catch (cause) {
+      return {
+        maturities: null,
+        error: cause instanceof Error ? cause.message :
+          "Kira alacak vade raporu doğrulanamadı.",
+      };
+    }
+  }, [receivables, summary, currency]);
+  const maturities = maturityCalculation.maturities;
   const metrics: [string, number | null][] = f
     ? [
         ["Aylık sözleşme bedeli", f.monthly_contract_rent],
@@ -362,6 +417,11 @@ export default function RentReportManagement({
                 </div>
               </dl>
             </div>
+            {maturityCalculation.error && (
+              <p role="alert" className="text-sm text-red-300">
+                Kira alacak vade özeti durduruldu: {maturityCalculation.error}
+              </p>
+            )}
             {maturities && (
               <section className={panel}>
                 <h3 className="font-bold mb-2">
@@ -393,6 +453,13 @@ export default function RentReportManagement({
                 )}
               </section>
             )}
+            <RentFollowupExport
+              key={companyId + "|" + currency + "|" + summary.report_date}
+              companyId={companyId}
+              asOf={summary.report_date}
+              currency={currency as "TRY" | "USD" | "EUR"}
+              receivables={receivables}
+            />
             <RentCashFlowProjection
               key={`projection-${currency}`}
               db={db}
@@ -531,4 +598,9 @@ export default function RentReportManagement({
       )}
     </section>
   );
+}
+
+/** Clear all financial report state on BAŞBAR company context changes. */
+export default function RentReportManagement({ companyId }: { companyId: string }) {
+  return <RentReportManagementInner key={companyId} companyId={companyId} />;
 }

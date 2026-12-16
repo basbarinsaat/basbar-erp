@@ -3,8 +3,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import FinanceAccountPlan from "./FinanceAccountPlan";
 import FinanceTrialBalance from "./FinanceTrialBalance";
+import FinanceJournalExport from "./FinanceJournalExport";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import { requireFinanceWriteReceipt } from "../lib/financial-write-receipt";
+import { validateFinanceJournalRows } from "../lib/finance-journal-validation";
+import {
+  journalPostingKey, resolveJournalRequest, journalReceiptIsReused,
+  type PendingJournalRequest,
+} from "../lib/finance-journal-request";
 
 type Entry = {
   id: string;
@@ -44,11 +51,14 @@ function JournalEntries({
   const [revision, setRevision] = useState(0);
   const [reversal, setReversal] = useState<Entry | null>(null);
   const [reversalError, setReversalError] = useState("");
-  const requestId = useRef<string | null>(null);
+  const requestId = useRef<PendingJournalRequest | null>(null);
+  const postingBusy = useRef(false);
 
   useEffect(() => {
     let active = true;
     async function load() {
+      setJournal(null);
+      setLoadingError("");
       try {
         const [entries, permission] = await Promise.all([
           db.rpc("get_finance_journal", {
@@ -71,11 +81,11 @@ function JournalEntries({
         }
         setLoadingError("");
         setJournal({
-          entries: entries.data,
+          entries: validateFinanceJournalRows(entries.data, localDay()),
           canPost: permission.data === true,
         });
       } catch {
-        if (active) setLoadingError("Mali fişler yüklenemedi.");
+        if (active) setLoadingError("Mali fiş kaynağı yüklenemedi veya kayıtlar doğrulanamadı.");
       }
     }
     void load();
@@ -86,7 +96,7 @@ function JournalEntries({
 
   async function post(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || journal?.canPost !== true) return;
+    if (postingBusy.current || saving || journal?.canPost !== true) return;
     const form = event.currentTarget;
     const fields = new FormData(form);
     const amount = String(fields.get("amount") ?? "")
@@ -99,13 +109,26 @@ function JournalEntries({
       return;
     }
 
+    const key = journalPostingKey({
+      companyId,
+      currency,
+      date: String(fields.get("date") ?? ""),
+      debit: String(fields.get("debit") ?? ""),
+      credit: String(fields.get("credit") ?? ""),
+      amount,
+      description: String(fields.get("description") ?? ""),
+      source: String(fields.get("source") ?? ""),
+    });
+    requestId.current = resolveJournalRequest(
+      requestId.current, key, () => crypto.randomUUID(),
+    );
+    postingBusy.current = true;
     setSaving(true);
     setFeedback("");
-    requestId.current ??= crypto.randomUUID();
     try {
       const result = await db.rpc("post_finance_journal_entry", {
         p_company_id: companyId,
-        p_request_id: requestId.current,
+        p_request_id: requestId.current.id,
         p_entry_date: fields.get("date"),
         p_currency: currency,
         p_debit_account: fields.get("debit"),
@@ -127,21 +150,28 @@ function JournalEntries({
         if (result.error.code === "23505") requestId.current = null;
         return;
       }
+      const returnedId = requireFinanceWriteReceipt(result.data);
+      const wasAlreadyRecorded = journalReceiptIsReused(
+        requestId.current.id, returnedId,
+      );
 
       requestId.current = null;
       form.reset();
-      setFeedback("Mali fiş kaydedildi.");
+      setFeedback(wasAlreadyRecorded
+        ? "Aynı kaynak ve tutardaki mali fiş zaten kayıtlı. Yeni fiş oluşturulmadı."
+        : "Mali fiş kaydedildi.");
       setRevision((value) => value + 1);
     } catch {
-      setFeedback("Bağlantı kesildi. Aynı fişi yeniden gönderebilirsiniz.");
+      setFeedback("Fiş yanıtı doğrulanamadı; aynı işlem kimliğiyle yeniden denemeden önce kayıtları kontrol edin.");
     } finally {
+      postingBusy.current = false;
       setSaving(false);
     }
   }
 
   async function reverse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (saving || !reversal || journal?.canPost !== true) return;
+    if (postingBusy.current || saving || !reversal || journal?.canPost !== true) return;
     const reason = String(
       new FormData(event.currentTarget).get("reason") ?? "",
     ).trim();
@@ -150,6 +180,7 @@ function JournalEntries({
       return;
     }
 
+    postingBusy.current = true;
     setSaving(true);
     setReversalError("");
     try {
@@ -158,14 +189,15 @@ function JournalEntries({
         p_entry_id: reversal.id,
         p_reason: reason,
       });
-      if (result.error || !result.data) {
+      if (result.error) {
         setReversalError(
-          result.error?.code === "42501"
+          result.error.code === "42501"
             ? "Ters kayıt oluşturma yetkiniz yok."
             : "Ters kayıt oluşturulamadı.",
         );
         return;
       }
+      requireFinanceWriteReceipt(result.data);
       setReversal(null);
       setFeedback("Ters kayıt oluşturuldu.");
       setRevision((value) => value + 1);
@@ -174,6 +206,7 @@ function JournalEntries({
         "Ters kayıt oluşturulamadı. Aynı isteği yeniden deneyebilirsiniz.",
       );
     } finally {
+      postingBusy.current = false;
       setSaving(false);
     }
   }
@@ -413,15 +446,14 @@ export default function FinanceJournal({ companyId }: { companyId: string }) {
         </button>
       </nav>
       {view === "journals" ? (
-        <JournalEntries
-          key={currency}
-          companyId={companyId}
-          currency={currency}
-        />
+        <div key={companyId + ":" + currency} className="space-y-5">
+          <JournalEntries companyId={companyId} currency={currency} />
+          <FinanceJournalExport companyId={companyId} currency={currency} />
+        </div>
       ) : view === "accounts" ? (
-        <FinanceAccountPlan companyId={companyId} />
+        <FinanceAccountPlan key={companyId} companyId={companyId} />
       ) : (
-        <FinanceTrialBalance companyId={companyId} currency={currency} />
+        <FinanceTrialBalance key={companyId + ":" + currency} companyId={companyId} currency={currency} />
       )}
     </section>
   );

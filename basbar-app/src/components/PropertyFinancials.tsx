@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
 
 import MoneyInput, {
   parseMoney,
@@ -171,7 +172,7 @@ export default function PropertyFinancials({
     setSaving(true);
 
     try {
-      const { error: rpcError } = await supabase.rpc(
+      const { data, error: rpcError } = await supabase.rpc(
         "update_property_financials",
         {
           p_company_id: companyId,
@@ -190,7 +191,7 @@ export default function PropertyFinancials({
       );
 
       if (rpcError) throw rpcError;
-
+      requireRentOperationReceipt(data);
       onSaved();
 
     } catch (err) {

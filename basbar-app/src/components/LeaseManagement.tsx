@@ -1,8 +1,11 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { assertRentCompanyRecords, assertRentLeaseRelations } from "../lib/rent-company-scope";
+import { requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
 import MoneyInput, {
   parseMoney,
   formatMoneyInput,
@@ -10,6 +13,7 @@ import MoneyInput, {
 
 type Lease = {
   id: string;
+  company_id: string;
   property_id: string;
   tenant_id: string;
   contract_code: string;
@@ -24,6 +28,7 @@ type Lease = {
 
 type Property = {
   id: string;
+  company_id: string;
   name: string;
   property_code: string;
   status: string;
@@ -32,6 +37,7 @@ type Property = {
 
 type Tenant = {
   id: string;
+  company_id: string;
   name: string;
   tenant_code: string;
   is_active: boolean;
@@ -118,6 +124,7 @@ export default function LeaseManagement({
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const writeBusy = useRef(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
@@ -150,45 +157,48 @@ export default function LeaseManagement({
       setForm({ ...initialForm });
 
       try {
-        const results = await Promise.all([
-          supabase
-            .from("lease_contracts")
-            .select(
-              "id,property_id,tenant_id,contract_code,monthly_rent,currency,vat_type,vat_rate,start_date,end_date,status"
-            )
-            .eq("company_id", companyId)
-            .order("start_date", { ascending: false }),
-
-          supabase
-            .from("properties")
-            .select("id,name,property_code,status,is_active")
-            .eq("company_id", companyId)
-            .order("name"),
-
-          supabase
-            .from("tenants")
-            .select("id,name,tenant_code,is_active")
-            .eq("company_id", companyId)
-            .order("name"),
-
-          supabase.rpc("can_manage_leases", {
-            p_company_id: companyId,
-          }),
-        ]);
+        const [leaseRows, propertyRows, tenantRows, permission] =
+          await Promise.all([
+            loadCompleteFinanceRows<Lease>((from, to) => supabase
+              .from("lease_contracts")
+              .select(
+                "id,company_id,property_id,tenant_id,contract_code,monthly_rent,currency,vat_type,vat_rate,start_date,end_date,status",
+                { count: "exact" },
+              )
+              .eq("company_id", companyId)
+              .order("start_date", { ascending: false })
+              .order("id")
+              .range(from, to)),
+            loadCompleteFinanceRows<Property>((from, to) => supabase
+              .from("properties")
+              .select("id,company_id,name,property_code,status,is_active", { count: "exact" })
+              .eq("company_id", companyId)
+              .order("name")
+              .order("id")
+              .range(from, to)),
+            loadCompleteFinanceRows<Tenant>((from, to) => supabase
+              .from("tenants")
+              .select("id,company_id,name,tenant_code,is_active", { count: "exact" })
+              .eq("company_id", companyId)
+              .order("name")
+              .order("id")
+              .range(from, to)),
+            supabase.rpc("can_manage_leases", {
+              p_company_id: companyId,
+            }),
+          ]);
 
         if (cancelled) return;
+        if (permission.error) throw new Error(permission.error.message);
+        assertRentCompanyRecords(leaseRows, companyId);
+        assertRentCompanyRecords(propertyRows, companyId);
+        assertRentCompanyRecords(tenantRows, companyId);
+        assertRentLeaseRelations(leaseRows, propertyRows, tenantRows);
 
-        const failed = results.find((r) => r.error);
-
-        if (failed?.error) {
-          setError(failed.error.message);
-          return;
-        }
-
-        setLeases(results[0].data || []);
-        setProperties(results[1].data || []);
-        setTenants(results[2].data || []);
-        setCanManage(results[3].data === true);
+        setLeases(leaseRows);
+        setProperties(propertyRows);
+        setTenants(tenantRows);
+        setCanManage(permission.data === true);
       } catch {
         if (!cancelled) {
           setError("Sözleşmeler yüklenemedi.");
@@ -272,7 +282,7 @@ export default function LeaseManagement({
   }
 
   async function saveLease() {
-    if (!canManage || saving || loading) return;
+    if (!canManage || saving || loading || writeBusy.current) return;
 
     setError("");
     setMessage("");
@@ -385,6 +395,7 @@ export default function LeaseManagement({
       source_reference: form.source_reference.trim() || null,
     };
 
+    writeBusy.current = true;
     setSaving(true);
 
     try {
@@ -411,18 +422,24 @@ export default function LeaseManagement({
         return;
       }
 
+      if (!result.data || typeof result.data.id !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.data.id) ||
+          (editingId && result.data.id !== editingId)) {
+        throw new Error("Sözleşme kayıt kimliği doğrulanamadı.");
+      }
       setMessage("Taslak sözleşme kaydedildi.");
       setShowForm(false);
       setReload((previous) => previous + 1);
     } catch {
       setError("Sözleşme kaydedilemedi.");
     } finally {
+      writeBusy.current = false;
       setSaving(false);
     }
   }
 
   async function activate(lease: Lease) {
-    if (!canManage || saving || lease.status !== "draft") return;
+    if (!canManage || saving || writeBusy.current || lease.status !== "draft") return;
 
     if (
       !window.confirm(
@@ -430,12 +447,13 @@ export default function LeaseManagement({
       )
     ) return;
 
+    writeBusy.current = true;
     setSaving(true);
     setError("");
     setMessage("");
 
     try {
-      const { error } = await supabase.rpc("activate_lease", {
+      const { data, error } = await supabase.rpc("activate_lease", {
         p_company_id: companyId,
         p_lease_id: lease.id,
       });
@@ -445,11 +463,13 @@ export default function LeaseManagement({
         return;
       }
 
+      requireRentOperationReceipt(data);
       setMessage("Sözleşme aktifleştirildi.");
       setReload((previous) => previous + 1);
     } catch {
-      setError("Aktifleştirme başarısız.");
+      setError("Aktifleştirme yanıtı belirsiz. Aynı işlemi tekrarlamadan önce sözleşme durumunu yenileyin.");
     } finally {
+      writeBusy.current = false;
       setSaving(false);
     }
   }
@@ -473,7 +493,7 @@ export default function LeaseManagement({
   }
 
   async function closeLease() {
-    if (!closingLease || !canManage || saving) return;
+    if (!closingLease || !canManage || saving || writeBusy.current) return;
 
     if (closeReason.trim().length < 5) {
       setError("İşlem gerekçesi belirtilmelidir.");
@@ -487,12 +507,13 @@ export default function LeaseManagement({
 
     if (!window.confirm("Sözleşme kapatılsın mı?")) return;
 
+    writeBusy.current = true;
     setSaving(true);
     setError("");
     setMessage("");
 
     try {
-      const { error } = await supabase.rpc("close_lease", {
+      const { data, error } = await supabase.rpc("close_lease", {
         p_company_id: companyId,
         p_lease_id: closingLease.id,
         p_action: closeAction,
@@ -505,12 +526,14 @@ export default function LeaseManagement({
         return;
       }
 
+      requireRentOperationReceipt(data);
       setMessage("Sözleşme kapatıldı.");
       setClosingLease(null);
       setReload((previous) => previous + 1);
     } catch {
-      setError("Sözleşme kapatılamadı.");
+      setError("Kapatma yanıtı belirsiz. Yeniden denemeden önce sözleşme durumunu kontrol edin.");
     } finally {
+      writeBusy.current = false;
       setSaving(false);
     }
   }

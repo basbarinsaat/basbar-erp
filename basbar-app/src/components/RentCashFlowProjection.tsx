@@ -2,22 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { formatRentReceivable } from "../lib/rent-receivable-horizons";
+import {
+  validateRentCashFlowProjection,
+  type RentProjectionSnapshot,
+} from "../lib/rent-cash-flow-validation";
 import { createClient } from "../lib/supabase/client";
 
-type Horizon = {
-  days: number;
-  net: string;
-  vat: string;
-  gross: string;
-  uncertain_periods: number;
-};
-
-type Projection = {
-  incomplete_leases: number;
-  horizons: Horizon[];
-};
-
-function formatAmount(amount: string, currency: string) {
+ function formatAmount(amount: string, currency: string) {
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(amount);
   if (!match) return "Belirlenemedi";
   return formatRentReceivable(
@@ -26,7 +17,7 @@ function formatAmount(amount: string, currency: string) {
   );
 }
 
-export default function RentCashFlowProjection({
+function RentCashFlowProjectionInner({
   db,
   companyId,
   currency,
@@ -35,7 +26,7 @@ export default function RentCashFlowProjection({
   companyId: string;
   currency: string;
 }) {
-  const [projection, setProjection] = useState<Projection | null>(null);
+  const [projection, setProjection] = useState<RentProjectionSnapshot | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -55,9 +46,12 @@ export default function RentCashFlowProjection({
           );
           return;
         }
-        setProjection(result.data as Projection);
+        setProjection(validateRentCashFlowProjection(result.data, currency));
       } catch {
-        if (active) setError("Nakit akışı tahmini yüklenemedi.");
+        if (active) {
+          setProjection(null);
+          setError("Nakit akışı tahmini doğrulanamadı veya yüklenemedi.");
+        }
       }
     }
 
@@ -117,4 +111,15 @@ export default function RentCashFlowProjection({
       )}
     </section>
   );
+}
+
+/** Prevent previous-company or previous-currency RPC results from being shown. */
+export default function RentCashFlowProjection(props: {
+  db: ReturnType<typeof createClient>;
+  companyId: string;
+  currency: string;
+}) {
+  return <RentCashFlowProjectionInner
+    key={props.companyId + "|" + props.currency} {...props}
+  />;
 }

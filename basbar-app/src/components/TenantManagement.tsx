@@ -1,8 +1,9 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
 import {
   Users,
   Plus,
@@ -50,6 +51,7 @@ export default function TenantManagement({
   const [canManage, setCanManage] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const writeBusy = useRef(false);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [message, setMessage] = useState("");
@@ -72,33 +74,31 @@ export default function TenantManagement({
       setEditingId(null);
 
       try {
-        const [tenantResult, permissionResult] =
+        const [tenantRows, permissionResult] =
           await Promise.all([
-            supabase
-              .from("tenants")
-              .select(
-                "id,company_id,tenant_code,tenant_type,name,is_active"
-              )
-              .eq("company_id", companyId)
-              .order("name"),
-
+            loadCompleteFinanceRows<Tenant>(
+              (from, to) => supabase
+                .from("tenants")
+                .select(
+                  "id,company_id,tenant_code,tenant_type,name,is_active",
+                  { count: "exact" },
+                )
+                .eq("company_id", companyId)
+                .order("name")
+                .order("id")
+                .range(from, to),
+            ),
             supabase.rpc("can_manage_tenants", {
               p_company_id: companyId,
             }),
           ]);
 
         if (cancelled) return;
-
-        if (tenantResult.error || permissionResult.error) {
-          setError(
-            tenantResult.error?.message ||
-            permissionResult.error?.message ||
-            "Kiracılar yüklenemedi."
-          );
-          return;
+        if (permissionResult.error ||
+            tenantRows.some((tenant) => tenant.company_id !== companyId)) {
+          throw new Error("Kiracı bilgileri veya şirket kapsamı doğrulanamadı.");
         }
-
-        setTenants(tenantResult.data || []);
+        setTenants(tenantRows);
         setCanManage(permissionResult.data === true);
       } catch {
         if (!cancelled) {
@@ -171,7 +171,7 @@ export default function TenantManagement({
   }
 
   async function saveTenant() {
-    if (!canManage || saving || loading) return;
+    if (writeBusy.current || !canManage || saving || loading) return;
 
     setFormError("");
 
@@ -209,6 +209,7 @@ export default function TenantManagement({
       payload[field.key] = form[field.key]?.trim() || null;
     });
 
+    writeBusy.current = true;
     setSaving(true);
 
     try {
@@ -238,6 +239,11 @@ export default function TenantManagement({
         return;
       }
 
+      if (!result.data || typeof result.data.id !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.data.id) ||
+          (editingId && result.data.id !== editingId)) {
+        throw new Error("Kayıt kimliği sunucuyla doğrulanamadı.");
+      }
       setMessage("Kiracı başarıyla kaydedildi.");
       setShowForm(false);
       setForm({});
@@ -246,6 +252,7 @@ export default function TenantManagement({
     } catch {
       setFormError("Kayıt sırasında hata oluştu.");
     } finally {
+      writeBusy.current = false;
       setSaving(false);
     }
   }

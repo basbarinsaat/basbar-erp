@@ -1,8 +1,11 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { summarizePropertyInventoryMoney } from "../lib/property-inventory-summary";
+import { formatRentReceivable } from "../lib/rent-receivable-horizons";
 import PropertyFinancials from "./PropertyFinancials";
 import PropertyStatus from "./PropertyStatus";
 import {
@@ -137,6 +140,7 @@ const [selectedStatusProperty, setSelectedStatusProperty] =
 const [selectedFinancialProperty, setSelectedFinancialProperty] = useState<Property | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const writeBusy = useRef(false);
   const [error, setError] = useState("");
   const [formError, setFormError] = useState("");
   const [message, setMessage] = useState("");
@@ -165,61 +169,56 @@ setSelectedStatusProperty(null);
 setSelectedFinancialProperty(null);
 
       try {
-        
+        const identity = await supabase.auth.getUser();
+        const userId = identity.data.user?.id;
+        if (identity.error || !userId) {
+          throw new Error("Taşınmaz yetkisi için oturum doğrulanamadı.");
+        }
+
 const [
-  propertyResult,
+  propertyRows,
   permissionResult,
   financialPermissionResult,
   statusResult,
-  ownerResult
+  ownerResult,
 ] = await Promise.all([
-  supabase
-    .from("properties")
-    .select("*")
-    .eq("company_id", companyId)
-    .order("property_code"),
-
+  loadCompleteFinanceRows<Property>(
+    (from, to) => supabase
+      .from("properties")
+      .select("*", { count: "exact" })
+      .eq("company_id", companyId)
+      .order("property_code")
+      .order("id")
+      .range(from, to),
+  ),
   supabase.rpc("can_manage_properties", {
     p_company_id: companyId,
   }),
-
   supabase.rpc("can_manage_property_financials", {
     p_company_id: companyId,
   }),
-
   supabase.rpc("can_manage_property_status", {
     p_company_id: companyId,
   }),
-
-  supabase
-    .from("company_memberships")
+  supabase.from("company_memberships")
     .select("role")
     .eq("company_id", companyId)
+    .eq("user_id", userId)
     .eq("is_active", true)
     .maybeSingle(),
 ]);
 
 if (cancelled) return;
-
-if (
-  propertyResult.error ||
-  permissionResult.error ||
-  financialPermissionResult.error
-) {
-  setError("Taşınmaz bilgileri veya yetkiler yüklenemedi.");
-  return;
+if (propertyRows.some((p) => p.company_id !== companyId) ||
+    permissionResult.error || financialPermissionResult.error ||
+    statusResult.error || ownerResult.error) {
+  throw new Error("Taşınmaz bilgileri veya yetkiler doğrulanamadı.");
 }
-
-setProperties(propertyResult.data ?? []);
+setProperties(propertyRows);
 setCanManage(permissionResult.data === true);
 setCanManageFinancials(financialPermissionResult.data === true);
-setCanManageStatus(
-  !statusResult.error && statusResult.data === true
-);
-
-setIsOwner(
-  !ownerResult.error && ownerResult.data?.role === "owner"
-);
+setCanManageStatus(statusResult.data === true);
+setIsOwner(ownerResult.data?.role === "owner");
 
 
       } catch {
@@ -259,36 +258,25 @@ setIsOwner(
     (p) => p.gross_area !== null
   ).length;
 
-  function moneySummary(
-    key: "book_value" | "market_value"
-  ) {
-    const known = activeProperties.filter(
-      (p) => p[key] !== null
-    );
-
-    if (known.length === 0) {
+  function moneySummary(key: "book_value" | "market_value") {
+    try {
+      const result = summarizePropertyInventoryMoney(activeProperties, key);
+      if (result.known === 0) {
+        return { value: "—", detail: "Değer bilgisi girilmedi" };
+      }
+      return {
+        value: Object.entries(result.totals)
+          .map(([currency, cents]) =>
+            formatRentReceivable(cents, currency))
+          .join(" / "),
+        detail: `${result.known}/${result.total} taşınmazın değeri biliniyor`,
+      };
+    } catch {
       return {
         value: "—",
-        detail: "Değer bilgisi girilmedi",
+        detail: "Mali kaynak veya kuruş doğrulanamadı; toplam gizlendi.",
       };
     }
-
-    const totals: Record<string, number> = {};
-
-    known.forEach((p) => {
-      totals[p.currency] =
-        (totals[p.currency] ?? 0) + Number(p[key]);
-    });
-
-    return {
-      value: Object.entries(totals)
-        .map(([currency, total]) =>
-          formatMoney(total, currency)
-        )
-        .join(" / "),
-      detail:
-        `${known.length}/${activeProperties.length} taşınmazın değeri biliniyor`,
-    };
   }
 
   const bookSummary = moneySummary("book_value");
@@ -365,7 +353,7 @@ setIsOwner(
   }
 
   async function saveProperty() {
-    if (!canManage || saving || loading) return;
+    if (writeBusy.current || !canManage || saving || loading) return;
 
     setFormError("");
 
@@ -427,6 +415,7 @@ setIsOwner(
     payload.address = form.address?.trim() || null;
     payload.notes = form.notes?.trim() || null;
 
+    writeBusy.current = true;
     setSaving(true);
 
     try {
@@ -461,6 +450,11 @@ setIsOwner(
         return;
       }
 
+      if (!result.data || typeof result.data.id !== "string" ||
+          !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(result.data.id) ||
+          (editingId && result.data.id !== editingId)) {
+        throw new Error("Kayıt kimliği sunucuyla doğrulanamadı.");
+      }
       setMessage(
         editingId
           ? "Taşınmaz başarıyla güncellendi."
@@ -475,6 +469,7 @@ setIsOwner(
     } catch {
       setFormError("Bağlantı sırasında hata oluştu.");
     } finally {
+      writeBusy.current = false;
       setSaving(false);
     }
   }
@@ -981,9 +976,10 @@ setIsOwner(
           </div>
 
           <p className="mt-5 text-xs text-slate-500">
-            Mali değerler yalnızca yetkili kullanıcılar tarafından düzenlenebilir. Taşınmaz durumları henüz düzenlenemez. Bilinmeyen değerler sıfır olarak kabul edilmez. bu ekranda
-            değiştirilemez. Bilinmeyen değerler sıfır olarak
-            kabul edilmez.
+            Taşınmazın mali bilgileri ve kullanım durumu yalnız yetkili
+            kişilerce, işlem geçmişi tutularak güncellenebilir. Bilinmeyen
+            değerler sıfır sayılmaz; mali özetler şirket ve para birimi
+            ayrımı korunarak hesaplanır.
           </p>
 
         </>

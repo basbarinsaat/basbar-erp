@@ -1,10 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createClient } from "../lib/supabase/client";
+import { loadCompleteFinanceRows } from "../lib/finance-pagination";
+import { assertRentCompanyRecords, assertRentLeaseRelations } from "../lib/rent-company-scope";
+import { requireRentOperationReceipt } from "../lib/rent-collection-operation-validation";
+import { validateRentalAccrualRows } from "../lib/rental-ledger-validation";
 
 type Accrual = {
   id: string;
+  company_id: string;
   lease_id: string;
   accrual_code: string;
   period_start: string;
@@ -20,6 +25,7 @@ type Accrual = {
 
 type Lease = {
   id: string;
+  company_id: string;
   contract_code: string;
   property_id: string;
   tenant_id: string;
@@ -30,6 +36,7 @@ type Lease = {
 
 type NamedRecord = {
   id: string;
+  company_id: string;
   name: string;
 };
 
@@ -81,6 +88,10 @@ export default function RentAccrualManagement({
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const operationBusy = useRef(false);
+  const uncertainWrite = useRef(false);
+  const [needsReview, setNeedsReview] = useState(false);
+  const [reviewLoaded, setReviewLoaded] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [reload, setReload] = useState(0);
@@ -113,57 +124,56 @@ export default function RentAccrualManagement({
       setCancelId(null);
 
       try {
-        const results = await Promise.all([
-          supabase
+        const [
+          accrualRows, leaseRows, propertyRows, tenantRows,
+          managePermission, postPermission,
+        ] = await Promise.all([
+          loadCompleteFinanceRows<Accrual>((from, to) => supabase
             .from("rent_accruals")
-            .select(
-              "id,lease_id,accrual_code,period_start,period_end,accrual_date,due_date,currency,net_amount,vat_amount,gross_amount,status"
-            )
+            .select("id,company_id,lease_id,accrual_code,period_start,period_end,accrual_date,due_date,currency,net_amount,vat_amount,gross_amount,status", { count: "exact" })
             .eq("company_id", companyId)
-            .order("period_start", { ascending: false }),
-
-          supabase
+            .order("period_start", { ascending: false })
+            .order("id").range(from, to)),
+          loadCompleteFinanceRows<Lease>((from, to) => supabase
             .from("lease_contracts")
-            .select(
-              "id,contract_code,property_id,tenant_id,monthly_rent,currency,status"
-            )
+            .select("id,company_id,contract_code,property_id,tenant_id,monthly_rent,currency,status", { count: "exact" })
             .eq("company_id", companyId)
-            .order("contract_code"),
-
-          supabase
+            .order("contract_code").order("id").range(from, to)),
+          loadCompleteFinanceRows<NamedRecord>((from, to) => supabase
             .from("properties")
-            .select("id,name")
-            .eq("company_id", companyId),
-
-          supabase
+            .select("id,company_id,name", { count: "exact" })
+            .eq("company_id", companyId).order("id").range(from, to)),
+          loadCompleteFinanceRows<NamedRecord>((from, to) => supabase
             .from("tenants")
-            .select("id,name")
-            .eq("company_id", companyId),
-
-          supabase.rpc("can_manage_rent_accruals", {
-            p_company_id: companyId,
-          }),
-
-          supabase.rpc("can_post_rent_accruals", {
-            p_company_id: companyId,
-          }),
+            .select("id,company_id,name", { count: "exact" })
+            .eq("company_id", companyId).order("id").range(from, to)),
+          supabase.rpc("can_manage_rent_accruals", { p_company_id: companyId }),
+          supabase.rpc("can_post_rent_accruals", { p_company_id: companyId }),
         ]);
 
         if (cancelled) return;
-
-        const failed = results.find((r) => r.error);
-
-        if (failed?.error) {
-          setError(failed.error.message);
-          return;
+        if (managePermission.error || postPermission.error) {
+          throw new Error("Kira tahakkuk yetkileri doğrulanamadı.");
         }
-
-        setAccruals(results[0].data || []);
-        setLeases(results[1].data || []);
-        setProperties(results[2].data || []);
-        setTenants(results[3].data || []);
-        setCanManage(results[4].data === true);
-        setCanPost(results[5].data === true);
+        assertRentCompanyRecords(accrualRows, companyId);
+        validateRentalAccrualRows(accrualRows);
+        assertRentCompanyRecords(leaseRows, companyId);
+        assertRentCompanyRecords(propertyRows, companyId);
+        assertRentCompanyRecords(tenantRows, companyId);
+        assertRentLeaseRelations(leaseRows, propertyRows, tenantRows);
+        const leaseMap = new Map(leaseRows.map((row) => [row.id, row]));
+        if (accrualRows.some((row) =>
+          !leaseMap.has(row.lease_id) ||
+          leaseMap.get(row.lease_id)?.currency !== row.currency)) {
+          throw new Error("Kira tahakkukunun sözleşme veya para birimi doğrulanamadı.");
+        }
+        setAccruals(accrualRows);
+        setLeases(leaseRows);
+        setProperties(propertyRows);
+        setTenants(tenantRows);
+        setCanManage(managePermission.data === true);
+        setCanPost(postPermission.data === true);
+        if (uncertainWrite.current) setReviewLoaded(true);
 
       } catch {
         if (!cancelled) {
@@ -200,7 +210,7 @@ export default function RentAccrualManagement({
   }
 
   async function createAccrual() {
-    if (!canManage || saving || loading) return;
+    if (!canManage || saving || loading || operationBusy.current || uncertainWrite.current) return;
 
     setError("");
     setMessage("");
@@ -210,10 +220,11 @@ export default function RentAccrualManagement({
       return;
     }
 
+    operationBusy.current = true;
     setSaving(true);
 
     try {
-      const { error } = await supabase.rpc(
+      const { data, error } = await supabase.rpc(
         "create_rent_accrual",
         {
           p_company_id: companyId,
@@ -227,30 +238,36 @@ export default function RentAccrualManagement({
         return;
       }
 
+      requireRentOperationReceipt(data);
       setMessage("Taslak kira tahakkuku oluşturuldu.");
       setShowForm(false);
       setReload((r) => r + 1);
 
     } catch {
-      setError("Tahakkuk oluşturulamadı.");
+      uncertainWrite.current = true;
+      setNeedsReview(true);
+      setReviewLoaded(false);
+      setError("İşlem yanıtı belirsiz. Kayıtları yenileyip tahakkuku kontrol etmeden yeniden göndermeyin.");
     } finally {
+      operationBusy.current = false;
       setSaving(false);
     }
   }
 
   async function postAccrual(id: string) {
-    if (!canPost || saving || loading) return;
+    if (!canPost || saving || loading || operationBusy.current || uncertainWrite.current) return;
 
     if (!window.confirm(
       "Tahakkuk onaylanarak kesinleşmiş alacak kaydına dönüştürülecek. Onaylıyor musunuz?"
     )) return;
 
+    operationBusy.current = true;
     setSaving(true);
     setError("");
     setMessage("");
 
     try {
-      const { error } = await supabase.rpc(
+      const { data, error } = await supabase.rpc(
         "post_rent_accrual",
         {
           p_company_id: companyId,
@@ -263,18 +280,23 @@ export default function RentAccrualManagement({
         return;
       }
 
+      requireRentOperationReceipt(data);
       setMessage("Kira tahakkuku onaylandı.");
       setReload((r) => r + 1);
 
     } catch {
-      setError("Tahakkuk onaylanamadı.");
+      uncertainWrite.current = true;
+      setNeedsReview(true);
+      setReviewLoaded(false);
+      setError("İşlem yanıtı belirsiz. Kayıtları yenileyip tahakkuku kontrol etmeden yeniden göndermeyin.");
     } finally {
+      operationBusy.current = false;
       setSaving(false);
     }
   }
 
   async function cancelAccrual() {
-    if (!canManage || !cancelId || saving || loading) return;
+    if (!canManage || !cancelId || saving || loading || operationBusy.current || uncertainWrite.current) return;
 
     if (cancelReason.trim().length < 5) {
       setError("İptal gerekçesi belirtilmelidir.");
@@ -285,12 +307,13 @@ export default function RentAccrualManagement({
       return;
     }
 
+    operationBusy.current = true;
     setSaving(true);
     setError("");
     setMessage("");
 
     try {
-      const { error } = await supabase.rpc(
+      const { data, error } = await supabase.rpc(
         "cancel_rent_accrual",
         {
           p_company_id: companyId,
@@ -304,13 +327,18 @@ export default function RentAccrualManagement({
         return;
       }
 
+      requireRentOperationReceipt(data);
       setMessage("Taslak tahakkuk iptal edildi.");
       setCancelId(null);
       setReload((r) => r + 1);
 
     } catch {
-      setError("Tahakkuk iptal edilemedi.");
+      uncertainWrite.current = true;
+      setNeedsReview(true);
+      setReviewLoaded(false);
+      setError("İşlem yanıtı belirsiz. Kayıtları yenileyip tahakkuku kontrol etmeden yeniden göndermeyin.");
     } finally {
+      operationBusy.current = false;
       setSaving(false);
     }
   }
@@ -407,6 +435,32 @@ export default function RentAccrualManagement({
       {error && (
         <div className="bg-red-900/30 text-red-300 p-4 rounded-lg">
           {error}
+        </div>
+      )}
+
+      {needsReview && (
+        <div role="alert" className="rounded-lg border border-amber-500 bg-amber-950/30 p-4 space-y-2">
+          <p>Önceki tahakkuk işleminin sonucu belirsiz. Aynı işlemi tekrar göndermeyin.</p>
+          <button type="button" className={buttonClass}
+            disabled={saving || loading}
+            onClick={() => {
+              setReviewLoaded(false);
+              setReload((r) => r + 1);
+            }}>
+            Tahakkuk kayıtlarını yeniden yükle
+          </button>
+          {reviewLoaded && !loading && !error && (
+            <button type="button"
+              className="ml-2 rounded-lg border border-amber-400 px-4 py-2"
+              onClick={() => {
+                uncertainWrite.current = false;
+                setNeedsReview(false);
+                setReviewLoaded(false);
+                setError("");
+              }}>
+              Yenilenen tahakkukları kontrol ettim
+            </button>
+          )}
         </div>
       )}
 

@@ -3,22 +3,9 @@
 import { useEffect, useState } from "react";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
+import { validatePropertyInvestmentRows, type PropertyInvestmentSourceRow } from "../lib/property-investment-validation";
 
-type Investment = {
-  id: string;
-  code: string;
-  name: string;
-  acquisition_cost: string | null;
-  book_value: string | null;
-  market_value: string | null;
-  valuation_date: string | null;
-  annual_rent: string | null;
-  gross_yield: string | null;
-  gross_payback_years: string | null;
-  appreciation: string | null;
-  monthly_vacancy_cost: string | null;
-  portfolio_share: string | null;
-};
+type Investment = PropertyInvestmentSourceRow;
 
 const unavailable = "—";
 
@@ -45,6 +32,8 @@ function InvestmentTable({
     let active = true;
 
     async function load() {
+      setRows(null);
+      setError("");
       try {
         const result = await createClient().rpc(
           "get_property_investment_report",
@@ -62,9 +51,13 @@ function InvestmentTable({
           );
           return;
         }
-        setRows(result.data);
+        const todayIstanbul = new Intl.DateTimeFormat("sv-SE", {
+          timeZone: "Europe/Istanbul", year: "numeric",
+          month: "2-digit", day: "2-digit",
+        }).format(new Date());
+        setRows(validatePropertyInvestmentRows(result.data, todayIstanbul));
       } catch {
-        if (active) setError("Taşınmaz yatırım raporu yüklenemedi.");
+        if (active) setError("Taşınmaz yatırım verileri yüklenemedi veya mali hesapları doğrulanamadı.");
       }
     }
 

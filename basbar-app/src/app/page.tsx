@@ -7,8 +7,17 @@ import RealEstateManagement from "../components/RealEstateManagement";
 import ManagementReporting from "../components/ManagementReporting";
 import FinanceJournal from "../components/FinanceJournal";
 import CashAccounts from "../components/CashAccounts";
+import ChequePortfolio from "../components/ChequePortfolio";
+import ReceivedInstrumentDraft from "../components/ReceivedInstrumentDraft";
+import ReceivedInstrumentCustody from "../components/ReceivedInstrumentCustody";
 import CariHesaplar from "../components/CariHesaplar";
 import InvoiceCollections from "../components/InvoiceCollections";
+import ProjectCostWorkbench from "../components/ProjectCostWorkbench";
+import ProjectLedgerPanel from "../components/ProjectLedgerPanel";
+import DepartmentOperations from "../components/DepartmentOperations";
+import AbidinAgenda from "../components/AbidinAgenda";
+import CompanyFinancialSnapshot from "../components/CompanyFinancialSnapshot";
+import { isOperationsDepartment } from "../lib/department-operations";
 import {
   LayoutDashboard, Building2, Users, Receipt,
   Landmark, Wallet, House, HardHat,
@@ -31,7 +40,7 @@ import {
   { name: "Hukuk ve Sözleşmeler", icon: Scale, code: "HUK" },
   { name: "Analiz ve Raporlar", icon: ChartNoAxesCombined, code: "RPR" },
   { name: "ABİDİN", icon: Bot, code: "GM" },
-  { name: "Sistem Ayarları", icon: Settings, code: "BT" }
+  { name: "Bilgi Teknolojileri", icon: Settings, code: "BT" }
 ];
 
 type Company = {
@@ -75,6 +84,8 @@ export default function Home() {
   const company = companies.find(c => c.id === companyId);
   const membership = memberships.find(m => m.company_id === companyId);
   const role = membership ? roleNames[membership.role] || membership.role : "";
+  const companyAdmin = membership?.role === "owner" || membership?.role === "admin";
+  const activeDepartment = menus.find(menu => menu.name === active)?.code;
 
   useEffect(() => {
     let cancelled = false;
@@ -238,9 +249,10 @@ export default function Home() {
     !departmentError &&
     (
       departments.some(d => d.code === menu.code) ||
-      (["Finans ve Muhasebe", "Banka ve Kasa", "Cari Hesaplar", "Fatura ve Tahsilat"].includes(menu.name) &&
+      (companyAdmin && (isOperationsDepartment(menu.code) || menu.name === "ABİDİN")) ||
+      (["Finans ve Muhasebe", "Banka ve Kasa", "Çek ve Senet", "Cari Hesaplar", "Fatura ve Tahsilat", "Proje ve İnşaat"].includes(menu.name) &&
         (membership?.role === "owner" || membership?.role === "admin")) ||
-      (["Banka ve Kasa", "Cari Hesaplar", "Fatura ve Tahsilat"].includes(menu.name) &&
+      (["Banka ve Kasa", "Çek ve Senet", "Cari Hesaplar", "Fatura ve Tahsilat"].includes(menu.name) &&
         departments.some(d => d.code === "FIN")) ||
       (
         menu.name === "Şirket Yönetimi" &&
@@ -319,7 +331,7 @@ export default function Home() {
             </select>
 
             <div className="bg-[#141b25] text-white rounded-lg p-3">
-              2027
+              {new Intl.DateTimeFormat("tr-TR", { timeZone: "Europe/Istanbul", year: "numeric" }).format(new Date())}
             </div>
           </div>
         </header>
@@ -338,14 +350,29 @@ export default function Home() {
     key={companyId}
     companyId={companyId}
   />
+) : active === "Proje ve İnşaat" && companyId ? (
+  <div className="space-y-6" key={companyId}>
+    <ProjectLedgerPanel companyId={companyId} />
+    <ProjectCostWorkbench companyId={companyId} />
+  </div>
 ) : active === "Finans ve Muhasebe" && companyId ? (
   <FinanceJournal key={companyId} companyId={companyId} />
 ) : active === "Banka ve Kasa" && companyId ? (
   <CashAccounts key={companyId} companyId={companyId} />
+) : active === "Çek ve Senet" && companyId ? (
+  <div key={companyId} className="space-y-6">
+    <ChequePortfolio companyId={companyId} />
+    <ReceivedInstrumentCustody companyId={companyId} />
+    <ReceivedInstrumentDraft companyId={companyId} />
+  </div>
 ) : active === "Cari Hesaplar" && companyId ? (
   <CariHesaplar key={companyId} companyId={companyId} />
 ) : active === "Fatura ve Tahsilat" && companyId ? (
   <InvoiceCollections key={companyId} companyId={companyId} />
+) : isOperationsDepartment(activeDepartment) && companyId ? (
+  <DepartmentOperations key={companyId + ":" + activeDepartment} companyId={companyId} departmentCode={activeDepartment} />
+) : active === "ABİDİN" && companyId ? (
+  <AbidinAgenda key={companyId} companyId={companyId} />
 ) : active === "Analiz ve Raporlar" && companyId ? (
   <ManagementReporting
     key={companyId}
@@ -376,59 +403,7 @@ export default function Home() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-              {[
-                "Toplam Varlık",
-                "Toplam Alacak",
-                "Toplam Borç",
-                "Aylık Kira Geliri",
-                "Banka Bakiyesi",
-                "Kasa Bakiyesi"
-              ].map(item => (
-                <div key={item} className="bg-white border border-gray-200 rounded-xl p-6">
-                  <p className="text-gray-500 text-sm">{item}</p>
-                  <p className="text-3xl font-bold mt-4">—</p>
-                  <p className="text-xs text-gray-400 mt-3">
-                    Henüz veri bağlanmadı
-                  </p>
-                </div>
-              ))}
-            </div>
-
-            <div className="grid md:grid-cols-2 gap-5 mt-6">
-              <div className="bg-white rounded-xl border border-gray-200 p-6">
-                <h3 className="font-bold mb-4">
-                  Entegrasyon Merkezi
-                </h3>
-
-                {["Paraşüt API", "Supabase", "Banka Entegrasyonu", "ABİDİN"].map(item => (
-                  <div key={item} className="flex justify-between border-b py-3 text-sm">
-                    <span>{item}</span>
-                    <span className={item === "Supabase" ? "text-green-600" : "text-gray-500"}>
-                      {item === "Supabase" ? "Bağlı" : "Bekliyor"}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="bg-white rounded-xl border border-gray-200 p-6">
-                <h3 className="font-bold mb-4">
-                  Güvenlik Merkezi
-                </h3>
-
-                {[
-                  ["Kullanıcı Yetkilendirme", "Etkin"],
-                  ["Şirket Veri İzolasyonu", "Temel altyapı hazır"],
-                  ["Otomatik Yedekleme", "Kurulacak"],
-                  ["İşlem Kayıtları", "Temel altyapı hazır"]
-                ].map(([name, status]) => (
-                  <div key={name} className="flex justify-between border-b py-3 text-sm">
-                    <span>{name}</span>
-                    <span className="text-gray-500">{status}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            {companyId && <CompanyFinancialSnapshot key={companyId} companyId={companyId} />}
 
             <div className="bg-white rounded-xl border border-gray-200 p-6 mt-6">
               <h3 className="font-bold mb-4">
