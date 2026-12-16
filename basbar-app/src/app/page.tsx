@@ -19,6 +19,7 @@ import SystemReadiness from "../components/SystemReadiness";
 import PersonnelDirectory from "../components/PersonnelDirectory";
 import StockManagement from "../components/StockManagement";
 import ContractRegistry from "../components/ContractRegistry";
+import OfficialReview from "../components/OfficialReview";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import { LogOut, ChartNoAxesCombined } from "lucide-react";
@@ -343,6 +344,7 @@ export default function Home() {
   <CariHesaplarReadOnly key={companyId} companyId={companyId} />
 ) : active === "Genel Muhasebe" && companyId ? (
   <div className="space-y-6">
+    <OfficialReview key={"official-"+companyId} companyId={companyId} name={company?.name??""}/>
     <FinanceJournalReadOnly key={companyId} companyId={companyId} />
     <FinanceTrialBalanceReadOnly key={"mizan-" + companyId} companyId={companyId} />
   </div>
