@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { createClient } from "../lib/supabase/client";
 import CompanyManagement from "../components/CompanyManagement";
+import FinanceJournalReadOnly from "../components/FinanceJournalReadOnly";
 import RealEstateManagement from "../components/RealEstateManagement";
 import CompanyVehicleManagement from "../components/CompanyVehicleManagement";
 import {
@@ -329,6 +330,8 @@ export default function Home() {
   )?.role ?? ""}
   departmentCodes={departments.map(d => d.code)}
 />
+) : active === "Finans ve Muhasebe" && companyId ? (
+  <FinanceJournalReadOnly key={companyId} companyId={companyId} />
 ) : active === "Araçlar" && companyId ? (
   <CompanyVehicleManagement key={companyId} companyId={companyId}/>
 ) : active === "Gayrimenkul ve Kira" && companyId ? (
