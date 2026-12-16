@@ -6,7 +6,7 @@ import {
 } from "../lib/family-statement";
 import { formatMoney, type FamilyCurrency } from "../lib/family-finance";
 
-type Account={id:string;kind:"cash"|"bank"|"credit_card"|"loan"|"other";label:string;currency:FamilyCurrency;is_active:boolean};
+type Account={owner_person_id?:string|null;id:string;kind:"cash"|"bank"|"credit_card"|"loan"|"other";label:string;currency:FamilyCurrency;is_active:boolean};
 type Staged={account:Account;name:string;lines:FamilyStatementLine[]};
 const today=()=>new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Istanbul"}).format(new Date());
 const input="rounded-lg border border-slate-300 px-3 py-2 text-sm";
@@ -35,7 +35,7 @@ export default function FamilyStatementImportPanel({
   accountId:string;periodStart:string;periodEnd:string;refs:string[];cycle:1|3;
  }|null>(null);
  function coverage(){
-   if(!/^\\d{4}-\\d{2}$/.test(period))throw Error("Ekstrenin kapsadığı ilk ayı seçin.");
+   if(!/^\d{4}-\d{2}$/.test(period))throw Error("Ekstrenin kapsadığı ilk ayı seçin.");
    const start=period+"-01";
    const [y,m]=period.split("-").map(Number);
    if(m<1||m>12||y<2000)throw Error("Geçersiz ekstre dönemi");
@@ -59,7 +59,7 @@ export default function FamilyStatementImportPanel({
  const writeLock=useRef(false);
  const uncertain=useRef(false);
  const [uncertainState,setUncertainState]=useState(false);
- const usable=accounts.filter(a=>a.is_active&&(a.kind==="bank"||a.kind==="credit_card"));
+ const usable=accounts.filter(a=>!a.owner_person_id&&a.is_active&&(a.kind==="bank"||a.kind==="credit_card"));
  const selected=usable.find(a=>a.id===accountId);
  const safeStaged=staged?.account.id===selected?.id&&staged?.account.currency===selected?.currency?staged:null;
  async function selectCsv(e:ChangeEvent<HTMLInputElement>){
@@ -143,8 +143,8 @@ export default function FamilyStatementImportPanel({
    }finally{writeLock.current=false;setBusy(false);}
  }
  return <section className="space-y-3 rounded-xl border bg-white p-4">
-   <h3 className="text-lg font-semibold">Banka / kredi kartı CSV hareket aktarımı</h3>
-   <p className="text-xs text-slate-600">Dosya önce tarayıcıda incelenir. Onay verilirse hareketler seçili aileye kaydedilir.
+   <h3 className="text-lg font-semibold">Ortak hesaplar · CSV aktarımı</h3>
+   <p className="text-xs text-slate-600">Kişiye bağlı hesaplar için üye kartındaki üç aylık takibi kullanın. Dosya önce tarayıcıda incelenir. Onay verilirse hareketler seçili aileye kaydedilir.
      Tam kart numarası, CVV, şifre ve bankacılık oturum bilgisi yüklemeyin.
      CSV dosyasının kendisi sunucuya gönderilmez; sadece normalize edilmiş hareketler gönderilir.
      Banka için eksi tutar gider, artı tutar gelir; kart için artı tutar harcama,

@@ -73,6 +73,8 @@ export default function FamilyFinanceDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [personFilter,pickPerson]=useState("");
+  const [categoryFilter,pickCategory]=useState("");
   const [version, setVersion] = useState(0);
   const [month, setMonth] = useState(yyyymm);
   const [householdRefresh, setHouseholdRefresh] = useState(0);
@@ -117,21 +119,21 @@ export default function FamilyFinanceDashboard() {
       setError("");
       try {
         const [people, assets, accounts, obligations, transactions, access] = await Promise.all([
-          db.from("family_people").select("id,display_name,relationship")
+          db.from("family_people").select("id,display_name,relationship",{count:"exact"})
             .eq("household_id",householdId).order("display_name").limit(2000),
-          db.from("family_assets").select("id,label,category,owner_person_id,used_by_person_id,owner_name,used_by_name,location_or_plate,detail,currency,estimated_value::text,vehicle_brand,vehicle_model,vehicle_year,property_province,property_district,property_neighborhood,property_block,property_parcel,property_unit,property_floor,property_kind,apartment_type,erp_property_id,structured_at")
+          db.from("family_assets").select("id,label,category,owner_person_id,used_by_person_id,owner_name,used_by_name,location_or_plate,detail,currency,estimated_value::text,vehicle_brand,vehicle_model,vehicle_year,property_province,property_district,property_neighborhood,property_block,property_parcel,property_unit,property_floor,property_kind,apartment_type,erp_property_id,structured_at",{count:"exact"})
             .eq("household_id",householdId).order("label").limit(2000),
-          db.from("family_accounts").select("id,label,kind,owner_person_id,institution,currency,opening_balance::text,credit_limit::text,due_day,statement_day,is_active,statement_cycle_months")
+          db.from("family_accounts").select("id,label,kind,owner_person_id,institution,currency,opening_balance::text,credit_limit::text,due_day,statement_day,is_active,statement_cycle_months",{count:"exact"})
             .eq("household_id",householdId).order("label").limit(2000),
-          db.from("family_obligations").select("id,label,category,payer_person_id,asset_id,account_id,provider,currency,expected_amount::text,frequency,next_due_date,is_active")
+          db.from("family_obligations").select("id,label,category,payer_person_id,asset_id,account_id,provider,currency,expected_amount::text,frequency,next_due_date,is_active",{count:"exact"})
             .eq("household_id",householdId).order("next_due_date").limit(2000),
-          db.from("family_transactions").select("id,household_id,kind,person_id,account_id,obligation_id,asset_id,occurred_on,category,description,amount::text,currency,reverses_transaction_id")
+          db.from("family_transactions").select("id,household_id,kind,person_id,account_id,obligation_id,asset_id,occurred_on,category,description,amount::text,currency,reverses_transaction_id",{count:"exact"})
             .eq("household_id",householdId).order("occurred_on",{ascending:false}).limit(5000),
           db.rpc("family_can_access",{p_household_id:householdId,p_write:true}),
         ]);
         if (!active) return;
         const responses = [people,assets,accounts,obligations,transactions];
-        if (responses.some((r)=>r.error) || responses.slice(0,4).some((r)=>(r.data?.length ?? 0)>=2000) ||
+        if (responses.some((r)=>r.error||r.count!==r.data?.length) || responses.slice(0,4).some((r)=>(r.data?.length ?? 0)>=2000) ||
           (transactions.data?.length ?? 0)>=5000) {
           setError("Aile kayıtları yüklenemedi veya güvenli raporlama sınırına ulaşıldı. Eksik finansal toplam gösterilmiyor.");
           return;
@@ -270,6 +272,7 @@ export default function FamilyFinanceDashboard() {
   const accountNames=new Map(data.accounts.map((p)=>[p.id,p.label]));
   const obligationNames=new Map(data.obligations.map((p)=>[p.id,p.label]));
   const monthTx=data.transactions.filter((t)=>t.occurred_on.startsWith(month));
+  const filteredSpend=monthTx.filter(t=>t.kind==="expense"&&(!personFilter||t.person_id===personFilter)&&(!categoryFilter||t.category.trim()===categoryFilter));
   const categories=new Map<string,Record<FamilyCurrency,bigint>>();
   for(const t of monthTx) {
     if(t.kind!=="expense")continue;
@@ -312,7 +315,7 @@ export default function FamilyFinanceDashboard() {
     {!loading && <div className="flex flex-wrap items-end gap-3 rounded-xl border bg-white p-4">
       <Field label="Aile alanı">
         <select aria-label="Aile alanı" className={input} value={householdId} onChange={(e)=>{
-          setHouseholdId(e.target.value);setData(initialData);setReady(false);setError("");setMessage("");
+          pickPerson("");pickCategory("");setHouseholdId(e.target.value);setData(initialData);setReady(false);setError("");setMessage("");
         }}>
           {!householdId && <option value="">Aile seçin</option>}
           {households.map((h)=><option key={h.id} value={h.id}>{h.name}</option>)}
@@ -343,6 +346,28 @@ export default function FamilyFinanceDashboard() {
         <div className="flex flex-wrap items-end gap-3"><Caption>Hane finans özeti</Caption>
           <Field label="Rapor ayı"><input className={input} type="month" value={month} onChange={(e)=>setMonth(e.target.value)} max={yyyymm()}/></Field>
         </div>
+        {household?.owner_user_id===userId&&<section className="bg-white rounded-xl p-4 space-y-3">
+          <h3 className="font-bold">Üye harcamaları · {month}</h3>
+          <div className="flex flex-wrap gap-2">
+          <select className={input} aria-label="Harcamaları üyeye göre süz" value={personFilter} onChange={e=>pickPerson(e.target.value)}>
+            <option value="">Tüm üyeler</option>{data.people.map(p=><option key={p.id} value={p.id}>{p.display_name}</option>)}
+          </select>
+          <select className={input} aria-label="Harcama kategorisi" value={categoryFilter} onChange={e=>pickCategory(e.target.value)}>
+            <option value="">Tüm kategoriler</option>{Array.from(new Set(data.transactions.filter(t=>t.kind==="expense").map(t=>t.category.trim()))).map(v=><option key={v}>{v}</option>)}
+          </select>
+          <button className={button} onClick={()=>setVersion(n=>n+1)}>Kayıtları yenile</button></div>
+          {!filteredSpend.length&&<p>Bu seçimde harcama yok.</p>}
+          {currencies.map(c=>{
+           const rows=filteredSpend.filter(t=>t.currency===c);
+           const sum=(tx:Transaction[])=>formatMoney(tx.reduce((a,t)=>a+(t.reverses_transaction_id?-cents(t.amount):cents(t.amount)),BigInt(0)),c);
+           return rows.length?<details key={c}><summary className="cursor-pointer font-bold">{sum(rows)} · Üye dağılımını aç</summary>
+           {Array.from(new Set(rows.map(t=>t.person_id))).map(id=>{
+            const tx=rows.filter(t=>t.person_id===id);
+            return <details className="p-2 border-b" key={id??"shared"}><summary className="cursor-pointer">{data.people.find(p=>p.id===id)?.display_name??"Ortak"} · {sum(tx)}</summary>
+             {tx.map(t=><p className="text-sm pl-3 py-1" key={t.id}>{t.occurred_on} · {accountNames.get(t.account_id??"")??"—"} · {t.category} · {t.description} · {sum([t])}</p>)}
+            </details>})}</details>:null;
+          })}
+        </section>}
         {summary && <div className="grid gap-3 md:grid-cols-3">
           {currencies.map((currency)=><div className="rounded-xl border bg-white p-4" key={currency}>
             <strong>{currency}</strong>

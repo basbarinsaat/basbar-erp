@@ -1,4 +1,5 @@
 "use client";
+import QuarterReview from "./QuarterReview";
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
 type Person = { id: string; display_name: string; relationship: string };
@@ -408,6 +409,7 @@ function Profile({
               <button className={button}>Harcama ekle</button>
             </form>
           )}
+          <QuarterReview person={person} accounts={activity.accounts} owner={owner}/>
           <h3 className="font-semibold">Son 100 hareket</h3>
           {activity.transactions.map((t, i) => (
             <div key={i} className="flex flex-wrap gap-2 border-b py-1">
