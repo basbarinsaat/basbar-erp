@@ -601,7 +601,7 @@ export default function FinanceFlow({
                   ))}
                   {d.payments.map((p, i) => (
                     <p key={i} className="text-emerald-800">
-                      {p.day} · {p.cash} · {p.reference} ·{" "}
+                      {p.day} · {p.noncash ? "Ciro ile mahsup" : p.cash} · {p.reference} ·{" "}
                       {purchase(d) ? "Ödendi" : "Tahsil edildi"} ·{" "}
                       {fmt(minor(p.amount))}
                     </p>

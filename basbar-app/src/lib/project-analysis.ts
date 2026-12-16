@@ -125,7 +125,7 @@ export function entryProject(data:Book,e:Entry){
  return unassignedProject;
 }
 export const cols = [
-  ["Tarih", "Belge", "Cari", "Tür", "Alış", "Satış", "Ödenen", "Kalan"],
+  ["Tarih", "Belge", "Cari", "Tür", "Alış", "Satış", "Ödenen", "Kalan", "Ciro ile mahsup"],
   ["Tarih", "Belge", "Cari", "İşlem", "Yöntem", "Tahsilat", "Ödeme"],
   [
     "İşlem",
@@ -242,15 +242,24 @@ export function analyze(
     );
   }
   const reserved = new Map<string, number>();
+  const offsets = new Set(data.linked.filter(b => b.endorsement && b.payment).map(b => b.payment!));
   for (const b of data.linked) {
     if (
       b.currency !== currency ||
-      !matches(b.project) ||
+
       b.issued > to ||
       !entries.some((e) => e.invoice === b.invoice)
     )
       continue;
     const pay = byId.get(b.payment || "");
+    if (pay && b.endorsement) {
+      if (matches(b.endorsement.project))
+        instrument(b.id,pay.day,b.ref,b.endorsement.party,b.instrument,"",b.due,true,cents(b.amount),"endorse");
+      else if (matches(b.project) && within(b.issued))
+        add(2,b.id,b.issued,[b.ref,name(b.party),b.instrument==="cheque"?"Çek":"Senet","",b.due,cents(b.amount),0,"Başka projede ciro edildi"],[]);
+      continue;
+    }
+    if (!matches(b.project)) continue;
     if (!pay)
       reserved.set(
         b.invoice!,
@@ -305,6 +314,7 @@ export function analyze(
     entries.map((e) => data.meta[e.id]?.parent).filter(Boolean),
   );
   for (const e of entries) {
+    if (offsets.has(e.id)) continue;
     const m = data.meta[e.id],
       kind = m?.kind || e.kind;
     const shares = data.shares.filter((s) => s.id === e.id);
@@ -337,6 +347,7 @@ export function analyze(
       const paid = alloc
         .filter((a) => a.invoice === e.invoice)
         .reduce((s, a) => s + cents(a.amount), 0);
+      const offset = alloc.filter(a => a.invoice === e.invoice && offsets.has(a.payment)).reduce((sum,a)=>sum+cents(a.amount),0);
       const rest = (ret ? -v : v) - paid;
       if (within(e.day) || rest)
         add(
@@ -349,8 +360,9 @@ export function analyze(
             title,
             buy ? (ret ? -v : v) : 0,
             buy ? 0 : ret ? -v : v,
-            paid,
+            paid - offset,
             rest,
+            offset,
           ],
           [
             [buy ? 0 : 1, within(e.day) ? (ret ? -v : v) : 0],
@@ -452,7 +464,7 @@ export function analyze(
         doc.id,
         doc.document_date,
         bill
-          ? [doc.reference, "", labels.invoice, v, 0, paid, v - paid]
+          ? [doc.reference, "", labels.invoice, v, 0, paid, v - paid, 0]
           : ["", labels[doc.kind], doc.description, 0, v, doc.reference, ""],
         [
           [bill ? 0 : 12, within(doc.document_date) ? v : 0],

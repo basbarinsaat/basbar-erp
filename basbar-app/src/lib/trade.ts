@@ -128,6 +128,7 @@ export type Bill = {
   project: string | null;
   actor: string;
   settled: string;
+  endorsement?: { project: string | null; party: string; invoice: string | null };
 };
 export type Data = {
   write: boolean;
@@ -178,6 +179,10 @@ export function extraFlows(
     else if (ev.status === "endorse") amounts[8] += v;
     else if (["held", "bank", "pledge", "bounce"].includes(ev.status))
       amounts[(b.instrument === "cheque" ? 4 : 6) + i] += v;
+  }
+  for (const b of data.linked) {
+    if (!b.endorsement || b.currency !== currency || !matches(b.endorsement.project) || (party && party !== b.endorsement.party)) continue;
+    if (entries.some(e => e.id === b.payment && !reversed.has(e.id))) amounts[8] += Math.round(b.amount * 100);
   }
   return amounts.map((v) => BigInt(v));
 }
