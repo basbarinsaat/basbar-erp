@@ -82,6 +82,7 @@ export function summarizeProjectCosts(
 
   const warnings: string[] = [];
   const documentIds = new Set<string>();
+  const documentReferences = new Set<string>();
   const activeDocuments = documents.filter((doc) => {
     if (!doc.id?.trim() || !doc.reference?.trim() ||
         !["invoice", "approved_work", "cash_expense"].includes(doc.kind) ||
@@ -89,7 +90,12 @@ export function summarizeProjectCosts(
       throw new Error("Maliyet belgesi kimliği, türü veya tarihi geçersiz.");
     }
     if (documentIds.has(doc.id)) throw new Error("Maliyet kayıt kimliği tekrarlanıyor.");
+    const documentReference = doc.reference.trim();
+    if (documentReferences.has(documentReference)) {
+      throw new Error("Maliyet belge numarası tekrarlanıyor.");
+    }
     documentIds.add(doc.id);
+    documentReferences.add(documentReference);
     amountInCents(doc.amount);
     return doc.date <= asOf;
   });
@@ -121,6 +127,7 @@ export function summarizeProjectCosts(
   let chequeDueAfter90Cents = BigInt(0);
   let unmatchedCents = BigInt(0);
   const seenPaymentIds = new Set<string>();
+  const paymentReferences = new Set<string>();
 
   for (const payment of payments) {
     if (!payment.id?.trim() || !payment.reference?.trim() ||
@@ -129,7 +136,12 @@ export function summarizeProjectCosts(
       throw new Error("Ödeme kimliği, türü veya tarihi geçersiz.");
     }
     if (seenPaymentIds.has(payment.id)) throw new Error("Ödeme kimliği tekrarlanıyor.");
+    const paymentReference = payment.reference.trim();
+    if (paymentReferences.has(paymentReference)) {
+      throw new Error("Ödeme veya çek referansı tekrarlanıyor.");
+    }
     seenPaymentIds.add(payment.id);
+    paymentReferences.add(paymentReference);
     const cents = amountInCents(payment.amount);
     if (payment.kind === "cheque") {
       if (!payment.dueDate || !isValidIsoDate(payment.dueDate) ||
