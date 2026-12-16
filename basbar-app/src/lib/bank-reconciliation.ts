@@ -77,10 +77,15 @@ function normalizedReference(s: string) {
 function referenceFound(payment: ReconcilePayment, bank: StatementRow) {
   const candidate = normalizedReference(payment.reference);
   if (candidate.length < 6) return false;
-  const statement = normalizedReference(
-    bank.reference + " " + bank.description,
-  );
-  return statement.includes(candidate);
+  // Do not equate a reference to a *substring* of another identifier:
+  // CEK-000001 must not be treated as CEK-0000012. Each space-delimited
+  // reference token is compared after punctuation/diacritic normalization.
+  // Unrecognized spacing is deliberately downgraded to human review.
+  const tokens = (bank.reference + " " + bank.description)
+    .split(/\\s+/u)
+    .map(normalizedReference)
+    .filter(Boolean);
+  return tokens.includes(candidate);
 }
 
 /**
