@@ -3,6 +3,7 @@ export type Row = {
   id: string;
   cells: (string | number)[];
   tone?: string;
+  excluded?: boolean;
   day?: string;
   project?: string;
   group?: string;
@@ -21,7 +22,12 @@ export function download(name: string, blob: Blob) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
-function excel(rows: Row[], cols: string[], title: string, footer: string) {
+export function excel(
+  rows: Row[],
+  cols: string[],
+  title: string,
+  footer: string,
+) {
   const xml = (s: string) =>
     s
       .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "")
@@ -158,9 +164,11 @@ export default function Grid({
     };
   }, [menu]);
   const sum = (i: number) =>
-    shown.reduce((a, r) => a + Number(r.cells[i] || 0), 0);
+    shown.reduce((a, r) => a + (r.excluded ? 0 : Number(r.cells[i] || 0)), 0);
   const footer = [
-    shown.length + " kayıt",
+    shown.length +
+      " kayıt" +
+      (shown.some((r) => r.excluded) ? " · İptaller hariç" : ""),
     ...totals.map((i) => cols[i] + " " + money(sum(i))),
     ...(ledger
       ? [

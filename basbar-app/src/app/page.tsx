@@ -23,6 +23,7 @@ import SystemReadiness from "../components/SystemReadiness";
 import PersonnelDirectory from "../components/PersonnelDirectory";
 import StockManagement from "../components/StockManagement";
 import ContractRegistry from "../components/ContractRegistry";
+import MoneyDesk from "../components/MoneyDesk";
 import FinanceFlow from "../components/FinanceFlow";
 import OfficialReview from "../components/OfficialReview";
 import RealEstateManagement from "../components/RealEstateManagement";
@@ -37,6 +38,7 @@ const menus = [
   { name: "Fatura Yönetimi", tile: 4, code: "FAT" },
   { name: "Çek ve Senet", tile: 5, code: "CEK" },
   { name: "Banka ve Kasa", tile: 6, code: "BNK" },
+  { name: "Gelir ve Gider Yönetimi", tile: 12, code: "FIN" },
   { name: "Personel Yönetimi", tile: 7, code: "IK" },
   { name: "Proje Yönetimi", tile: 8, code: "PRJ" },
   { name: "Gayrimenkul ve Kira", tile: 9, code: "GYM" },
@@ -90,6 +92,7 @@ export default function Home() {
   const [logoutError, setLogoutError] = useState("");
 
   const desk=["Cari Hesaplar","Fatura Yönetimi","Çek ve Senet"].indexOf(active);
+  const area=["Banka ve Kasa","Proje Yönetimi","Gelir ve Gider Yönetimi"].indexOf(active);
   const company = companies.find(c => c.id === companyId);
   const membership = memberships.find(m => m.company_id === companyId);
   const role = membership ? roleNames[membership.role] || membership.role : "";
@@ -219,7 +222,7 @@ export default function Home() {
 
   if (error || companies.length === 0) {
     return (
-      <div data-desk={desk>=0} className="min-h-screen bg-[#f4f5f7] flex items-center justify-center">
+      <div data-desk={desk>=0||area>=0} className="min-h-screen bg-[#f4f5f7] flex items-center justify-center">
         <div className="bg-white border rounded-xl p-8 text-center">
           <h1 className="text-xl font-bold">Erişim Kontrolü</h1>
           <p className="mt-4">
@@ -239,7 +242,7 @@ export default function Home() {
   }
 
   return (
-    <div data-desk={desk>=0} className="min-h-screen bg-[#f4f5f7] text-[#17212e]">
+    <div data-desk={desk>=0||area>=0} className="min-h-screen bg-[#f4f5f7] text-[#17212e]">
       <header className="flex flex-wrap gap-4 items-center justify-between bg-[#111e30] text-white px-5 py-4 border-b-2 border-[#c9a66b]">
         <div className="font-semibold tracking-widest"><span className="text-[#e7c589] font-serif text-xl">BAŞBAR</span> DİJİTAL YAZILIM</div>
         <div className="flex flex-wrap items-center gap-4 text-sm">
@@ -319,9 +322,11 @@ export default function Home() {
           <ChequeReviewWorkspace companyId={companyId}/></>}
         </TradeDesk>}
         {companyId&&active==="Sistem Ayarları"&&<Connections company={companyId}/>}
-        {companyId && ["Banka ve Kasa","Proje Yönetimi","Genel Muhasebe"].includes(active)&&
+        {companyId && ["Genel Muhasebe"].includes(active)&&
           <FinanceFlow key={companyId+active} section={active} company={companyId} changed={()=>refreshJournal(n=>n+1)}/>}
-                {desk>=0?null:active === "Şirket Yönetimi" && companyId ? (
+                {desk>=0?null:area>=0&&companyId?<MoneyDesk key={companyId+active} company={companyId} name={company?.name??""} area={area} exit={()=>setActive("Yönetim Paneli")}>{area!==2&&<>
+          <FinanceFlow section={active} company={companyId} changed={()=>refreshJournal(n=>n+1)}/>
+          {area===0?<BankCashReadOnly key={companyId+journalRevision} companyId={companyId}/>:<ProjectCostWorkspace companyId={companyId}/>}</>}</MoneyDesk>:active === "Şirket Yönetimi" && companyId ? (
   <CompanyManagement
   key={companyId}
   companyId={companyId}

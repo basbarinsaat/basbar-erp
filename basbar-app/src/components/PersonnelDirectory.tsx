@@ -1,5 +1,6 @@
 "use client";
 
+import MoneyDesk from "./MoneyDesk";
 import Payroll from "./Payroll";
 import { useEffect, useState, type FormEvent } from "react";
 import { createClient } from "../lib/supabase/client";
@@ -144,7 +145,10 @@ export default function PersonnelDirectory({companyId}:{companyId:string}) {
     [e.employee_code,e.full_name,e.job_title].join(" ").toLocaleLowerCase("tr-TR")
       .includes(search.toLocaleLowerCase("tr-TR").trim()));
   const editing=employees?.find(e=>e.id===editId);
+  const [pane,show]=useState(0);
   return <section className="space-y-5 rounded-xl border bg-white p-6">
+    <nav className="flex gap-2 flex-wrap">{["Personel Kartları","Personel Hareketleri","İzin Hareketleri","Puantaj","Maaş ve Bordro","Personel Raporları","Proje dağılımı"].map((s,i)=><button key={s} className={pane===i?"bg-slate-900 text-white p-2":"border p-2"} onClick={()=>show(i)}>{s}</button>)}</nav>
+    {canWrite&&pane===6&&<div style={{height:"65vh",display:"flex"}}><MoneyDesk company={companyId} name="Personel" area={3} exit={()=>show(0)}/></div>}
     <div><h2 className="text-xl font-bold">Personel Yönetimi · Personel Kartları</h2>
       <p className="mt-2 text-sm text-gray-600">
         Şirket bazlı personel sicili. ERP giriş kullanıcılarından ayrıdır;
@@ -155,7 +159,7 @@ export default function PersonnelDirectory({companyId}:{companyId:string}) {
     {notice&&<p role="status" className="text-green-800">{notice}</p>}
     {!employees&&!error?<p>Yetkili personel kartları yükleniyor…</p>:
      employees&&<>
-      {canWrite&&<Payroll company={companyId} people={employees} today={today}/>}
+      {canWrite&&<Payroll key={pane} pane={pane} company={companyId} people={employees} today={today}/>}
       <div className="flex flex-wrap gap-3 items-end">
         <label className="grid gap-1 text-sm">Ara
           <input className="rounded-lg border p-2" value={search} onChange={e=>setSearch(e.target.value)} placeholder="Ad, sicil, görev"/></label>
