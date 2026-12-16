@@ -36,6 +36,8 @@ export type Line = {
   price: string;
   vat: string;
   discount: string;
+  excise?: string;
+  tenths?: string;
 };
 export function blank(): Line {
   return {
@@ -65,8 +67,15 @@ export function calc(l: Line) {
   const base =
     (scaled(l.qty, 3) * scaled(l.price, 4) + BigInt(50000)) / BigInt(100000);
   const discount = round(base * scaled(l.discount, 2)),
-    vat = round((base - discount) * scaled(l.vat, 2));
-  return [base, discount, vat, base - discount + vat].map(Number);
+    excise = /^\d*([.,]\d{0,2})?$/.test(l.excise || "") ? scaled(l.excise || "", 2) : BigInt(0),
+    vat = round((base - discount + excise) * scaled(l.vat, 2));
+  return [base, discount, vat, base - discount + excise + vat].map(Number);
+}
+export function withholding(l: Line) {
+  const fraction = Number(l.tenths || 0);
+  return Number.isInteger(fraction) && fraction >= 0 && fraction <= 10
+    ? Number((BigInt(calc(l)[2]) * BigInt(fraction) + BigInt(5)) / BigInt(10))
+    : 0;
 }
 export type Entry = {
   id: string;
@@ -85,7 +94,11 @@ export type Entry = {
   paid: number;
   due: string;
   reverses: string;
+  taxSource?: string;
+  taxSettlement?: string;
   details?: {
+    excise?: number;
+    withheld?: number;
     lines?: Line[];
     subtotal: number;
     discount: number;
@@ -163,9 +176,9 @@ export function extraFlows(
     )
       continue;
     const v = minorAmount(e);
-    if (e.kind === "return_out") amounts[0] -= v;
-    if (e.kind === "return_in") amounts[1] -= v;
-    if (e.kind === "pay") amounts[2] += v;
+    if (e.kind === "return_out") amounts[0] -= v + Math.round((e.details?.withheld || 0)*100);
+    if (e.kind === "return_in") amounts[1] -= v + Math.round((e.details?.withheld || 0)*100);
+    if (e.kind === "pay" || e.taxSettlement) amounts[2] += v;
     if (e.kind === "collect") amounts[3] += v;
   }
   for (const b of data.bills) {

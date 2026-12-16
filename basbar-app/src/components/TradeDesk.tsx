@@ -7,6 +7,7 @@ import {
   stages,
   blank,
   calc,
+  withholding,
   minorAmount,
   keyOf,
   type Fields,
@@ -481,7 +482,7 @@ export default function TradeDesk({
           d ? Math.round(d.subtotal * 100) : v,
           d ? Math.round(d.discount * 100) : "—",
           d ? Math.round(d.vat * 100) : "—",
-          v,
+          v + Math.round((d?.withheld || 0)*100),
           project(e.project),
           dateTR(e.due || d?.due),
           entries.some((x) => x.reverses === e.id)
@@ -585,6 +586,11 @@ export default function TradeDesk({
     if (action === "edit" || action === "archive")
       Object.assign(base, party(key), { ref: key });
     if (action === "move" && tab === 1 && filterCode) base.party = filterCode;
+    if (action === "taxpay") {
+      const invoice = doc(key);
+      const paid = entries.filter(e=>e.taxSettlement===key && !entries.some(r=>r.reverses===e.id)).reduce((s,e)=>s+minorAmount(e),0);
+      Object.assign(base,{id:key,amount:((Math.round((invoice?.details?.withheld || 0)*100)-paid)/100).toFixed(2)});
+    }
     if (action === "create") base.kind = "customer";
     if (action === "invoice") {
       const candidates = data.accounts.filter(
@@ -644,6 +650,8 @@ export default function TradeDesk({
     (s, l) => calc(l).map((v, i) => v + s[i]),
     [0, 0, 0, 0],
   );
+  const withheld = used.reduce((sum,l)=>sum+withholding(l),0);
+  const excise = sums[3] - sums[0] + sums[1] - sums[2];
   async function save() {
     if (!op || saving.current || !data.write || picker) return;
     if (["invoice", "move", "bill", "status"].includes(op) && !f.project) {
@@ -670,12 +678,15 @@ export default function TradeDesk({
           used.some((l) => !l.vat || !l.price || (!service && !l.id))
         )
           throw Error("Kalem, fiyat ve KDV alanlarını tamamlayın.");
-        b.amount = (sums[3] / 100).toFixed(2);
+        if (used.some(l=>!/^\d{1,12}([.,]\d{1,2})?$/.test(l.excise || "0") || !/^(10|[0-9])$/.test(l.tenths || "0"))) throw Error("Satır ÖTV tutarını ve tevkifat payını (0–10) kontrol edin.");
+        if(withheld && !f.taxAccount) throw Error("Tevkifat hesabı seçin.");
+        b.amount = ((sums[3] - withheld) / 100).toFixed(2);
         b.lines = used.map((l) => ({
           ...l,
           qty: l.qty.replace(",", "."),
           price: l.price.replace(",", "."),
           vat: l.vat.replace(",", "."),
+          excise: (l.excise || "0").replace(",", "."),
           discount: l.discount.replace(",", "."),
         }));
         if (files.reduce((s, x) => s + x.size, 0) > 3000000)
@@ -1255,7 +1266,9 @@ export default function TradeDesk({
                             "Birim",
                             "Fiyat",
                             "İskonto %",
+                            "ÖTV",
                             "KDV %",
+                            "Tevkifat",
                             "Toplam",
                           ].map((s) => (
                             <th key={s}>{s}</th>
@@ -1273,7 +1286,9 @@ export default function TradeDesk({
                               l.unit,
                               l.price,
                               l.discount,
+                              l.excise || "0",
                               l.vat,
+                              money(withholding(l)),
                               money(calc(l)[3]),
                             ].map((v, j) => (
                               <td key={j}>{v}</td>
@@ -1286,6 +1301,8 @@ export default function TradeDesk({
                       İskonto {money(Math.round(entry.details.discount * 100))}{" "}
                       · KDV {money(Math.round(entry.details.vat * 100))}
                     </p>
+                    {!!(entry.details.excise || entry.details.withheld) && <p>ÖTV {money(Math.round((entry.details.excise||0)*100))} · Tevkifat {money(Math.round((entry.details.withheld || 0)*100))} · Cari tutarı {money(minorAmount(entry))}</p>}
+                    {data.write && ["purchase","service_in"].includes(entry.kind) && !!entry.details.withheld && !entries.some(e=>e.reverses===entry.id) && <button onClick={()=>{view("");start("taxpay",entry.id);}}>Tevkifat ödemesi gir</button>}
                     {entry.details.attachments > 0 && (
                       <button onClick={() => filesFor(source)}>
                         Ekleri indir ({entry.details.attachments})
@@ -1322,6 +1339,7 @@ export default function TradeDesk({
                 bill: kinds[kind],
                 status: label + " Durumu",
                 revise: "Belge düzelt",
+                taxpay: "KDV tevkifatı ödemesi",
               } as Fields
             )[op] +
             "  ·  " +
@@ -1341,6 +1359,7 @@ export default function TradeDesk({
             </div>
           )}
           <div className="trade-fields">
+            {op === "taxpay" && <>{header}{input("amount","Ödeme tutarı")}{dropdown("other","Ödemenin çıktığı hesap",accounts("bank","cash"))}</>}
             {op === "archive" && (
               <p>
                 {f.name} kartı hareket yoksa pasife alınacak. Onaylamak için
@@ -1405,6 +1424,7 @@ export default function TradeDesk({
                   {input("priceType", "Fiyat türü", "text", true)}
                   {desc}
                   {input("special", "Özel kod")}
+                  {withheld > 0 && dropdown("taxAccount","Tevkifat hesabı",accounts(["purchase","service_in","return_out"].includes(f.kind)?"liability":"asset"))}
                 </>
               ))}
             {op === "move" && (
@@ -1469,6 +1489,8 @@ export default function TradeDesk({
                           ...f,
                           kind: k,
                           other: "",
+                          destination: "",
+                          project: current.invoice && k !== "endorse" ? keyOf(current.project) : f.project,
                           description:
                             current.ref +
                             " · " +
@@ -1532,8 +1554,10 @@ export default function TradeDesk({
                         "Ara tutar",
                         "İsk. %",
                         "İskonto",
+                        "Satır ÖTV tutarı",
                         "KDV %",
                         "KDV tutarı",
+                        "Tevkifat (…/10)",
                         "Tutar",
                         "",
                       ].map((s) => (
@@ -1554,7 +1578,7 @@ export default function TradeDesk({
                                 ? k
                                 : undefined
                             }
-                            value={l[k]}
+                            value={l[k] ?? ""}
                             onFocus={() => mark(i)}
                             onChange={(e) => changeLine(i, k, e.target.value)}
                           />
@@ -1571,8 +1595,10 @@ export default function TradeDesk({
                           <td>{money(values[0])}</td>
                           {cell("discount")}
                           <td>{money(values[1])}</td>
+                          {cell("excise")}
                           {cell("vat")}
                           <td>{money(values[2])}</td>
+                          {cell("tenths")}
                           <td>{money(values[3])}</td>
                           <td>
                             <button
@@ -1618,11 +1644,11 @@ export default function TradeDesk({
                 <div>
                   Ara toplam {money(sums[0])} · İskonto {money(sums[1])}
                   <br />
-                  ÖTV — · KDV tevkifatı —<br />
-                  KDV matrahı {money(sums[0] - sums[1])} · KDV {money(sums[2])}
+                  ÖTV {money(excise)} · KDV tevkifatı {money(withheld)}<br />
+                  KDV matrahı {money(sums[0] - sums[1] + excise)} · KDV {money(sums[2])}
                   <br />
                   <strong>
-                    Genel toplam {money(sums[3])} {currency}
+                    Genel toplam {money(sums[3])} {currency}<br/>Cari tutarı {money(sums[3]-withheld)} {currency}
                   </strong>
                 </div>
               </div>

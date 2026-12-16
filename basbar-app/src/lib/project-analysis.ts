@@ -108,6 +108,7 @@ export const buckets = [
   "Bekleyen tahsilatlar",
   "Proje kârı / zararı",
   "Net nakit durumu",
+  "Ödenecek KDV tevkifatı",
 ];
 export const cents = (x: number | string) => {
   const v = Math.round(Number(x) * 100);
@@ -121,7 +122,7 @@ export function entryProject(data:Book,e:Entry){
  const m=data.meta[e.id];
  if(m)return projectKey(m.project);
  if(e.project)return e.project;
- if(e.kind||e.bill)return "general";
+ if(e.kind||e.bill||e.taxSettlement||e.taxSource)return "general";
  return unassignedProject;
 }
 export const cols = [
@@ -180,7 +181,7 @@ export function analyze(
     for (const [i, n] of parts) v[i] += n;
     v[18] = v[0] + v[12];
     v[19] = v[2];
-    v[20] = v[14] + v[6] + v[10];
+    v[20] = v[14] + v[6] + v[10] + v[26];
     v[21] = v[1];
     v[22] = v[3];
     v[23] = v[15] + v[7] + v[11];
@@ -241,6 +242,9 @@ export function analyze(
           : [],
     );
   }
+  const taxPayments = new Map<string, number>();
+  for (const e of entries) if (e.taxSettlement)
+    taxPayments.set(e.taxSettlement, (taxPayments.get(e.taxSettlement) || 0) + cents(e.amount));
   const reserved = new Map<string, number>();
   const offsets = new Set(data.linked.filter(b => b.endorsement && b.payment).map(b => b.payment!));
   for (const b of data.linked) {
@@ -349,7 +353,10 @@ export function analyze(
         .reduce((s, a) => s + cents(a.amount), 0);
       const offset = alloc.filter(a => a.invoice === e.invoice && offsets.has(a.payment)).reduce((sum,a)=>sum+cents(a.amount),0);
       const rest = (ret ? -v : v) - paid;
-      if (within(e.day) || rest)
+      const withheld = cents(e.details?.withheld || 0);
+      const taxOpen = buy ? (ret ? -withheld : withheld) - (taxPayments.get(e.id) || 0) : 0;
+      const gross = v + withheld;
+      if (within(e.day) || rest || taxOpen)
         add(
           0,
           e.id,
@@ -358,14 +365,15 @@ export function analyze(
             e.ref,
             party,
             title,
-            buy ? (ret ? -v : v) : 0,
-            buy ? 0 : ret ? -v : v,
+            buy ? (ret ? -gross : gross) : 0,
+            buy ? 0 : ret ? -gross : gross,
             paid - offset,
             rest,
             offset,
           ],
           [
-            [buy ? 0 : 1, within(e.day) ? (ret ? -v : v) : 0],
+            [26,taxOpen],
+            [buy ? 0 : 1, within(e.day) ? (ret ? -gross : gross) : 0],
             [buy ? 14 : 15, rest - (reserved.get(e.invoice || "") || 0)],
           ],
         );
@@ -410,7 +418,7 @@ export function analyze(
     const account = incoming ? e.dr : e.cr;
     const unlinked =
       outgoing &&
-      !m?.parent &&
+      !m?.parent && !e.taxSettlement &&
       !instruments.has(e.id) &&
       !alloc.some((a) => a.payment === e.id) &&
       !["expense", "fee", "close", "salary_payment", "extra", "bonus"].includes(
