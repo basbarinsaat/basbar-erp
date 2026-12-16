@@ -92,6 +92,10 @@ for migration in \
   20261209194757_add_finance_counterparties.sql \
   20261209195802_add_finance_invoice_tracking.sql \
   20261210151735_initialize_finance_cash_control_accounts_atomically.sql \
+  20261210151817_add_construction_project_cost_ledger.sql \
+  20261210151821_add_bank_statement_import_ledger.sql \
+  20261210151825_add_cheque_match_review_queue.sql \
+  20261211081838_add_received_instrument_custody_unverified.sql \
   20261211082347_expand_existing_finance_invoice_overview.sql \
   20261211082537_version_invoice_overview_source_limit.sql; do
   sql --single-transaction -f - < "$migrations/$migration"
@@ -104,7 +108,8 @@ sql --single-transaction -f - < "$migrations/20261215145914_add_finance_invoice_
 for scenario in finance_journal finance_journal_reversals finance_account_plan finance_trial_balance \
   finance_income_report finance_cash_accounts finance_cash_control_atomic finance_counterparties \
   finance_counterparty_statement finance_monthly_budget finance_invoices finance_invoice_limit_upgrade \
-  department_operations; do
+  construction_project_cost_ledger finance_bank_statement_imports project_cheque_match_reviews \
+  received_instrument_custody department_operations; do
   sql -f - < "$repo/supabase/tests/$scenario.sql"
   printf 'PASS PostgreSQL 17 %s\n' "$scenario"
 done
