@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import FinanceIncomeReport from "./FinanceIncomeReport";
+import FinanceMonthlyBudget from "./FinanceMonthlyBudget";
 import { formatDecimalCurrency } from "../lib/rent-receivable-horizons";
 import { createClient } from "../lib/supabase/client";
 import {
@@ -235,6 +236,7 @@ function FinanceTrialBalanceInner({
         start={period.start}
         end={period.end}
       />
+      <FinanceMonthlyBudget key={companyId + "|" + currency} companyId={companyId} currency={currency} />
     </section>
   );
 }
