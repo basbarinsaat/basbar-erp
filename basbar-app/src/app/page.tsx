@@ -1,5 +1,6 @@
 "use client";
 
+import AbidinBrief from "../components/AbidinBrief";
 import Connections from "../components/Connections";
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -324,7 +325,7 @@ export default function Home() {
       <Link className="inline-block rounded-lg bg-slate-900 px-5 py-3 text-white" href="/family">Aile Alanım →</Link>}
   </section>
 ) : active === "ABİDİN" ? (
-  <p>Asistan bağlantısı henüz etkinleştirilmedi.</p>
+  <AbidinBrief key={companyId} company={companyId} open={setActive}/>
 ) : active === "Hukuk ve Sözleşmeler" && companyId ? (
   <ContractRegistry key={companyId} companyId={companyId} />
 ) : active === "Stok Yönetimi" && companyId ? (
