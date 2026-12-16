@@ -10,6 +10,7 @@ import {
   withholding,
   minorAmount,
   keyOf,
+  linkedBill,
   type Fields,
   type Line,
   type Data,
@@ -69,39 +70,6 @@ function statusName(k: string, out: boolean) {
     : out && k === "held"
       ? "Ödeme bekliyor"
       : stages[k];
-}
-function linkedBill(b: Bill, data: Data) {
-  const pay = data.journal.find((e) => e.id === b.payment);
-  const reversal=pay&&data.journal.find(e=>e.reverses===pay.id);
-  const events: EventRow[] = [
-    {
-      day: b.issued,
-      seq: 1,
-      actor: b.actor,
-      description: b.ref,
-      party: b.party,
-      project: b.project,
-      account: "",
-      status: "held",
-      prior: "",
-    },
-  ];
-  if (pay)
-    events.push({
-      ...events[0],
-      actor: b.settled,
-      day: pay.day,
-      status: b.endorsement ? "endorse" : "paid",
-      party: b.endorsement?.party ?? b.party,
-      project: b.endorsement ? b.endorsement.project : b.project,
-      prior: "held",
-      seq: 2,
-      entry: pay.id,
-      account: b.endorsement ? "" : b.outgoing ? pay.cr : pay.dr,
-      description: pay.description,
-    });
-  if(reversal)events.push({...events[0],day:reversal.day,seq:3,status:"held",prior:b.endorsement?"endorse":"paid",entry:reversal.id,actor:"",description:"Ödeme ters kaydı · "+reversal.ref});
-  return { ...b, events };
 }
 export function Modal({
   title,
@@ -609,7 +577,7 @@ export default function TradeDesk({
         seq: String(h.seq),
         project: keyOf(h.project),
         ref: b.ref,
-        kind: b.invoice ? "paid" : "",
+        kind: b.invoice ? h.status==="bounce" ? "held" : "paid" : "",
         other: h.account || "",
         bank: b.bank,
         branch: b.branch,
@@ -711,7 +679,7 @@ export default function TradeDesk({
       const r = linked
         ? await db.rpc("finance_flow", {
             c: company,
-            op: f.kind === "endorse" ? "endorse" : "settle",
+            op: f.kind === "endorse" ? "endorse" : f.kind === "paid" ? "settle" : "custody",
             body: {
               ...f,
               ref: f.request,
@@ -929,7 +897,10 @@ export default function TradeDesk({
     current && last
       ? Object.keys(stages).filter((k) =>
           current.invoice
-            ? last.status === "held" && (k === "paid" || (!current.outgoing && k === "endorse"))
+            ? (!current.payment && (current.outgoing ? k === "paid" : ({
+                held:["paid","endorse","bank","pledge","bounce"],
+                bank:["paid","held","bounce"], pledge:["paid","held","bounce"], bounce:["held"],
+              } as Record<string,string[]>)[last.status]?.includes(k)))
             : k !== last.status &&
               (current.outgoing
                 ? ["paid", "returned", "cancel", "bounce"].includes(k)
@@ -1488,7 +1459,7 @@ export default function TradeDesk({
                         form({
                           ...f,
                           kind: k,
-                          other: "",
+                          other: k==="paid" && ["bank","pledge"].includes(last.status) ? last.account : "",
                           destination: "",
                           project: current.invoice && k !== "endorse" ? keyOf(current.project) : f.project,
                           description:
