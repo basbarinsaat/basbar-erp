@@ -52,6 +52,15 @@ export default function SystemReadiness({companyId}:{companyId:string}){
       {label:"Proje kartları tablosu",run:async()=>db.from("construction_projects").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
       {label:"Maliyet belgeleri tablosu",run:async()=>db.from("project_cost_documents").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
       {label:"Proje ödemeleri / verilen çekler",run:async()=>db.from("project_cost_payments").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
+      {label:"Banka ekstre erişim yetkisi",run:async()=>{
+        const result=await db.rpc("can_access_bank_statement",{p_company_id:companyId,p_write:false});
+        return !result.error && result.data!==true?{error:{code:"42501"}}:result;
+      }},
+      {label:"Doğrulanmamış banka ekstre arşivi",run:async()=>db.from("finance_bank_statement_imports").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
+      {label:"Banka hareketleri arşivi",run:async()=>db.from("finance_bank_statement_rows").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
+      {label:"Verilen çek inceleme kuyruğu",run:async()=>db.from("project_cheque_match_reviews").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
+      {label:"Alınan çek ve senet emaneti",run:async()=>db.from("finance_received_instruments").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
+      {label:"Alınan belge işlem günlüğü",run:async()=>db.from("finance_received_instrument_events").select("id",{head:true,count:"exact"}).eq("company_id",companyId).limit(0)},
       {label:"Personel okuma yetkisi",run:async()=>{
         const result=await db.rpc("can_access_company_employees",{p_company_id:companyId,p_write:false});
         return !result.error&&result.data!==true?{error:{code:"42501"}}:result;
@@ -82,7 +91,7 @@ export default function SystemReadiness({companyId}:{companyId:string}){
   return <section className="rounded-xl border bg-white p-6 space-y-4">
     <div><h2 className="text-xl font-bold">Sistem Ayarları · Canlı Altyapı Kontrolü</h2>
       <p className="mt-2 text-sm text-gray-600">
-        Seçili şirket ve mevcut oturumun erişebildiği finans, proje, personel, stok ve genel sözleşme kaynaklarını
+        Seçili şirket ve mevcut oturumun erişebildiği finans, proje, banka arşivi, çek/senet, personel, stok ve genel sözleşme kaynaklarını
         salt-okunur kontrol eder. Testler finansal kayıt oluşturmaz, güncellemez ve silmez.
       </p></div>
     <button className="rounded-lg bg-slate-900 px-4 py-2 text-white disabled:opacity-50"
