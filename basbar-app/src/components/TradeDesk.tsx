@@ -860,7 +860,7 @@ export default function TradeDesk({
       ));
   const parties = data.parties.map((p) => (
     <option key={p.code} value={p.code}>
-      {p.code} · {p.name}
+      {index.cards[p.code]?.display||p.code} · {p.name}
     </option>
   ));
   const lookup = (
@@ -996,7 +996,7 @@ export default function TradeDesk({
         </button>
       </div>
       {cari&&tab===2&&index.admin&&<div className="trade-tools"><label>Üst grup<select value={parentGroup} onChange={e=>setParentGroup(e.target.value)}><option value="">Ana grup oluştur</option>{[...new Set([...Object.keys(groups),...(index.groups||[]).filter(g=>!g.parent).map(g=>g.label),...Object.values(index.cards).map(c=>c.group).filter(Boolean)])].map(g=><option key={g}>{g}</option>)}</select></label><input placeholder="Yeni grup adı" value={groupName} onChange={e=>setGroupName(e.target.value)}/><button disabled={!groupName.trim()} onClick={async()=>{const r=await db.rpc("cari_desk",{c:company,op:"group",b:{label:groupName,parent:parentGroup}});if(r.error)error(r.error.message);else{setGroupName("");refresh()}}}>Grup ekle</button></div>}
-      {card&&index.admin&&!!index.inactive?.length&&<details><summary>Pasif cari kartlar</summary>{index.inactive.map(p=><p key={p.code}>{p.code} · {p.name} <button onClick={async()=>{const r=await db.rpc("cari_desk",{c:company,op:"activate",b:{code:p.code}});if(r.error)error(r.error.message);else refresh()}}>Aktif yap</button></p>)}</details>}
+      {card&&index.admin&&!!index.inactive?.length&&<details><summary>Pasif cari kartlar</summary>{index.inactive.map(p=><p key={p.code}>{index.cards[p.code]?.display||p.code} · {p.name} <button onClick={async()=>{const r=await db.rpc("cari_desk",{c:company,op:"activate",b:{code:p.code}});if(r.error)error(r.error.message);else refresh()}}>Aktif yap</button></p>)}</details>}
       {cari && tab === 1 && filterCode && (
         <button onClick={() => filterBy("")}>
           {account(filterCode)} · Tüm carileri göster ×
@@ -1658,7 +1658,7 @@ export default function TradeDesk({
                 key={p.code}
                 onClick={() => picked(p.code)}
               >
-                {p.code} · {p.name}
+                {index.cards[p.code]?.display||p.code} · {p.name}
               </button>
             ))}
           </div>

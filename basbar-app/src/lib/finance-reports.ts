@@ -30,10 +30,11 @@ export function buildReport(data:Data,type:ReportKind,f:Criteria,currency:string
    paidByInvoice.set(a.invoice,(paidByInvoice.get(a.invoice)||0)+cents(a.amount));
   }
  }
- function projectAmount(e:Entry){
+ const invoiceParties=new Map(data.journal.filter(e=>e.invoice).map(e=>[e.invoice,e.party]));
+ function projectAmount(e:Entry,leg:string){
   if(!f.project)return minorAmount(e);
   const origin=(e.reverses&&byId.get(e.reverses))||e;
-  const parts=allocations.get(origin.id)||[];
+  const parts=(allocations.get(origin.id)||[]).filter(a=>!allCodes.has(leg)||!invoiceParties.has(a.invoice)||invoiceParties.get(a.invoice)===leg);
   const source=data.originProject?.[origin.id]??(origin.project||((origin.kind||origin.bill||origin.taxSource||origin.taxSettlement)?"general":"unassigned"));
   let value=0,remainder=minorAmount(e);
   for(const a of parts){const v=cents(a.amount);remainder-=v;if(a.project===f.project)value+=v}
@@ -95,10 +96,10 @@ export function buildReport(data:Data,type:ReportKind,f:Criteria,currency:string
  type Movement={code:string;day:string;id:string;ref:string;name:string;label:string;note:string;due:string;clock:string;created?:string;incoming:number;outgoing:number;entry?:Entry};
  const movesList:Movement[]=[];
  for(const e of journal){
-  const amount=projectAmount(e);if(!amount)continue;
   const codes=single?[code]:[...new Set([e.dr,e.cr])].filter(c=>allCodes.has(c)&&party(c));
   for(const c of codes){
    if(!c||![e.dr,e.cr].includes(c))continue;
+   const amount=projectAmount(e,c);if(!amount)continue;
    const title=label(e);
    const incoming=(bank?e.dr===c:e.cr===c)?amount:0,outgoing=amount-incoming;
    if((f.kind&&f.kind!==e.kind&&f.kind!==title)||(f.stock&&!e.details?.lines?.some(l=>(l.sku+" "+l.name).toLocaleLowerCase("tr-TR").includes(f.stock.toLocaleLowerCase("tr-TR")))))continue;
@@ -148,6 +149,6 @@ export function buildReport(data:Data,type:ReportKind,f:Criteria,currency:string
 }
 
 export function reportWorkbookRows(result:Result,companyName:string,title:string,now:string,period:string,footer:string){
-  const amounts=["Giren","Çıkan","Bakiye","Tutar","Ara tutar","KDV","Kümülatif toplam"];
+  const amounts=["Giren","Çıkan","Borç","Alacak","Bakiye","Tutar","Ara tutar","KDV","Kümülatif toplam","Alış","Satış","Tahsilat","Ödeme","Ödenen","Açık","Ödenecek","Tahsil edilecek","Risk","Fark","Limit","Toplam risk","Aşım","Açık alacak","Açık borç","Ödenecek çek","Ödenecek senet","Verilen çek","Alınan çek","Verilen senet","Alınan senet","Çeke / senede bağlı","ERP bakiyesi","Bildirilen bakiye"];
   return [[companyName,title,now],[period],result.headers,...result.rows.map(r=>r.cells.map((s,i)=>r.role!=="detail"&&amounts.includes(result.headers[i])&&/^-?[\d.]+,\d{2}$/.test(s)?Number(s.replaceAll(".","").replace(",",".")):s)),...result.totals.map(([k,v])=>[k,v/100]),[footer]];
 }
