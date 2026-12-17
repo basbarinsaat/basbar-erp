@@ -4,6 +4,7 @@ export type Row = {
   id: string;
   cells: (string | number)[];
   tone?: string;
+  searchText?: string;
   excluded?: boolean;
   day?: string;
   project?: string;
@@ -15,7 +16,7 @@ export const money = (v: number) =>
     maximumFractionDigits: 2,
   });
 export const dateTR = (d?: string) => d?.split("-").reverse().join(".") || "";
-export const lower = (s: string) => s.toLocaleLowerCase("tr-TR");
+export const lower = (s: string) => s.toLocaleLowerCase("tr-TR").normalize("NFD").replace(/\p{M}/gu,"").replaceAll("ı","i");
 export function download(name: string, blob: Blob) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
@@ -96,7 +97,7 @@ export default function Grid({
       (!to || r.day! <= to) &&
       (!group || group === r.group) &&
       (!project || project === r.project) &&
-      (!q || lower(r.cells.join(" ")).includes(lower(q))),
+      (!q || lower(r.cells.join(" ")+" "+(r.searchText||"")).includes(lower(q))),
   );
   if (sort >= 0)
     shown.sort((a, b) => {
