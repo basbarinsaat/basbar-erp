@@ -36,41 +36,35 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-slate-950 p-6">
-      <div className="w-full max-w-md rounded-2xl bg-white p-10 shadow-xl text-slate-900">
-        <h1 className="text-4xl font-bold text-center">
-          BAŞBAR
-        </h1>
-
-        <p className="text-center text-slate-500 mt-2">
-          DİJİTAL YAZILIM
-        </p>
-
-        <p className="text-center text-sm text-slate-400 mb-8">
-          Kurumsal Yönetim Sistemi
-        </p>
-
+    <main className="grid min-h-dvh grid-rows-[auto_1fr_auto] bg-[#f4f5f5] text-slate-900">
+      <header className="flex items-center gap-3 border-b-2 border-[#bd985e] bg-[#132537] px-6 py-4 text-white md:px-10">
+        <span className="font-serif text-2xl font-semibold tracking-wide text-[#efd7a8]">BAŞBAR</span>
+        <span className="border-l border-white/30 pl-3 text-[10px] font-bold tracking-[.15em]">DİJİTAL YAZILIM</span>
+      </header>
+      <section className="m-auto w-full max-w-[440px] px-5 py-10">
+        <div className="border-t-[3px] border-[#b38d54] bg-white px-6 py-8 shadow-sm sm:px-9">
+          <h1 className="mb-7 text-2xl font-semibold tracking-tight">Oturum aç</h1>
         <form onSubmit={handleLogin} className="space-y-5">
           <div>
-            <label className="block mb-2">E-posta adresi</label>
+            <label htmlFor="email" className="mb-1.5 block text-sm font-medium">E-posta adresi</label>
             <input
-              type="email"
+              id="email" type="email"
               autoComplete="username"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              className="w-full border rounded-lg p-3"
+              className="w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-2.5 focus:border-slate-600 focus:outline-2 focus:outline-amber-600"
               required
             />
           </div>
 
           <div>
-            <label className="block mb-2">Şifre</label>
+            <label htmlFor="password" className="mb-1.5 block text-sm font-medium">Şifre</label>
             <input
-              type="password"
+              id="password" type="password"
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              className="w-full border rounded-lg p-3"
+              className="w-full rounded-md border border-slate-300 bg-slate-50 px-3 py-2.5 focus:border-slate-600 focus:outline-2 focus:outline-amber-600"
               required
             />
           </div>
@@ -82,16 +76,15 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading}
-            className="w-full bg-slate-900 text-white rounded-lg p-3 font-semibold disabled:opacity-50"
+            className="w-full rounded-md bg-[#183046] px-4 py-3 text-sm font-semibold text-white hover:bg-[#24465e] focus-visible:outline-2 focus-visible:outline-amber-600 disabled:opacity-50"
           >
             {loading ? 'Giriş yapılıyor...' : 'Sisteme Giriş Yap'}
           </button>
         </form>
 
-        <p className="text-center text-xs text-slate-400 mt-8">
-          BAŞBAR DİJİTAL YAZILIM © 2026
-        </p>
-      </div>
+        </div>
+      </section>
+      <footer className="px-6 pb-5 text-center text-xs text-slate-500">BAŞBAR DİJİTAL YAZILIM</footer>
     </main>
   )
 }

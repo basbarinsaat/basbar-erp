@@ -248,18 +248,7 @@ export default function Home() {
     );
   }
 
-  return (
-    <div data-desk={desk>=0||area>=0} className="min-h-screen bg-[#f4f5f7] text-[#17212e]">
-      <header className="flex flex-wrap gap-4 items-center justify-between bg-[#111e30] text-white px-5 py-4 border-b-2 border-[#c9a66b]">
-        <div className="font-semibold tracking-widest"><span className="text-[#e7c589] font-serif text-xl">BAŞBAR</span> DİJİTAL YAZILIM</div>
-        <div className="flex flex-wrap items-center gap-4 text-sm">
-          <span>{userName} · {role}</span>
-          <button onClick={logout} className="flex gap-2 items-center text-amber-100"><LogOut size={16}/>Güvenli Çıkış</button>
-          {logoutError && <p role="alert">{logoutError}</p>}
-        </div>
-      </header>
-      <nav aria-label="Modüller" className="module-grid">
-{menus.filter(menu => isDemo
+  const visibleMenus = menus.filter(menu => isDemo
   ? ["Yönetim Paneli","Stok Yönetimi","Cari Hesaplar","Fatura Yönetimi","Çek ve Senet","Banka ve Kasa","Proje Yönetimi"].includes(menu.name)
   : menu.code === null ||
   (!departmentLoading &&
@@ -279,24 +268,34 @@ export default function Home() {
         departments.some(d => d.code === "FIN")
       )
     ))
-).map(({name,tile}) => (
-          <button key={name} aria-current={active === name ? "page" : undefined} onClick={() => setActive(name)}>
-            {tile < 0 ? <ChartNoAxesCombined size={48} color="#9a722f"/> :
-              <span aria-hidden style={{backgroundPosition: `${tile%4*100/3}% ${Math.floor(tile/4)*100/3}%`}}/>}
-            {name}
-          </button>
-        ))}
-      </nav>
-      <main key={companyId} className="p-3 md:p-6 overflow-x-auto">
-        <header className="flex flex-wrap justify-between items-center gap-4 mb-8">
-          <div>
-            <h1 className="text-2xl font-bold">{active}</h1>
-            <p className="text-gray-500 text-sm mt-1">
-              Kurumsal Kaynak Planlama Sistemi
-            </p>
-          </div>
+);
 
-          <div className="flex gap-3">
+  return (
+    <div data-desk={desk>=0||area>=0} className="erp-shell min-h-screen bg-slate-50 text-slate-900">
+      <header className="erp-topbar flex items-center justify-between gap-3 bg-[#132537] px-4 py-2.5 text-white lg:px-6">
+        <button onClick={()=>setActive("Yönetim Paneli")} aria-label="BAŞBAR DİJİTAL YAZILIM · Yönetim Paneli" className="flex shrink-0 items-center gap-3 text-left">
+          <span className="font-serif text-2xl font-semibold leading-none tracking-wide text-[#efd7a8]">BAŞBAR</span>
+          <span className="border-l border-white/30 pl-3 text-[10px] font-bold tracking-[.15em]">DİJİTAL YAZILIM</span>
+        </button>
+        <div className="flex min-w-0 items-center gap-3 text-xs">
+          <span className="hidden truncate text-slate-200 sm:block">{userName} · {role}</span>
+          <button title="Güvenli çıkış" aria-label="Güvenli çıkış" onClick={logout} className="inline-flex items-center gap-2 rounded-md border border-white/25 px-2.5 py-1.5 hover:bg-white/10"><LogOut size={15}/><span className="hidden sm:inline">Çıkış</span></button>
+          {logoutError && <p role="alert">{logoutError}</p>}
+        </div>
+      </header>
+      <nav aria-label="Modüller" className="erp-navigation">
+        <div className="erp-menu-list">
+          {visibleMenus.map(({name,tile})=><button type="button" key={name} aria-current={active===name?"page":undefined} onClick={()=>setActive(name)}>
+            {tile<0?<ChartNoAxesCombined size={23} aria-hidden="true"/>:<span className="module-art" aria-hidden="true" style={{backgroundPosition:`${tile%4*100/3}% ${Math.floor(tile/4)*100/3}%`}}/>}
+            {name}
+          </button>)}
+        </div>
+        <label className="erp-mobile-menu">Modül<select value={active} onChange={e=>setActive(e.target.value)}>{visibleMenus.map(m=><option key={m.name}>{m.name}</option>)}</select></label>
+      </nav>
+      <main key={companyId} className="erp-main min-w-0 px-3 py-3 md:px-6 md:py-4">
+        <header className="erp-context flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-3 mb-4">
+          <h1 className="text-xl font-semibold tracking-tight sm:text-2xl">{active}</h1>
+          <label className="flex min-w-0 items-center gap-2 text-xs text-slate-600">Şirket
             <select
               aria-label="Aktif şirket" value={companyId}
               onChange={(e) => {
@@ -306,7 +305,7 @@ export default function Home() {
                 setCompanyId(e.target.value);
                 setActive("Yönetim Paneli");
               }}
-              className="bg-white border rounded-lg p-3"
+              className="max-w-full rounded-md border border-slate-300 bg-white py-1.5 pl-2 pr-1 text-sm font-semibold text-slate-800 focus-visible:outline-2 focus-visible:outline-amber-600"
             >
               {companies.map(c => (
                 <option key={c.id} value={c.id}>
@@ -314,11 +313,7 @@ export default function Home() {
                 </option>
               ))}
             </select>
-
-            <div className="bg-[#141b25] text-white rounded-lg p-3">
-              {new Date().getFullYear()}
-            </div>
-          </div>
+          </label>
         </header>
 
         {companyId&&desk>=0&&<TradeDesk key={active+companyId} name={company?.name??""} company={companyId} module={desk} exit={()=>setActive("Yönetim Paneli")}>
@@ -379,24 +374,9 @@ export default function Home() {
   />
 ) : active === "Yönetim Paneli" ? (
           <>
-            <div className="bg-[#141b25] text-white rounded-xl p-8 mb-6">
-              <p className="text-[#c9a66b] text-sm">
-                BAŞBAR DİJİTAL YAZILIM
-              </p>
-
-              <h2 className="text-3xl font-bold mt-3">
-                Hoş Geldiniz, {userName}
-              </h2>
-
-              <p className="text-gray-400 mt-3">
-                Aktif şirket: {company?.name}
-              </p>
-
-              <p className="text-[#c9a66b] text-sm mt-2">
-                Yetki: {role}
-              </p>
+            <div className="mb-4 flex flex-wrap items-center gap-2" aria-label="Hızlı erişim">
+              {visibleMenus.filter(m=>["Cari Hesaplar","Fatura Yönetimi","Banka ve Kasa","Proje Yönetimi"].includes(m.name)).map(m=><button key={m.name} onClick={()=>setActive(m.name)} className="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-800 hover:border-amber-600 focus-visible:outline-2 focus-visible:outline-amber-600">{m.name} <span aria-hidden="true">↗</span></button>)}
             </div>
-
             {canOpenDemo && <a href={isDemo ? "/" : "/deneme/b5d17"} className="mb-5 inline-flex rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">
               {isDemo ? "Şirketlerime dön" : "Deneme kayıtlarını aç ve düzenle · B5D17"}
             </a>}
@@ -481,7 +461,7 @@ export default function Home() {
         )}
 
         <footer className="mt-10 text-center text-xs text-gray-400">
-          © 2027 BAŞBAR · Lüksümüz Ayrıntıda...
+          BAŞBAR DİJİTAL YAZILIM
         </footer>
       </main>
     </div>
