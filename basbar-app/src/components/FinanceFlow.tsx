@@ -1,11 +1,10 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
 import ChequeFields from "./ChequeFields";
-import { extraFlows,type Data } from "../lib/trade";
+import { type Data } from "../lib/trade";
 import { createClient } from "../lib/supabase/client";
 import {
   figures,
-  totals,
   purchase,
   minor,
   type DocumentFlow,
@@ -33,21 +32,6 @@ const types = {
   liability: "Yükümlülük",
   equity: "Özkaynak",
 };
-const names = [
-  "Alış maliyeti",
-  "Satış",
-  "Ödeme",
-  "Tahsilat",
-  "Verilen açık çek",
-  "Alınan açık çek",
-  "Verilen açık senet",
-  "Alınan açık senet",
-  "Fatura borcu",
-  "Fatura alacağı",
-  "Net nakit",
-  "Satış − alış",
-  "Ciro (nakit dışı)",
-];
 const action: Record<string, string> = {
   invoice: "Fatura kaydı",
   pay: "Ödeme / tahsilat",
@@ -145,14 +129,6 @@ export default function FinanceFlow({
         (!party || party === d.party) &&
         (!instruments || !direction || purchase(d) === (direction === "out")),
     ) ?? [];
-  const amounts = totals(docs);
-  if(trade){
-    const extras=extraFlows(trade,day,currency,project,party)
-    for(let i=0;i<8;i++)amounts[i]+=extras[i]
-    amounts[10]=amounts[3]-amounts[2]
-    amounts[11]=amounts[1]-amounts[0]
-    amounts.push(extras[8])
-  }
   const fmt = (n: bigint) => {
     const v = n < 0 ? -n : n;
     return (
@@ -322,16 +298,7 @@ export default function FinanceFlow({
       )}
       {data && (
         <>
-          {section === "Proje Yönetimi" && (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
-              {amounts.map((n, i) => (
-                <div key={i} className="bg-slate-50 rounded p-3">
-                  {names[i]}
-                  <strong className="block">{fmt(n)}</strong>
-                </div>
-              ))}
-            </div>
-          )}
+          {section === "Proje Yönetimi" && <p>Birleşik maliyet, yükümlülük ve nakit sonuçlarını Proje Takibi ekranında açabilirsiniz.</p>}
           {instruments && (
             <div className="flex flex-wrap gap-2 items-center">
               <select

@@ -18,6 +18,7 @@ import {
   type Entry,
   type EventRow,
 } from "../lib/trade";
+import {compareMovement} from "../lib/financial-order";
 import FinanceReport from "./FinanceReport";
 import type {ReportKind} from "../lib/finance-reports";
 import ChequeFields from "./ChequeFields";
@@ -202,7 +203,7 @@ export default function TradeDesk({
   const acctType = (code: string) =>
     data.accounts.find((a) => a.code === code)?.type;
   const bills = [...data.bills, ...data.linked.map((b) => linkedBill(b, data))];
-  const entries = data.journal.filter((e) => e.currency === currency);
+  const entries = data.journal.filter((e) => e.currency === currency).sort(compareMovement);
   const doc = (v: string) => entries.find((e) => e.id === v);
   const bill = (v: string) => bills.find((b) => b.id === v.split(":")[0]);
   const current = bill(f.id || "") || bill(id);
@@ -291,7 +292,9 @@ export default function TradeDesk({
           });
         }
       }
-      result.sort((a, b) => a.day!.localeCompare(b.day!));
+      const source=new Map(entries.map(e=>[e.id,e]));
+      const order=(row:Row)=>source.get(row.id)??{id:row.id,day:row.day||""};
+      result.sort((a,b)=>compareMovement(order(a),order(b)));
       let running = 0;
       for (const row of result) {
         running += Number(row.cells[4]) - Number(row.cells[5]);
@@ -574,7 +577,7 @@ export default function TradeDesk({
       );
       if (candidates.length === 1) base.other = candidates[0].code;
     }
-    if (action === "status" || action === "revise") {
+    if (action === "status" || action === "revise" || action === "identity") {
       if (!b || !h) return;
       Object.assign(base, {
         id: b.id,
@@ -584,6 +587,7 @@ export default function TradeDesk({
         kind: b.invoice ? h.status==="bounce" ? "held" : "paid" : "",
         other: h.account || "",
         bank: b.bank,
+        bankAccount:b.bankAccount||"",
         branch: b.branch,
         holder: b.holder,
         account_no: b.account_no,
@@ -679,7 +683,7 @@ export default function TradeDesk({
           ),
         );
       }
-      if(op==="bill" && instrument==="cheque"){b.photos=Object.fromEntries(["front","back"].filter(k=>f[k]).map(k=>[k,f[k]]));delete b.front;delete b.back;}
+      if((op==="bill" && instrument==="cheque")||op==="identity"){b.photos=Object.fromEntries(["front","back"].filter(k=>f[k]).map(k=>[k,f[k]]));delete b.front;delete b.back;}
       const linked = op === "status" && current?.invoice;
       const r = linked
         ? await db.rpc("finance_flow", {
@@ -1082,10 +1086,9 @@ export default function TradeDesk({
                     disabled={
                       !write ||
                       !selected ||
-                      !!selected.invoice ||
-                      state?.seq !== 1
+                      ((!!selected.invoice || state?.seq !== 1) && !(selected.instrument==="cheque" && selected.hasPhotos===undefined))
                     }
-                    onClick={() => start("revise", key)}
+                    onClick={() => start(selected?.instrument==="cheque"&&selected.hasPhotos===undefined?"identity":"revise", key)}
                   >
                     Düzenle
                   </button>
@@ -1157,6 +1160,7 @@ export default function TradeDesk({
                   {activeBill.branchName} {activeBill.iban} · Asıl sahibi {activeBill.holder || "—"} · Vade{" "}
                   {dateTR(activeBill.due)} · {activeBill.memo}
                 </p>
+                {write&&activeBill.instrument==="cheque"&&activeBill.hasPhotos===undefined&&<button onClick={()=>{view("");select(activeBill.id);start("identity",activeBill.id)}}>Eksik çek kimliğini tamamla</button>}
                 {activeBill.hasPhotos && <button onClick={async()=>{const r=await db.rpc("trade_desk",{c:company,op:"cheque_photos",b:{id:activeBill.id}});if(r.error){alert("Görsel alınamadı");return}for(const [side,v] of Object.entries(r.data as Fields)){const bytes=Uint8Array.from(atob(v),s=>s.charCodeAt(0));download((side==="front"?"Çek-ön":"Çek-arka")+(bytes[0]===255?".jpg":".png"),new Blob([bytes],{type:bytes[0]===255?"image/jpeg":"image/png"}))}}}>Çek görsellerini indir</button>}
                 <table>
                   <thead>
@@ -1282,6 +1286,7 @@ export default function TradeDesk({
                 invoice: invoiceTypes[kind],
                 bill: kinds[kind],
                 status: label + " Durumu",
+                identity:"Çek kimliğini tamamla",
                 revise: "Belge düzelt",
                 taxpay: "KDV tevkifatı ödemesi",
               } as Fields
@@ -1407,6 +1412,7 @@ export default function TradeDesk({
                 {desc}
               </>
             )}
+            {op==="identity"&&current&&<><p>{current.ref} · {account(current.party)}</p><ChequeFields data={data} out={current.outgoing} values={f} currency={current.currency} change={update}/></>}
             {op === "revise" && (
               <>
                 {current?.bankAccount||current?.hasPhotos!==undefined ? <p>{current.bank} · {current.branch} · {current.account_no} · {current.holder}</p> : banks}

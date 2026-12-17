@@ -4,6 +4,7 @@ import { createClient } from "../lib/supabase/client";
 
 type Currency = "TRY" | "USD" | "EUR";
 type Project = { id:string; company_id:string; code:string; name:string; is_active:boolean };
+import {analyze,buckets,type Book} from "../lib/project-analysis";
 import {summarize, paymentState, cents, type Doc, type Payment} from "../lib/project-snapshot";
 const PAGE=500,MAX=20000;
 const currencies=["TRY","USD","EUR"] as const;
@@ -50,6 +51,7 @@ export default function ProjectLedgerReadOnly({companyId}:{companyId:string}){
  const [currency,setCurrency]=useState<Currency>("TRY");
  const [today]=useState(todayIstanbul);
  const [asOf,setAsOf]=useState(today);
+ const [book,setBook]=useState<Book|null>(null);
  const [docs,setDocs]=useState<Doc[]|null>(null);
  const [payments,setPayments]=useState<Payment[]|null>(null);
  const [error,setError]=useState("");
@@ -74,22 +76,25 @@ export default function ProjectLedgerReadOnly({companyId}:{companyId:string}){
    let alive=true;
    if(!projectId)return;
    async function load(){
-     setDocs(null);setPayments(null);setError("");
+     setDocs(null);setPayments(null);setBook(null);setError("");
      try{
-       const [d,p]=await Promise.all([
+       const [d,p,finance]=await Promise.all([
          fetchAll<Doc>(db,"project_cost_documents",
            "id,company_id,project_id,kind,document_date,reference,description,currency,amount::text",companyId,projectId,currency),
          fetchAll<Payment>(db,"project_cost_payments",
            "id,company_id,project_id,document_id,kind,issue_date,due_date,cleared_date,reference,currency,amount::text",companyId,projectId,currency),
+        db.rpc("money_desk",{c:companyId,op:"read",b:{}}),
        ]);
+       if(finance.error&&finance.error.code!=="42501")throw Error("Birleşik proje raporu alınamadı.");
        summarize(d,p,companyId,projectId,currency,today);
-       if(alive){setDocs(d);setPayments(p);}
+       if(alive){setBook(finance.data);setDocs(d);setPayments(p);}
      }catch(e){if(alive)setError(e instanceof Error?e.message:"Proje defteri doğrulanamadı.");}
    }
    void load();return()=>{alive=false};
  },[db,companyId,projectId,currency,today,reload]);
+ let totals:number[]=[];
  let summary:ReturnType<typeof summarize>|null=null,reportError="";
- if(docs&&payments&&projectId)try{summary=summarize(docs,payments,companyId,projectId,currency,asOf);}
+ if(docs&&payments&&projectId)try{summary=summarize(docs,payments,companyId,projectId,currency,asOf);if(book)totals=analyze(book,projectId,"",asOf,currency).totals;}
  catch(e){reportError=e instanceof Error?e.message:"Rapor kapsamı geçersiz.";}
  return <section className="rounded-xl border bg-white p-6 space-y-5">
    <div><h2 className="text-xl font-bold">Proje ve İnşaat · Maliyet Kontrolü</h2>
@@ -117,17 +122,14 @@ export default function ProjectLedgerReadOnly({companyId}:{companyId:string}){
      !projectId?<p>Proje seçerek maliyet ve ödeme dökümünü görüntüleyin.</p>:
      !summary?<p>Proje maliyetleri ve ödeme kayıtları doğrulanıyor…</p>:
      <>
-       <div className="grid gap-3 sm:grid-cols-3">
-         {[
-           ["Belgelenmiş maliyet",summary.committed],
-           ["Fiilî nakit çıkışı",summary.cashOut],
-           ["Ödenmemiş çek yükümlülüğü",summary.pendingCheque],
-         ].map(([label,val])=>
-           <div className="rounded-lg border p-4" key={String(label)}>
-             <p className="text-sm text-gray-600">{String(label)}</p>
-             <p className="text-lg font-bold">{fmt(val as bigint,currency)}</p>
+       {book?<div className="grid gap-3 sm:grid-cols-3">
+         {[18,19,14,6,10,16,23,20,25,24].map(i=>
+           <div className="rounded-lg border p-4" key={i}>
+             <p className="text-sm text-gray-600">{buckets[i]}</p>
+             <p className="text-lg font-bold">{(totals[i]/100).toLocaleString("tr-TR",{minimumFractionDigits:2})} {currency}</p>
            </div>)}
-       </div>
+       </div>:<p>Birleşik proje toplamları için finans raporu yetkisi gerekir.</p>}
+       <h3>Arşiv dökümü · Eski proje belgeleri ve ödemeleri</h3><p>Yukarıdaki toplamlar Proje Takibi ile aynı hesaplamayı kullanır. Aşağıdaki listeler arşiv kayıtlarını gösterir.</p>
        <p className="text-sm">{summary.documents} maliyet belgesi · {summary.payments} ödeme/çek kaydı · {summary.unlinkedPayments} belgeye bağlanmamış ödeme.</p>
        {summary.warnings.map(w=><p key={w} className="text-sm text-amber-800">{w}</p>)}
        <h3 className="font-semibold">Maliyet belgeleri</h3>
@@ -154,3 +156,4 @@ export default function ProjectLedgerReadOnly({companyId}:{companyId:string}){
    <p className="text-xs text-gray-500">Belge maliyeti ve nakit çıkışı ayrı göstergelerdir; toplanmaz. Verilen ama kapanmamış çekler fiilî nakit çıkışı sayılmaz. Kayıttaki çek kapanışı bankaca bağımsız teyit değildir. Salt-okunur ekran.</p>
  </section>;
 }
+
