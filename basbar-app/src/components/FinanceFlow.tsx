@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState, type FormEvent } from "react";
+import ChequeFields from "./ChequeFields";
 import { extraFlows,type Data } from "../lib/trade";
 import { createClient } from "../lib/supabase/client";
 import {
@@ -88,6 +89,7 @@ export default function FinanceFlow({
     [due, maturity] = useState(""),
     [late, overdue] = useState(false);
   const [db] = useState(createClient);
+  const [cheque,setCheque]=useState<Record<string,string>>({});
   const [trade,desk]=useState<Data>();
   const instruments = section === "Çek ve Senet";
   useEffect(() => {
@@ -107,13 +109,13 @@ export default function FinanceFlow({
           );
           return;
         }
-        if(section==="Proje Yönetimi"){
+        {
           db.rpc("trade_desk",{c:company,op:"read",b:{}}).then(result=>{
             if(!live)return;
             if(result.error){show(undefined);message("Proje hareketleri alınamadı.");return}
             desk(result.data);show(r.data)
           })
-        }else show(r.data);
+        }
       });
     return () => {
       live = false;
@@ -224,6 +226,7 @@ export default function FinanceFlow({
         op,
         body: {
           ...body,
+          ...(op==="promise"&&kind==="cheque"?{bank:cheque.bank,branch:cheque.branch,account_no:cheque.account_no,holder:cheque.holder,bankAccount:cheque.bankAccount,photos:Object.fromEntries(["front","back"].filter(k=>cheque[k]).map(k=>[k,cheque[k]]))}:{}),
           invoice: invoice || null,
           promise: promise || null,
           request: crypto.randomUUID(),
@@ -239,7 +242,7 @@ export default function FinanceFlow({
         );
         return;
       }
-      reset();
+      reset();setCheque({});
       changed();
       message("Kaydedildi. İlgili liste yenilendi.");
     } finally {
@@ -457,6 +460,7 @@ export default function FinanceFlow({
                       : accounts("bank", "cash")}
                   </select>
                 )}
+                {op==="promise"&&kind==="cheque"&&trade&&selected&&<ChequeFields data={trade} currency={currency} out={purchase(selected)} values={cheque} change={(k,v)=>setCheque(s=>({...s,[k]:v}))}/>}
                 <input
                   className={box}
                   name="ref"
@@ -465,7 +469,7 @@ export default function FinanceFlow({
                   placeholder={
                     op === "account"
                       ? "Hesap kodu"
-                      : "Benzersiz belge / dekont no"
+                      : op==="promise"&&kind==="cheque"?"Çek numarası":"Benzersiz belge / dekont no"
                   }
                 />
                 {op === "account" ? (
@@ -615,3 +619,4 @@ export default function FinanceFlow({
     </fieldset>
   );
 }
+

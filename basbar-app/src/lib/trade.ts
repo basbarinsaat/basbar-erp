@@ -83,6 +83,7 @@ export type Entry = {
   ref: string;
   kind: string;
   currency: string;
+  clock?: string;
   description: string;
   amount: string;
   dr: string;
@@ -94,9 +95,11 @@ export type Entry = {
   paid: number;
   due: string;
   reverses: string;
+  source?: string;
   taxSource?: string;
   taxSettlement?: string;
   details?: {
+    source?:string;
     excise?: number;
     withheld?: number;
     lines?: Line[];
@@ -141,10 +144,11 @@ export type Bill = {
   project: string | null;
   actor: string;
   custody?: EventRow[];
-  settled: string;
+  settled: string;hasPhotos?:boolean;bankAccount?:string;branchName?:string;iban?:string;legalOwner?:string;
   endorsement?: { project: string | null; party: string; invoice: string | null };
 };
 export type Data = {
+  org?: Fields;bankNames?: string[];bankProfiles?: Fields[];
   write: boolean;
   accounts: { code: string; type: string; name: string }[];
   parties: Fields[];
@@ -236,3 +240,4 @@ export function linkedBill(b: Bill, data: Data) {
   if(reversal)events.push({...events[0],day:reversal.day,seq:previous.seq+2,status:previous.status,account:previous.account,prior:b.endorsement?"endorse":"paid",entry:reversal.id,actor:"",description:"Ödeme ters kaydı · "+reversal.ref});
   return { ...b, events };
 }
+

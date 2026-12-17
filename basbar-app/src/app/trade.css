@@ -494,3 +494,10 @@
   .paper-preview thead {display:table-header-group}
   .paper-preview tfoot {display:table-row-group}
 }
+
+.financial-pages{overflow:auto;background:#e6e9ed;padding:12px;flex:1}
+.financial-sheet{display:none;position:relative;margin:0 auto;background:white}
+.financial-sheet.current{display:block}.financial-sheet img{display:block;width:100%;height:auto}
+.financial-sheet button{position:absolute;left:3%;width:94%;border:0;background:transparent}
+.financial-sheet button:focus-visible,.financial-sheet button:hover{outline:1px solid #427aad;background:#326ea018}
+.report-controls{flex-shrink:0}

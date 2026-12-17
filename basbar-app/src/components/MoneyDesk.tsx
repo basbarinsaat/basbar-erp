@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useRef, type ReactNode } from "react";
 import { createClient } from "../lib/supabase/client";
+import FinanceReport from "./FinanceReport";
 import Grid, { type Row, money, dateTR, excel, download } from "./TradeGrid";
 import { Modal } from "./TradeDesk";
 import {
@@ -452,7 +453,7 @@ export default function MoneyDesk({
     headers = [
       "Kod",
       "Hesap adı",
-      ...(bank ? ["Banka", "Şube", "Hesap no", "IBAN", "Bakiye"] : []),
+      ...(bank ? ["Banka", "Şube", "Hesap no", "IBAN", "Bakiye", "Döviz"] : []),
       "Durum",
     ];
     if (bank) totals = [6];
@@ -476,6 +477,7 @@ export default function MoneyDesk({
                       (e.dr === a.code ? 1 : e.cr === a.code ? -1 : 0),
                   0,
                 ),
+                a.currency || unit,
               ]
             : []),
           a.active ? "Aktif" : "Pasif",
@@ -1079,33 +1081,7 @@ export default function MoneyDesk({
           close={close}
         />
       )}
-      {mode === "ledger" && (
-        <Modal title="Banka hesap ekstresi" close={close}>
-          <Grid
-            title={name + " · " + account(id) + " · " + unit}
-            totals={[4, 5]}
-            rows={ledger}
-            cols={[
-              "Tarih",
-              "Belge",
-              "Açıklama",
-              "Tür",
-              "Giriş",
-              "Çıkış",
-              "Bakiye",
-              "Cari",
-              "Proje",
-            ]}
-            ledger
-            id={ledgerRow}
-            select={selectLedger}
-            dates
-            open={showLedger}
-            actions={key=><button disabled={!key} onClick={()=>showLedger(key)}>Hareketi aç</button>}
-
-          />
-        </Modal>
-      )}
+      {mode==="ledger"&&<FinanceReport type="bank" code={id} data={data} company={name} unit={unit} close={close} open={showLedger}/>}
       {mode==="ledger"&&ledgerDetail&&<Modal small title="Banka hareket fişi" close={()=>showLedger("")}><div className="trade-fields">{ledger.filter(r=>r.id===ledgerDetail).map(r=>r.cells.map((v,i)=><label key={i}>{["Tarih","Belge","Açıklama","Tür","Giriş","Çıkış","Bakiye","Cari","Proje"][i]}<input readOnly value={tr(v)}/></label>))}</div></Modal>}
       {mode === "inspect" && current && (
         <Modal small title={title} close={close}>
@@ -1179,7 +1155,7 @@ export default function MoneyDesk({
                         {options(data.banks)}
                       </datalist>
                       {input("branch", "Şube adı")}
-                      {input("branchCode", "Şube kodu")}
+                      {input("branchCode", "Şube kodu")}{input("ownerName","Hesap sahibinin unvanı")}
                       {input("number", "Hesap numarası")}
                       {input("iban", "IBAN")}
                       {pick("accountType", "Hesap türü", [
@@ -1443,3 +1419,4 @@ export default function MoneyDesk({
     </section>
   );
 }
+
