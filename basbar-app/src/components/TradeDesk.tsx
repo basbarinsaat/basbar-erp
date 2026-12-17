@@ -18,6 +18,9 @@ import {
   type Entry,
   type EventRow,
 } from "../lib/trade";
+import FinanceReport from "./FinanceReport";
+import type {ReportKind} from "../lib/finance-reports";
+import ChequeFields from "./ChequeFields";
 import Grid, { money, dateTR, lower, download, type Row } from "./TradeGrid";
 const tabs = [
   [
@@ -133,6 +136,7 @@ export default function TradeDesk({
     [f, form] = useState<Fields>({}),
     [lines, rows] = useState<Line[]>([]),
     [files, attach] = useState<File[]>([]);
+  const [report,showReport]=useState<ReportKind|null>(null);
   const [statement, ledger] = useState(""),
     [source, view] = useState(""),
     [legacy, more] = useState(false),
@@ -675,6 +679,7 @@ export default function TradeDesk({
           ),
         );
       }
+      if(op==="bill" && instrument==="cheque"){b.photos=Object.fromEntries(["front","back"].filter(k=>f[k]).map(k=>[k,f[k]]));delete b.front;delete b.back;}
       const linked = op === "status" && current?.invoice;
       const r = linked
         ? await db.rpc("finance_flow", {
@@ -848,7 +853,7 @@ export default function TradeDesk({
   );
   const header = (
     <>
-      {input("ref", "Belge numarası")}
+      {input("ref", op === "bill" && instrument === "cheque" ? "Çek numarası" : "Belge numarası")}
       {input("day", "Tarih", "date")}
     </>
   );
@@ -953,6 +958,9 @@ export default function TradeDesk({
               select("");
               choose("");
               go(i);
+              if(module===0&&i===5)showReport("detail");
+              if(module===1&&i===1)showReport("invoice");
+              if(module===2&&i>=4)showReport(i===4?"cheque":"note");
               filterBy("");
               due("");
             }}
@@ -969,6 +977,7 @@ export default function TradeDesk({
           {account(filterCode)} · Tüm carileri göster ×
         </button>
       )}
+      {((cari&&tab===5)||(inv&&tab===1)||(checks&&tab>=4))&&<button onClick={()=>showReport(cari?"detail":inv?"invoice":tab===4?"cheque":"note")}>Raporu ön izle</button>}
       {err && !op && <div role="alert">{err}</div>}
       <Grid
         key={tab + currency}
@@ -1122,44 +1131,7 @@ export default function TradeDesk({
           <div className="overflow-auto p-4">{children}</div>
         </Modal>
       )}
-      {statement && (
-        <Modal title="Cari hesap ekstresi" close={() => ledger("")}>
-          <Grid
-            title={
-              name +
-              " · CARİ HESAP EKSTRESİ · " +
-              statement +
-              " – " +
-              account(statement) +
-              " · " +
-              currency +
-              " · Rapor " +
-              dateTR(today())
-            }
-            rows={journal(statement)}
-            id={selectedEntry}
-            select={highlight}
-            open={view}
-            ledger
-            dates
-            cols={[
-              "Tarih",
-              "Fiş No",
-              "Açıklama",
-              "İşlem Tipi",
-              "Borç",
-              "Alacak",
-              "Bakiye",
-            ]}
-            totals={[4, 5]}
-            actions={(key) => (
-              <button disabled={!key} onClick={() => view(key)}>
-                Kaynağı aç
-              </button>
-            )}
-          />
-        </Modal>
-      )}
+      {(statement||report)&&<FinanceReport type={statement?"statement":report!} data={data} company={name} unit={currency} code={statement} close={()=>{ledger("");showReport(null)}} open={view}/>}
       {source && (
         <Modal
           title={
@@ -1182,9 +1154,10 @@ export default function TradeDesk({
                 </h2>
                 <p>
                   {activeBill.bank} {activeBill.branch} {activeBill.account_no}{" "}
-                  · Asıl sahibi {activeBill.holder || "—"} · Vade{" "}
+                  {activeBill.branchName} {activeBill.iban} · Asıl sahibi {activeBill.holder || "—"} · Vade{" "}
                   {dateTR(activeBill.due)} · {activeBill.memo}
                 </p>
+                {activeBill.hasPhotos && <button onClick={async()=>{const r=await db.rpc("trade_desk",{c:company,op:"cheque_photos",b:{id:activeBill.id}});if(r.error){alert("Görsel alınamadı");return}for(const [side,v] of Object.entries(r.data as Fields)){const bytes=Uint8Array.from(atob(v),s=>s.charCodeAt(0));download((side==="front"?"Çek-ön":"Çek-arka")+(bytes[0]===255?".jpg":".png"),new Blob([bytes],{type:bytes[0]===255?"image/jpeg":"image/png"}))}}}>Çek görsellerini indir</button>}
                 <table>
                   <thead>
                     <tr>
@@ -1428,14 +1401,15 @@ export default function TradeDesk({
                 {lookup}
                 {input("amount", "Tutar")}
                 {input("due", "Vade", "date")}
-                {banks}
+                {instrument==="cheque"?<ChequeFields data={data} out={["out","old_out"].includes(f.kind)} values={f} currency={currency} change={update}/>:banks}
+                {["in","out"].includes(f.kind) && <label>İlgili fatura<select value={f.invoice||""} onChange={e=>{const inv=entries.find(x=>x.invoice===e.target.value);form({...f,invoice:e.target.value,project:inv?keyOf(inv.project):f.project})}}><option value="">Bağlantısız</option>{entries.filter(x=>x.invoice && x.party===f.party && (f.kind==="out"?["purchase","service_in"]:["sale","service_out"]).includes(x.kind) && !entries.some(r=>r.reverses===x.id)).map(x=><option key={x.id} value={x.invoice}>{x.ref} · {money(minorAmount(x))}</option>)}</select></label>}
                 {projects}
                 {desc}
               </>
             )}
             {op === "revise" && (
               <>
-                {banks}
+                {current?.bankAccount||current?.hasPhotos!==undefined ? <p>{current.bank} · {current.branch} · {current.account_no} · {current.holder}</p> : banks}
                 {input("due", "Vade", "date")}
                 {desc}
               </>
@@ -1662,3 +1636,4 @@ export default function TradeDesk({
     </section>
   );
 }
+
