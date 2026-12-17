@@ -173,3 +173,11 @@ test("Projesi bilinmeyen eski fiş MERKEZ bakiyesine girmez",()=>{
  const d=sample();d.journal.push(entry("old",200,"supplier","b",{project:null}));
  assert.equal(amounts(d,day,"general")[19],0);assert.equal(amounts(d,day,"unassigned")[19],200);
 });
+test("1 milyon alış, 500 bin havale, 400 bin çek ve 100 bin açık hesap",()=>{
+ const d=sample();
+ d.journal[0].amount=1000000;d.journal[1].amount=500000;d.journal[2].amount=400000;
+ d.alloc[0].amount=500000;d.alloc[1].amount=400000;d.linked[0].amount=400000;
+ for(const [asOf,expected] of [[day,[1000000,500000,100000,400000,0,0,0,500000,-500000,-1000000]],[later,[1000000,900000,100000,0,0,0,0,100000,-900000,-1000000]]]){
+  const totals=amounts(d,asOf);assert.deepEqual([18,19,14,6,10,16,23,20,25,24].map(i=>totals[i]),expected);
+ }
+});

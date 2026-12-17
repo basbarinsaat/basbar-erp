@@ -1,3 +1,4 @@
+import test from "node:test";
 import assert from "node:assert/strict";
 import {buildReport,defaults,titles} from "../src/lib/finance-reports.ts";
 const data={parties:[{code:"C",name:"Örnek Ticaret ve Hizmet İşletmesi"}],accounts:[{code:"B",name:"Örnek Banka Hesabı",type:"bank"}],journal:[],projects:[],linked:[],bills:[]};
@@ -19,3 +20,33 @@ for(const [project,out] of [["A",6000],["B",4000],["general",2000]]){
 const historical={...data,bills:[{...data.bills[0],events:[...data.bills[0].events,{day:"2025-01-30",status:"paid",party:"C",project:null}]}]};
 assert.equal(buildReport(historical,"cheque",{...defaults,asOf:"2025-01-29",status:"open"},"TRY").rows.length,2);
 assert.equal(buildReport(historical,"cheque",{...defaults,asOf:"2025-01-30",status:"open"},"TRY").rows.length,0);
+test("FIN-001 · Banka ve cari sıralaması ile yürüyen bakiye",()=>{
+const dated=(id,clock,created)=>({...entry(id,"2026-01-10","B","C","1"),clock,created});
+const unordered={...data,bills:[],journal:[dated("z","15:00","2026-01-10T07:00Z"),dated("c","09:00","2026-01-10T08:30Z"),dated("b","09:00:00","2026-01-10T07:30Z"),dated("a","09:00","2026-01-10T07:30Z")]};
+for(const [kind,code] of [["bank","B"],["statement","C"]]){
+ const rows=buildReport(unordered,kind,defaults,"TRY",code).rows.filter(r=>r.key);
+ assert.deepEqual(rows.map(r=>r.key),["a","b","c","z"]);
+ assert.deepEqual(rows.map(r=>r.cells.at(-1)),["1,00","2,00","3,00","4,00"]);
+}
+});
+test("FIN-002 · Keşide, tahsil hesabı, fiilî hesap ve portföy",()=>{
+const instrument={...data.bills[0],bank:"Düzenleyen",events:[{day:"2026-01-01",status:"held",party:"C",project:null},{day:"2026-01-05",status:"bank",account:"B1",party:"C",project:null},{day:"2026-02-01",status:"paid",account:"B1",party:"C",project:null}]};
+const instrumentReport=f=>buildReport({...data,bills:[instrument]},"cheque",{...defaults,...f},"TRY");
+assert.equal(instrumentReport({bank:"Düzenleyen",collection:"B1",portfolio:"bank",asOf:"2026-01-31"}).rows.length,2);
+assert.equal(instrumentReport({settlement:"B1",asOf:"2026-01-31"}).rows.length,0);
+assert.equal(instrumentReport({collection:"B1",settlement:"B1",portfolio:"outside"}).rows.length,2);
+assert.ok(instrumentReport({}).headers.includes("Çek numarası"));
+});
+test("FIN-003 · Önceki dönem faturası, ters kayıt ve güncel durum",()=>{
+const jan=entry("original","2026-01-15","EXP","C","120",{kind:"purchase",invoice:"i",details:{vat:20,lines:[]}});
+const feb=entry("reverse","2026-02-03","C","EXP","120",{reverses:jan.id});
+const corrected={...data,journal:[feb,jan]};
+const febReport=buildReport(corrected,"invoice",{...defaults,from:"2026-02-01",to:"2026-02-28"},"TRY");
+assert.deepEqual(febReport.totals.slice(0,3).map(x=>x[1]),[-10000,-2000,-12000]);
+assert.match(febReport.rows[0].cells[2],/Önceki dönem düzeltmesi/);
+assert.equal(buildReport(corrected,"statement",{...defaults,from:"2026-02-01"},"TRY","C").totals.at(-1)[1],0);
+const statusReport=buildReport(corrected,"invoice",{...defaults,invoiceView:"status"},"TRY");
+assert.match(statusReport.rows[0].cells[2],/İptal edilen/);
+assert.equal(statusReport.rows[0].cells[7],"120,00");
+assert.equal(statusReport.totals[2][1],0);
+});

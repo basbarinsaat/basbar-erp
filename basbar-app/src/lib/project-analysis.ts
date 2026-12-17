@@ -1,3 +1,4 @@
+import {compareMovement} from "./financial-order.ts";
 import type { Data, Fields, Entry } from "./trade";
 type Card = {
   code: string;
@@ -555,5 +556,8 @@ export function analyze(
       return n;
     }, 0),
   );
-  return { rows: rows.sort((a, b) => a.day.localeCompare(b.day)), totals };
+  const timestamps=new Map(journal.map(entry=>[entry.id,entry]));
+  const order=(row:Detail)=>({day:row.day,id:row.id,clock:timestamps.get(row.id)?.clock,created:timestamps.get(row.id)?.created});
+  return {rows:rows.sort((a,b)=>compareMovement(order(a),order(b))),totals};
 }
+

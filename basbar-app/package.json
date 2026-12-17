@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "node --experimental-strip-types --test test/*.test.mjs",
+    "test:finance": "node --experimental-strip-types --test test/finance*.test.mjs test/flow.test.mjs test/bank-*.test.mjs test/instrument-*.test.mjs test/invoice-*.test.mjs test/trade.test.mjs test/received-*.test.mjs",
+    "test:reports": "node --experimental-strip-types --test test/finance-reports*.test.mjs",
+    "test:projects": "node --experimental-strip-types --test test/project-*.test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
