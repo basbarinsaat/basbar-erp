@@ -21,6 +21,10 @@ import {
 import {compareMovement} from "../lib/financial-order";
 import FinanceReport from "./FinanceReport";
 import type {ReportKind} from "../lib/finance-reports";
+import CariEditor,{groups,type IndexData} from "./CariEditor";
+import CariDetail from "./CariDetail";
+import {CariTable,CariOutput} from "./CariReport";
+import {partyBook,distribution,partyReport,reportNames} from "../lib/cari-analysis";
 import ChequeFields from "./ChequeFields";
 import Grid, { money, dateTR, lower, download, type Row } from "./TradeGrid";
 const tabs = [
@@ -127,6 +131,9 @@ export default function TradeDesk({
     [data, set] = useState<Data>(empty),
     [loading, load] = useState(true),
     [version, reload] = useState(0);
+  const [index,setIndex]=useState<IndexData>({admin:false,cards:{},series:{}}),[editor,editCard]=useState<string|null>(null),[detailCode,detailCard]=useState(""),[reportId,setReportId]=useState(0),[reportQuery,setReportQuery]=useState(""),[reportDay,setReportDay]=useState(today());
+  useEffect(()=>{if(module!==0)return;let live=true;db.rpc("cari_desk",{c:company,op:"index",b:{}}).then(r=>{if(live){if(r.error)error("Cari ek bilgileri yüklenemedi.");else setIndex(r.data)}});return()=>{live=false}},[db,company,module,version]);
+  const [parentGroup,setParentGroup]=useState(""),[groupName,setGroupName]=useState("");
   const [tab, go] = useState(0),
     [id, select] = useState(""),
     [focus, scroll] = useState(""),
@@ -177,7 +184,7 @@ export default function TradeDesk({
     checks = module === 2,
     card = cari && [0, 2, 4].includes(tab),
     history = checks && [2, 3].includes(tab);
-  const instrument = tab % 2 ? "note" : "cheque",
+  const instrument = detailCode&&op==="bill" ? (f.instrument||"cheque") : tab % 2 ? "note" : "cheque",
     label = tab % 2 ? "Senet" : "Çek";
   const kinds: Fields = inv
     ? invoiceTypes
@@ -241,7 +248,7 @@ export default function TradeDesk({
           v = minorAmount(e),
           dr = e.dr === p ? v : 0,
           cr = v - dr;
-        balance += dr - cr;
+        balance += cr - dr;
         return {
           id: e.id,
           day: e.day,
@@ -297,7 +304,7 @@ export default function TradeDesk({
       result.sort((a,b)=>compareMovement(order(a),order(b)));
       let running = 0;
       for (const row of result) {
-        running += Number(row.cells[4]) - Number(row.cells[5]);
+        running += Number(row.cells[5]) - Number(row.cells[4]);
         row.cells[6] = running;
       }
     }
@@ -401,20 +408,21 @@ export default function TradeDesk({
       const side = dr > cr ? "B" : cr > dr ? "A" : "—";
       list.push({
         id: p.code,
+        searchText:[index.cards[p.code]?.short,index.cards[p.code]?.vkn,p.code].join(" "),
         group:
           tab === 2
-            ? p.code.split(".")[0]
+            ? [index.cards[p.code]?.group||"Grupsuz",index.cards[p.code]?.subgroup].filter(Boolean).join(" / ")
             : side === "B"
               ? "Borçlu"
               : side === "A"
                 ? "Alacaklı"
                 : "Sıfır",
         cells: [
-          p.code,
+          index.cards[p.code]?.display||p.code,
           p.name,
           dr,
           cr,
-          Math.abs(dr - cr),
+          cr - dr,
           side,
           p.phone,
           p.city,
@@ -538,8 +546,9 @@ export default function TradeDesk({
       attach([]);
     }
   }
-  function start(action: string, key = id) {
+  function start(action: string, key = id, preset:Fields={}) {
     if (!data.write || saving.current) return;
+    if(action==="edit"||action==="create"){editCard(action==="create"?"":key);return}
     const b = bill(key),
       h = b?.events.at(-1);
     const date = today();
@@ -598,6 +607,7 @@ export default function TradeDesk({
             : b.ref + " · " + (b.invoice ? statusName("paid", b.outgoing) : ""),
       });
     }
+    Object.assign(base,preset);
     const initialLines=[blank()];
     initialForm.current=JSON.stringify([base,initialLines]);
     form(base);
@@ -611,7 +621,7 @@ export default function TradeDesk({
     start(card ? "create" : cari ? "move" : inv ? "invoice" : "bill");
   }
   function inspect(key: string) {
-    if (card) view(key);
+    if (card) detailCard(key);
     else view(key);
   }
   function transactions(code: string) {
@@ -620,6 +630,10 @@ export default function TradeDesk({
     choose("");
     filterBy(code);
   }
+  const isPartyPayment=op==="move"&&["pay","collect"].includes(f.kind);
+  const eligible=isPartyPayment&&f.party?partyBook(data,f.party,currency,f.day||today()).invoices.filter(i=>i.open>0&&i.owed===(f.kind==="pay")):[];
+  const [splits,setSplits]=useState<Record<string,number>>({});
+  useEffect(()=>setSplits({}),[op,f.request,f.party,f.kind,f.day,currency]);
   const service = f.kind?.startsWith("service");
   const used = lines.filter((l) => l.name || l.price || l.sku || l.note);
   const sums = used.reduce(
@@ -697,7 +711,7 @@ export default function TradeDesk({
               destination: f.kind === "endorse" ? f.destination || null : null,
             },
           })
-        : await db.rpc("trade_desk", { c: company, op, b });
+        : isPartyPayment?await db.rpc("cari_payment",{c:company,b,parts:Object.entries(splits).filter(([,v])=>v>0).map(([invoice,amount])=>({invoice,amount:(amount/100).toFixed(2),request:crypto.randomUUID()}))}):await db.rpc("trade_desk", { c: company, op, b });
       if (r.error)
         throw Error(
           r.error.code === "23505"
@@ -728,10 +742,14 @@ export default function TradeDesk({
   }
   useEffect(() => {
     function keys(e: KeyboardEvent) {
-      if (legacy || picker || source) return;
+      if(detailCode&&!op&&!source&&editor===null&&!statement&&e.ctrlKey&&e.key.toLowerCase()==="e"){e.preventDefault();ledger(detailCode);return}
+      if (legacy || picker || source || editor!==null || detailCode&&!op || report) return;
       const key = e.key.toLowerCase(),
         mod = e.ctrlKey || e.altKey;
-      if (key === "f10" || (e.altKey && key === "k")) {
+      if(cari && mod && key==="f" && !op && !statement && !report){
+        const input=document.querySelector<HTMLInputElement>('.trade input[placeholder="Listede ara…"]');
+        if(input){e.preventDefault();input.focus();input.select()}
+      } else if (key === "f10" || (e.altKey && key === "k")) {
         e.preventDefault();
         if (["invoice", "move", "bill"].includes(op)) showPicker();
         else if (card && !op && !statement) showPicker();
@@ -842,7 +860,7 @@ export default function TradeDesk({
       ));
   const parties = data.parties.map((p) => (
     <option key={p.code} value={p.code}>
-      {p.code} · {p.name}
+      {index.cards[p.code]?.display||p.code} · {p.name}
     </option>
   ));
   const lookup = (
@@ -940,7 +958,7 @@ export default function TradeDesk({
       );
   }
   const hit = data.parties.filter((p) =>
-    lower(p.code + " " + p.name).includes(lower(search)),
+    lower([p.code,p.name,p.phone,index.cards[p.code]?.short,index.cards[p.code]?.vkn,index.cards[p.code]?.display].join(" ")).includes(lower(search)),
   );
   function picked(code: string) {
     if (op) update("party", code);
@@ -950,6 +968,7 @@ export default function TradeDesk({
     }
     pick(false);
   }
+  const derivedReport=cari&&tab===4?reportId===12?{headers:["Cari","Tarih","Durum","ERP bakiyesi","Bildirilen bakiye","Fark"],rows:(index.reconciliations||[]).filter(i=>i.info.day<=reportDay&&i.info.currency===currency&&lower(account(i.code)).includes(lower(reportQuery))).map(i=>({key:i.code,cells:[account(i.code),dateTR(i.info.day),i.info.status,...[i.info.erp,i.info.official,i.info.difference].map(v=>money(Math.round(Number(v)*100)))]})),totals:[]}:partyReport(data,index.cards,reportId,currency,reportDay,reportQuery):null;
   const write = data.write && !busy && !loading;
   return (
     <section className="trade">
@@ -976,6 +995,8 @@ export default function TradeDesk({
           Bağlı işlemler ve arşiv
         </button>
       </div>
+      {cari&&tab===2&&index.admin&&<div className="trade-tools"><label>Üst grup<select value={parentGroup} onChange={e=>setParentGroup(e.target.value)}><option value="">Ana grup oluştur</option>{[...new Set([...Object.keys(groups),...(index.groups||[]).filter(g=>!g.parent).map(g=>g.label),...Object.values(index.cards).map(c=>c.group).filter(Boolean)])].map(g=><option key={g}>{g}</option>)}</select></label><input placeholder="Yeni grup adı" value={groupName} onChange={e=>setGroupName(e.target.value)}/><button disabled={!groupName.trim()} onClick={async()=>{const r=await db.rpc("cari_desk",{c:company,op:"group",b:{label:groupName,parent:parentGroup}});if(r.error)error(r.error.message);else{setGroupName("");refresh()}}}>Grup ekle</button></div>}
+      {card&&index.admin&&!!index.inactive?.length&&<details><summary>Pasif cari kartlar</summary>{index.inactive.map(p=><p key={p.code}>{index.cards[p.code]?.display||p.code} · {p.name} <button onClick={async()=>{const r=await db.rpc("cari_desk",{c:company,op:"activate",b:{code:p.code}});if(r.error)error(r.error.message);else refresh()}}>Aktif yap</button></p>)}</details>}
       {cari && tab === 1 && filterCode && (
         <button onClick={() => filterBy("")}>
           {account(filterCode)} · Tüm carileri göster ×
@@ -983,7 +1004,8 @@ export default function TradeDesk({
       )}
       {((cari&&tab===5)||(inv&&tab===1)||(checks&&tab>=4))&&<button onClick={()=>showReport(cari?"detail":inv?"invoice":tab===4?"cheque":"note")}>Raporu ön izle</button>}
       {err && !op && <div role="alert">{err}</div>}
-      <Grid
+      {derivedReport&&<section className="trade-detail"><div className="trade-tools"><select aria-label="Cari raporu" value={reportId} onChange={e=>setReportId(Number(e.target.value))}>{reportNames.map((s,i)=><option key={s} value={i}>{s}</option>)}</select><input placeholder="Cari veya grup ara" value={reportQuery} onChange={e=>setReportQuery(e.target.value)}/><input type="date" value={reportDay} onChange={e=>{if(e.target.value)setReportDay(e.target.value)}}/><select value={currency} onChange={e=>unit(e.target.value)}>{["TRY","USD","EUR"].map(k=><option key={k}>{k}</option>)}</select></div><CariTable result={derivedReport} open={k=>party(k)?detailCard(k):view(k)}/><CariOutput result={derivedReport} title={reportNames[reportId]} company={data.org?.name||name} period={reportDay+" · "+currency}/></section>}
+      {!derivedReport&&<Grid
         key={tab + currency}
         cols={cols}
         rows={list}
@@ -1048,7 +1070,7 @@ export default function TradeDesk({
                   >
                     Sil
                   </button>
-                  <button disabled={!key} onClick={() => view(key)}>
+                  <button disabled={!key} onClick={() => detailCard(key)}>
                     İncele
                   </button>
                   <button disabled={!key} onClick={() => ledger(key)}>
@@ -1122,7 +1144,9 @@ export default function TradeDesk({
           ))}
         </select>
         <button onClick={refresh}>Yenile</button>
-      </Grid>
+      </Grid>}
+      {detailCode&&party(detailCode)&&<CariDetail key={detailCode} company={company} unit={currency} code={detailCode} data={data} index={index} close={()=>detailCard("")} open={view} edit={()=>editCard(detailCode)} refresh={refresh} start={(action,kind)=>start(action==="note"?"bill":action,detailCode,{kind,party:detailCode,instrument:action==="note"?"note":"cheque"})}/>}
+      {editor!==null&&<CariEditor data={data} company={company} code={editor} index={index} close={()=>editCard(null)} done={code=>{editCard(null);select(code);detailCard(code);refresh()}}/>}
       {legacy && (
         <Modal
           title="Bağlı fatura, ödeme, hesap tanımları ve arşiv"
@@ -1400,6 +1424,7 @@ export default function TradeDesk({
                 {desc}
               </>
             )}
+            {isPartyPayment&&f.party&&<fieldset><legend>Açık faturalara mahsup</legend><p>Avans için dağıtımı boş bırakabilirsiniz.</p><button onClick={()=>setSplits(distribution(eligible,Math.round(Number((f.amount||"0").replace(",","."))*100)))}>En eski vadeden dağıt</button>{eligible.map(i=><label key={i.id}>{i.e.ref} · {money(i.open)}<input type="number" min="0" max={i.open/100} step="0.01" value={splits[i.id]?splits[i.id]/100:""} onChange={e=>setSplits({...splits,[i.id]:Math.round(Number(e.target.value)*100)})}/></label>)}</fieldset>}
             {op === "bill" && (
               <>
                 {header}
@@ -1633,7 +1658,7 @@ export default function TradeDesk({
                 key={p.code}
                 onClick={() => picked(p.code)}
               >
-                {p.code} · {p.name}
+                {index.cards[p.code]?.display||p.code} · {p.name}
               </button>
             ))}
           </div>
