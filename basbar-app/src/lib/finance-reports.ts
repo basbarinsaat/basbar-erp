@@ -34,6 +34,8 @@ export function buildReport(data:Data,type:ReportKind,f:Criteria,currency:string
  function projectAmount(e:Entry,leg:string){
   if(!f.project)return minorAmount(e);
   const origin=(e.reverses&&byId.get(e.reverses))||e;
+  const shares=data.projectShares?.filter(s=>s.entry===origin.id);
+  if(shares?.length)return shares.filter(s=>s.project===f.project).reduce((n,s)=>n+cents(s.amount),0);
   const parts=(allocations.get(origin.id)||[]).filter(a=>!allCodes.has(leg)||!invoiceParties.has(a.invoice)||invoiceParties.get(a.invoice)===leg);
   const source=data.originProject?.[origin.id]??(origin.project||((origin.kind||origin.bill||origin.taxSource||origin.taxSettlement)?"general":"unassigned"));
   let value=0,remainder=minorAmount(e);

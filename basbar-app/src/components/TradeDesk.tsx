@@ -132,7 +132,7 @@ export default function TradeDesk({
     [loading, load] = useState(true),
     [version, reload] = useState(0);
   const [index,setIndex]=useState<IndexData>({admin:false,cards:{},series:{}}),[editor,editCard]=useState<string|null>(null),[detailCode,detailCard]=useState(""),[reportId,setReportId]=useState(0),[reportQuery,setReportQuery]=useState(""),[reportDay,setReportDay]=useState(today());
-  useEffect(()=>{if(module!==0)return;let live=true;db.rpc("cari_desk",{c:company,op:"index",b:{}}).then(r=>{if(live){if(r.error)error("Cari ek bilgileri yüklenemedi.");else setIndex(r.data)}});return()=>{live=false}},[db,company,module,version]);
+  useEffect(()=>{if(module!==0)return;let live=true;db.rpc("cari_desk",{c:company,op:"index",b:{}}).then(r=>{if(live){if(r.error)error("Cari ek bilgileri yüklenemedi.");else {setIndex(r.data)}}});return()=>{live=false}},[db,company,module,version]);
   const [parentGroup,setParentGroup]=useState(""),[groupName,setGroupName]=useState("");
   const [tab, go] = useState(0),
     [id, select] = useState(""),
@@ -742,7 +742,8 @@ export default function TradeDesk({
   }
   useEffect(() => {
     function keys(e: KeyboardEvent) {
-      if(detailCode&&!op&&!source&&editor===null&&!statement&&e.ctrlKey&&e.key.toLowerCase()==="e"){e.preventDefault();ledger(detailCode);return}
+      if(detailCode&&!op&&!source&&editor===null&&!statement&&!report&&e.ctrlKey&&e.key.toLowerCase()==="e"){e.preventDefault();ledger(detailCode);return}
+      if(cari&&!op&&!source&&editor===null&&!statement&&!report&&!picker&&detailCode&&e.key==="F10"){e.preventDefault();showPicker();return}
       if (legacy || picker || source || editor!==null || detailCode&&!op || report) return;
       const key = e.key.toLowerCase(),
         mod = e.ctrlKey || e.altKey;
@@ -962,13 +963,14 @@ export default function TradeDesk({
   );
   function picked(code: string) {
     if (op) update("party", code);
+    else if(detailCode)detailCard(code);
     else {
       select(code);
       scroll(code);
     }
     pick(false);
   }
-  const derivedReport=cari&&tab===4?reportId===12?{headers:["Cari","Tarih","Durum","ERP bakiyesi","Bildirilen bakiye","Fark"],rows:(index.reconciliations||[]).filter(i=>i.info.day<=reportDay&&i.info.currency===currency&&lower(account(i.code)).includes(lower(reportQuery))).map(i=>({key:i.code,cells:[account(i.code),dateTR(i.info.day),i.info.status,...[i.info.erp,i.info.official,i.info.difference].map(v=>money(Math.round(Number(v)*100)))]})),totals:[]}:partyReport(data,index.cards,reportId,currency,reportDay,reportQuery):null;
+  const derivedReport=cari&&tab===4?reportId===12?{headers:["Cari","Tarih","Durum","ERP bakiyesi","Bildirilen bakiye","Fark"],rows:(index.reconciliations||[]).filter(i=>i.info.day<=reportDay&&i.info.currency===currency&&lower(account(i.code)).includes(lower(reportQuery))).map(i=>({key:i.code,cells:[account(i.code),dateTR(i.info.day),i.info.status,...[i.info.erp,i.info.official,i.info.difference].map(v=>money(Math.round(Number(v)*100)))]})),totals:[]}:partyReport({...data,advances:index.advances},index.cards,reportId,currency,reportDay,reportQuery):null;
   const write = data.write && !busy && !loading;
   return (
     <section className="trade">
@@ -1424,7 +1426,7 @@ export default function TradeDesk({
                 {desc}
               </>
             )}
-            {isPartyPayment&&f.party&&<fieldset><legend>Açık faturalara mahsup</legend><p>Avans için dağıtımı boş bırakabilirsiniz.</p><button onClick={()=>setSplits(distribution(eligible,Math.round(Number((f.amount||"0").replace(",","."))*100)))}>En eski vadeden dağıt</button>{eligible.map(i=><label key={i.id}>{i.e.ref} · {money(i.open)}<input type="number" min="0" max={i.open/100} step="0.01" value={splits[i.id]?splits[i.id]/100:""} onChange={e=>setSplits({...splits,[i.id]:Math.round(Number(e.target.value)*100)})}/></label>)}</fieldset>}
+            {isPartyPayment&&f.party&&<fieldset><legend>Açık faturalara mahsup</legend><label><input type="checkbox" checked={f.asAdvance==="yes"} onChange={e=>update("asAdvance",e.target.checked?"yes":"")}/>Mahsup edilmeyen tutarı avans olarak izle</label><button onClick={()=>setSplits(distribution(eligible,Math.round(Number((f.amount||"0").replace(",","."))*100)))}>En eski vadeden dağıt</button>{eligible.map(i=><label key={i.id}>{i.e.ref} · {money(i.open)}<input type="number" min="0" max={i.open/100} step="0.01" value={splits[i.id]?splits[i.id]/100:""} onChange={e=>setSplits({...splits,[i.id]:Math.round(Number(e.target.value)*100)})}/></label>)}</fieldset>}
             {op === "bill" && (
               <>
                 {header}
