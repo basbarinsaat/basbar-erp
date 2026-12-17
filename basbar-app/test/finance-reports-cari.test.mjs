@@ -22,3 +22,8 @@ test("Grup ara toplamları iki ticari rolde cari bakiyesini çoğaltmaz",()=>{
  const d=partyReport(ledger,{A:{group:"Grup",subgroup:"Alt",role:"both"},C:{group:"Grup",subgroup:"Alt"}},6,"TRY","2026-12-01","");
  assert.equal(d.totals.at(-1)[1],4000);assert.deepEqual(d.rows.map(r=>r.cells.at(-1)),["40,00","40,00"]);
 });
+test("İşaretli avansın riskte yalnızca mahsup edilmemiş kısmı kalır",()=>{
+ const d={...data,journal:[entry("p","2026-01-01","C","B",200),entry("unmarked","2026-01-01","C","B",50),entry("i","2026-01-02","expense","C",100,{kind:"purchase",invoice:"inv",party:"C"})],advances:["p"],reportAlloc:[{payment:"p",invoice:"inv",amount:"100",project:"general"}]};
+ const r=partyReport(d,{},7,"TRY","2026-02-01","İkinci");
+ assert.equal(r.rows[0].cells[r.headers.indexOf("Verilen avans")],"100,00");assert.equal(r.rows[0].cells[r.headers.indexOf("Toplam risk")],"100,00");
+});

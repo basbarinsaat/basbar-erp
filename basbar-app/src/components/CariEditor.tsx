@@ -12,7 +12,7 @@ export const groups:Record<string,string[]>={
 };
 const kinds:Fields={customer:"Müşteri",supplier:"Tedarikçi",contractor:"Taşeron",tenant:"Kiracı",owner:"Arsa sahibi",other:"Diğer"};
 const prefixes:Fields={customer:"MUS",supplier:"TED",contractor:"TAS",tenant:"KIR",owner:"ARS",other:"DIG"};
-export type IndexData={admin:boolean;cards:Record<string,Fields>;series:Fields;next?:Fields;groups?:{label:string;parent:string}[];inactive?:Fields[];reconciliations?:{code:string;id:string;info:Fields}[]};
+export type IndexData={admin:boolean;advances?:string[];cards:Record<string,Fields>;series:Fields;next?:Fields;groups?:{label:string;parent:string}[];inactive?:Fields[];reconciliations?:{code:string;id:string;info:Fields}[]};
 type Geo={province:string;district:string;neighborhood:string};
 const sections=["Genel bilgiler","Vergi ve resmî bilgiler","İletişim","Adres","Banka bilgileri","Finansal bilgiler"];
 export default function CariEditor({data,company,code,index,done,close}:{data:Data;company:string;code:string;index:IndexData;done:(code:string)=>void;close:()=>void}){

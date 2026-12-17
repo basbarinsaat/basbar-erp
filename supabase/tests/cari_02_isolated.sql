@@ -19,7 +19,8 @@ begin
  perform public.finance_flow(c,'account','{"kind":"revenue","ref":"600.C02","name":"Deneme gelir"}');
  perform public.finance_flow(c,'account','{"kind":"cash","ref":"100.C02","name":"Deneme kasa"}');
  x:=jsonb_build_object('day',current_date,'due',current_date,'currency','TRY','party',acc,'project','general','description','Cari izole kontrol');
- perform public.cari_payment(c,x||jsonb_build_object('kind','pay','ref','ADV02','request',pid,'amount','300000','other','100.C02'),'[]');
+ perform public.cari_payment(c,x||jsonb_build_object('kind','pay','asAdvance','yes','ref','ADV02','request',pid,'amount','300000','other','100.C02'),'[]');
+ if not ((public.cari_desk(c,'index')->'advances') @> jsonb_build_array(pid)) then raise exception 'Avans işareti eksik';end if;
  for n in 1..3 loop
  pr:=public.create_construction_project(c,'CARI-02-'||n,'İzole proje '||n);
  perform public.finance_flow(c,'invoice',x||jsonb_build_object('kind','purchase','amount',(array['100000','150000','250000'])[n],'project',pr,'other','770.C02','request',gen_random_uuid(),'ref','C02-'||n));
@@ -39,6 +40,13 @@ begin
  begin
  perform public.cari_desk(other_company,'file',jsonb_build_object('code',acc,'id',doc));raise exception 'Şirketler arası erişim';
  exception when insufficient_privilege or no_data_found then null;end;
+ select user_id into strict u from public.company_memberships where company_id=c and role='viewer' and is_active limit 1;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ begin
+ info:=public.cari_desk(c,'card',jsonb_build_object('code',acc));
+ if jsonb_typeof(info->'protected')<>'null' or exists(select from jsonb_array_elements(info->'items') i where i->>'kind'='document') then raise exception 'Hassas bilgiler görüntüleyene açıldı';end if;
+ exception when insufficient_privilege then null;end;
+ begin perform public.cari_desk(c,'file',jsonb_build_object('code',acc,'id',doc));raise exception 'Görüntüleyene belge açıldı';exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
  begin perform public.cari_desk(c,'file',jsonb_build_object('code',acc,'id',doc));raise exception 'Yetkisiz belge erişimi';exception when insufficient_privilege then null;end;
 end$$;

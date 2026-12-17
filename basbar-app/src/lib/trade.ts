@@ -149,6 +149,8 @@ export type Bill = {
   endorsement?: { project: string | null; party: string; invoice: string | null };
 };
 export type Data = {
+  advances?:string[];
+  projectShares?:{entry:string;project:string;amount:number}[];
   reportAlloc?: {payment:string;invoice:string;amount:string;project:string|null}[];
   originProject?:Record<string,string>;
   org?: Fields;bankNames?: string[];bankProfiles?: Fields[];
