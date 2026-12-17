@@ -389,6 +389,9 @@ export default function Home() {
               </p>
             </div>
 
+            <a href="/deneme/b5d17" className="mb-5 inline-flex rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">
+              Deneme kayıtları · B5D17 (45)
+            </a>
             {companyId && <LiveExecutiveFinance key={companyId} companyId={companyId} />}
 
             <div className="grid md:grid-cols-2 gap-5 mt-6">
