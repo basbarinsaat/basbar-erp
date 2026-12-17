@@ -2,18 +2,37 @@
 
 body { background: white; color: #17212e; font-family: Arial, Helvetica, sans-serif; }
 button:enabled { cursor: pointer }
-.module-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(96px,1fr)); gap:4px; padding:8px; background:white; box-shadow:0 2px 8px #16243a12 }
-.module-grid button { display:flex; flex-direction:column; align-items:center; padding:5px 3px; gap:3px; font-size:12px; line-height:1.2; font-weight:600; border-radius:9px; border:1px solid transparent }
-.module-grid button:hover { background:#eef3f8 }
-.module-grid button[aria-current] { border-color:#c9a66b; background:#fff9ed; box-shadow:inset 0 -3px #c9a66b }
-.module-grid span { width:48px; height:48px; border-radius:10px; background:white url('/modules-v5.webp') no-repeat; background-size:400% 400% }
-@media(max-width:760px) {
- .module-grid { display:flex; overflow:auto; scroll-snap-type:x proximity }
- .module-grid button { min-width:92px; scroll-snap-align:center }
-}
 @media print {
  body.printing-period * { visibility:hidden }
  body.printing-period .period-print,body.printing-period .period-print * { visibility:visible }
  body.printing-period .period-print { position:absolute; inset:0; background:white; font-size:10pt; overflow:visible }
  body.printing-period *:has(.period-print) { overflow:visible }
 }
+
+@media screen {
+  .erp-shell, .erp-shell[data-desk] {display:grid; grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr);align-content:start;font-family:system-ui,sans-serif}
+  .erp-shell .erp-topbar {grid-column:1/-1;min-height:48px;border-bottom:2px solid #bd985e}
+  .erp-navigation {background:#fff;border-bottom:1px solid #dbe2e8;min-width:0}
+  .erp-menu-list {display:none}
+  .erp-mobile-menu {@apply flex items-center gap-3 px-3 py-1.5 text-xs font-medium text-slate-600}
+  .erp-mobile-menu select {@apply min-w-0 flex-1 rounded-md bg-slate-100 px-2 py-1.5 text-sm font-semibold text-slate-900}
+  .erp-shell[data-desk=true] .erp-main {padding:8px 10px;min-height:0}
+  .erp-shell[data-desk=true] .erp-context {margin:0 0 8px;padding:2px 0 8px}
+  .erp-shell[data-desk=true] .erp-context h1 {font-size:20px}
+  .erp-shell[data-desk=true] main>footer {display:none}
+  .erp-shell :focus-visible {outline:2px solid #9e721e;outline-offset:2px}
+  @media (min-width:960px) {
+    .erp-shell, .erp-shell[data-desk] {grid-template-columns:203px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+    .erp-navigation {grid-column:1;grid-row:2;align-self:start;position:sticky;top:0;max-height:100dvh;overflow:auto;scrollbar-width:thin;border:0;border-right:1px solid #dbe2e8;background:#f8fafb}
+    .erp-shell[data-desk=true] .erp-navigation {align-self:stretch;max-height:none}
+    .erp-menu-list {@apply flex flex-col gap-0.5 px-2 py-2}
+    .erp-menu-list button {@apply flex items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium text-slate-700}
+    .erp-menu-list button:hover {background:#eaf0f4}
+    .erp-menu-list button[aria-current] {background:#192f44;color:#fff;box-shadow:inset 3px 0 #c9a66b}
+    .module-art {width:24px;height:24px;flex:none;border-radius:5px;background:white url('/modules-v5.webp') no-repeat;background-size:400% 400%}
+    .erp-mobile-menu {display:none}
+    .erp-main {grid-column:2;grid-row:2}
+    .erp-shell[data-desk=true] .erp-main {padding:12px 16px}
+  }
+}
+@media print {.erp-topbar,.erp-navigation,.erp-context{display:none!important}}
