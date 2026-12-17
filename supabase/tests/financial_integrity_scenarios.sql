@@ -28,7 +28,7 @@ begin
  perform public.finance_flow(c,'account',jsonb_build_object('kind','revenue','ref','600.F'||n,'name','Test gelir'));
  perform public.money_desk(c,'card',jsonb_build_object('kind','bank','ref','102.T'||n,'name','Test virman','bank','AKBANK T.A.Ş.','currency','TRY','number','010000'||n,'branchCode','0015'));
  foreach k in array array['transfer','wireIn','wireOut'] loop
- perform public.money_desk(c,'post',x||jsonb_build_object('account',bk,'kind',k,'other','102.T'||n,'party',case when k='wireIn' then cp when k='wireOut' then sup end,'amount','10','request',gen_random_uuid(),'ref',k||n));
+ perform public.money_desk(c,'post',x||jsonb_build_object('account',bk,'time',case when k='transfer' then '09:00' else '15:00' end,'kind',k,'other','102.T'||n,'party',case when k='wireIn' then cp when k='wireOut' then sup end,'amount','10','request',gen_random_uuid(),'ref',k||n));
  end loop;
  foreach k in array array['collect','pay'] loop
  perform public.trade_desk(c,'move',x||jsonb_build_object('other','100.F'||n,'party',case when k='pay' then sup else cp end,'kind',k,'amount','11','request',gen_random_uuid(),'ref',k||n));
@@ -60,11 +60,17 @@ begin
  perform public.reverse_finance_journal_entry(c,je,'Önceki dönem test düzeltmesi');
  item:=public.create_company_stock_item(c,'FIN-'||n,'Test malzeme','adet','0');
  perform public.trade_desk(c,'invoice',x||jsonb_build_object('kind','return_in','party',cp,'other','600.F'||n,'amount','12','ref','IADE'||n,'request',gen_random_uuid(),'lines',jsonb_build_array(jsonb_build_object('id',item,'unit','adet','qty','1','price','10','vat','20','discount','0'))));
+ if not exists(select from jsonb_array_elements(public.trade_desk(c,'read')->'journal') r where r->>'ref'=upper('M-transfer'||n) and r->>'clock'='09:00:00') then raise exception 'Banka ekstresi işlem saatini göstermiyor';end if;
  -- Reproduce a pre-identity linked instrument and complete it through the current RPC.
  ch:=gen_random_uuid();
  insert into basbar_flow.promises(id,company_id,invoice_id,instrument,reference,issued,due,amount) values(ch,c,si,'cheque','00OLD'||n,opening,current_date,1);
  perform public.trade_desk(c,'identity',jsonb_build_object('id',ch,'bank','AKBANK T.A.Ş.','holder','Teyit edilen keşideci','account_no','0055','branch','0001'));
  if not exists(select from basbar_trade.cheque_identity where company_id=c and instrument_id=ch and serial='00OLD'||n and snapshot->>'branch'='0001') then raise exception 'Eski çek tamamlama hatası';end if;
  end loop;
+ perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+ begin
+  perform public.trade_desk(c,'identity',jsonb_build_object('id',ch));
+  raise exception 'Yetkisiz kullanıcı çek kimliğine erişti';
+ exception when insufficient_privilege then null;end;
 end $$;
 rollback;

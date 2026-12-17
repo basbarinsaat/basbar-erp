@@ -620,6 +620,7 @@ export default function MoneyDesk({
       kind: k,
       op: action === "close" ? "post" : action,
       day: today,
+      time: bank?new Date().toLocaleTimeString("tr-TR",{timeZone:"Europe/Istanbul",hour:"2-digit",minute:"2-digit"}):"",
       currency: unit,
       request: crypto.randomUUID(),
       description: labels[k] || "",
@@ -1174,6 +1175,7 @@ export default function MoneyDesk({
               ) : (
                 <>
                   {input("day", "İşlem tarihi", true, "date", staff)}
+                  {bank&&input("time","İşlem saati",false,"time")}
                   {(wire || isCost) &&
                     pick(
                       "party",

@@ -26,7 +26,7 @@ export function buildReport(data:Data,type:ReportKind,f:Criteria,currency:string
  for(const a of data.reportAlloc||[]){
   const list=allocations.get(a.payment)||[];list.push(a);allocations.set(a.payment,list);
   const e=byId.get(a.payment);
-  if(e&&e.currency===currency&&dateOK(e.day)&&!reversed.has(e.id)){
+  if(e&&e.currency===currency&&(type==="invoice"&&f.invoiceView==="status"?!currentReversals.has(e.id):dateOK(e.day)&&!reversed.has(e.id))){
    paidByInvoice.set(a.invoice,(paidByInvoice.get(a.invoice)||0)+cents(a.amount));
   }
  }
