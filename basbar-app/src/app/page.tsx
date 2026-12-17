@@ -81,6 +81,7 @@ export default function Home() {
   const [companies, setCompanies] = useState<Company[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [memberships, setMemberships] = useState<Membership[]>([]);
+  const [canOpenDemo, setCanOpenDemo] = useState(false);
   const [companyId, setCompanyId] = useState("");
   const [journalRevision,refreshJournal]=useState(0);
   const [active, setActive] = useState("Yönetim Paneli");
@@ -94,6 +95,7 @@ export default function Home() {
   const desk=["Cari Hesaplar","Fatura Yönetimi","Çek ve Senet"].indexOf(active);
   const area=["Banka ve Kasa","Proje Yönetimi","Gelir ve Gider Yönetimi"].indexOf(active);
   const company = companies.find(c => c.id === companyId);
+  const isDemo = company?.code === "B5D17";
   const membership = memberships.find(m => m.company_id === companyId);
   const role = membership ? roleNames[membership.role] || membership.role : "";
 
@@ -114,7 +116,7 @@ export default function Home() {
           await supabase
             .from("companies")
             .select("id, name, code")
-            .in("code", ["BASBAR", "BASBAR_YILMAZ"])
+            .in("code", ["BASBAR", "BASBAR_YILMAZ", "B5D17"])
             .eq("is_active", true)
             .order("name");
 
@@ -124,7 +126,8 @@ export default function Home() {
           await supabase
             .from("company_memberships")
             .select("company_id, role")
-            .eq("user_id", user.id);
+            .eq("user_id", user.id)
+            .eq("is_active", true);
 
         if (membershipError) throw membershipError;
 
@@ -137,11 +140,15 @@ export default function Home() {
           "Kullanıcı"
         );
 
-        setCompanies(companyData || []);
+        const openDemo = new URLSearchParams(window.location.search).get("deneme") === "b5d17";
+        const allowed = (companyData || []).filter(c => membershipData?.some(m => m.company_id === c.id));
+        setCanOpenDemo(allowed.some(c => c.code === "B5D17"));
+        const visibleCompanies = allowed.filter(c => (c.code === "B5D17") === openDemo);
+        setCompanies(visibleCompanies);
         setMemberships(membershipData || []);
 
-        if (companyData?.length) {
-          setCompanyId(companyData[0].id);
+        if (visibleCompanies.length) {
+          setCompanyId(visibleCompanies[0].id);
         }
       } catch {
         if (!cancelled) {
@@ -252,8 +259,9 @@ export default function Home() {
         </div>
       </header>
       <nav aria-label="Modüller" className="module-grid">
-{menus.filter(menu =>
-  menu.code === null ||
+{menus.filter(menu => isDemo
+  ? ["Yönetim Paneli","Stok Yönetimi","Cari Hesaplar","Fatura Yönetimi","Çek ve Senet","Banka ve Kasa","Proje Yönetimi"].includes(menu.name)
+  : menu.code === null ||
   (!departmentLoading &&
     !departmentError &&
     (
@@ -314,7 +322,7 @@ export default function Home() {
         </header>
 
         {companyId&&desk>=0&&<TradeDesk key={active+companyId} name={company?.name??""} company={companyId} module={desk} exit={()=>setActive("Yönetim Paneli")}>
-          {desk===1&&<Connections company={companyId}/>}
+          {desk===1&&!isDemo&&<Connections company={companyId}/>}
           <FinanceFlow section={active} company={companyId} changed={()=>refreshJournal(n=>n+1)}/>
           {desk===0?<CariHesaplarReadOnly key={journalRevision} companyId={companyId}/>:desk===1?<InvoiceCollectionsReadOnly key={journalRevision} companyId={companyId}/>:<>
           <ChequePortfolioReadOnly key={journalRevision} companyId={companyId}/>
@@ -389,9 +397,9 @@ export default function Home() {
               </p>
             </div>
 
-            <a href="/deneme/b5d17" className="mb-5 inline-flex rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">
-              Deneme kayıtları · B5D17 (45)
-            </a>
+            {canOpenDemo && <a href={isDemo ? "/" : "/deneme/b5d17"} className="mb-5 inline-flex rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800">
+              {isDemo ? "Şirketlerime dön" : "Deneme kayıtlarını aç ve düzenle · B5D17"}
+            </a>}
             {companyId && <LiveExecutiveFinance key={companyId} companyId={companyId} />}
 
             <div className="grid md:grid-cols-2 gap-5 mt-6">
