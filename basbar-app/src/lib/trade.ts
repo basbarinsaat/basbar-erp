@@ -148,6 +148,8 @@ export type Bill = {
   endorsement?: { project: string | null; party: string; invoice: string | null };
 };
 export type Data = {
+  reportAlloc?: {payment:string;invoice:string;amount:string;project:string|null}[];
+  originProject?:Record<string,string>;
   org?: Fields;bankNames?: string[];bankProfiles?: Fields[];
   write: boolean;
   accounts: { code: string; type: string; name: string }[];

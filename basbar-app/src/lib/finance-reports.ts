@@ -1,7 +1,7 @@
 import {calc,invoiceTypes,keyOf,linkedBill,minorAmount,moves,stages,type Data,type Entry} from "./trade.ts";
 export type ReportKind="statement"|"detail"|"invoice"|"cheque"|"note"|"bank";
-export type Criteria={from:string;to:string;parties:string[];project:string;kind:string;stock:string;vat:string;payment:string;source:string;direction:string;status:string;bank:string;month:string;detail:boolean;serial:boolean;carry:boolean;activity:string};
-export const defaults:Criteria={from:"",to:"",parties:[],project:"",kind:"",stock:"",vat:"",payment:"",source:"",direction:"",status:"",bank:"",month:"",detail:true,serial:true,carry:true,activity:""};
+export type Criteria={from:string;to:string;parties:string[];project:string;kind:string;stock:string;vat:string;payment:string;source:string;direction:string;status:string;bank:string;month:string;detail:boolean;serial:boolean;carry:boolean;activity:string;asOf:string};
+export const defaults:Criteria={from:"",to:"",parties:[],project:"",kind:"",stock:"",vat:"",payment:"",source:"",direction:"",status:"",bank:"",month:"",detail:true,serial:true,carry:true,activity:"",asOf:""};
 export type ReportRow={cells:string[];key?:string;role?:"group"|"detail"|"total"};
 export type Result={headers:string[];rows:ReportRow[];totals:[string,number][]};
 export const money=(v:number)=>(v/100).toLocaleString("tr-TR",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -18,13 +18,32 @@ export function buildReport(data:Data,type:ReportKind,f:Criteria,currency:string
  const inRange=(day:string)=>(!f.from||day>=f.from)&&dateOK(day);
  const journal=data.journal.filter(e=>e.currency===currency&&dateOK(e.day)).sort((a,b)=>a.day.localeCompare(b.day));
  const reversed=new Set(journal.map(e=>e.reverses).filter(Boolean));
+ const byId=new Map(data.journal.map(e=>[e.id,e]));
+ const allocations=new Map<string,NonNullable<Data["reportAlloc"]>>();
+ const paidByInvoice=new Map<string,number>();
+ for(const a of data.reportAlloc||[]){
+  const list=allocations.get(a.payment)||[];list.push(a);allocations.set(a.payment,list);
+  const e=byId.get(a.payment);
+  if(e&&e.currency===currency&&dateOK(e.day)&&!reversed.has(e.id)){
+   paidByInvoice.set(a.invoice,(paidByInvoice.get(a.invoice)||0)+cents(a.amount));
+  }
+ }
+ function projectAmount(e:Entry){
+  if(!f.project)return minorAmount(e);
+  const origin=(e.reverses&&byId.get(e.reverses))||e;
+  const parts=allocations.get(origin.id)||[];
+  const source=data.originProject?.[origin.id]??(origin.project||((origin.kind||origin.bill||origin.taxSource||origin.taxSettlement)?"general":"unassigned"));
+  let value=0,remainder=minorAmount(e);
+  for(const a of parts){const v=cents(a.amount);remainder-=v;if(a.project===f.project)value+=v}
+  return value+(source===f.project?remainder:0);
+ }
  const bills=[...data.bills,...data.linked.map(b=>linkedBill(b,data))].filter(b=>b.currency===currency);
  if(type==="cheque"||type==="note"){
   const headers=["Sıra","Unvan","Tarih","Vade","Banka",...(f.serial?["Belge no"]:[]),"Açıklama","Durum","Tutar"];
   let grand=0;const groups=new Map<string,ReportRow[]>();
   const amounts=new Map<string,number>();
   for(const b of bills.filter(b=>b.instrument===type).sort((a,b)=>a.due.localeCompare(b.due)||a.ref.localeCompare(b.ref))){
-   const ev=b.events.at(-1);if(!ev)continue;
+   const ev=b.events.filter(h=>!f.asOf||h.day<=f.asOf).at(-1);if(!ev)continue;
    const bank=b.bank||ev.account||"",open=["held","bank","pledge","bounce"].includes(ev.status);
    if(!inRange(b.due)||(f.month&&!b.due.startsWith(f.month))||(f.bank&&bank!==f.bank)||(!party(b.party)&&!party(ev.party))||!project(ev.project)||(f.direction&&f.direction!==(b.outgoing?"out":"in"))||(f.status&&(f.status==="open"?!open:ev.status!==f.status)))continue;
    const month=b.due.slice(0,7),group=groups.get(month)||[],v=cents(b.amount);grand+=v;amounts.set(month,(amounts.get(month)||0)+v);
@@ -44,7 +63,8 @@ export function buildReport(data:Data,type:ReportKind,f:Criteria,currency:string
   for(const e of journal){
    if(e.reverses||reversed.has(e.id)||(!e.invoice&&!invoiceTypes[e.kind])||!inRange(e.day)||!party(e.party)||!project(e.project))continue;
    const k=e.kind||(e.dr===e.party?"sale":"purchase"),v=minorAmount(e),d=e.details;
-   const state=e.paid&&cents(e.paid)>=v?"Kapandı":e.paid?"Kısmi":"Açık";
+   const paid=data.reportAlloc?(paidByInvoice.get(e.invoice||"")||0):cents(e.paid);
+   const state=paid>=v?"Kapandı":paid>0?"Kısmi":"Açık";
    const origin=d?.source||e.source||"Kaynak belirtilmemiş";
    if((f.kind&&k!==f.kind)||(f.vat&&!d?.lines?.some(l=>Number(l.vat)===Number(f.vat)))||(f.payment&&state!==f.payment)||(f.source&&origin.toLocaleLowerCase("tr-TR")!==f.source.toLocaleLowerCase("tr-TR")))continue;
    const sign=k.startsWith("return_")?-1:1,amount=v+cents(d?.withheld),tax=cents(d?.vat);
@@ -62,11 +82,11 @@ export function buildReport(data:Data,type:ReportKind,f:Criteria,currency:string
  type Movement={day:string;id:string;ref:string;name:string;label:string;note:string;due:string;clock:string;incoming:number;outgoing:number;entry?:Entry};
  const movesList:Movement[]=[];
  for(const e of journal){
-  if(!project(e.project))continue;
+  const amount=projectAmount(e);if(!amount)continue;
   const codes=single?[code]:[...new Set([e.dr,e.cr])].filter(c=>allCodes.has(c)&&party(c));
   for(const c of codes){
    if(!c||![e.dr,e.cr].includes(c))continue;
-   const title=label(e),amount=minorAmount(e);
+   const title=label(e);
    const incoming=(bank?e.dr===c:e.cr===c)?amount:0,outgoing=amount-incoming;
    if((f.kind&&f.kind!==e.kind&&f.kind!==title)||(f.stock&&!e.details?.lines?.some(l=>(l.sku+" "+l.name).toLocaleLowerCase("tr-TR").includes(f.stock.toLocaleLowerCase("tr-TR")))))continue;
    const paymentAccount=cash(e.dr),receiptAccount=cash(e.cr);
